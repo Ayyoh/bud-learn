@@ -87,6 +87,7 @@ it("requires sign-in", async () => {
   for (const [method, path] of [
     ["GET", "/quizzes"],
     ["POST", "/quizzes"],
+    ["POST", "/quizzes/own"],
     ["GET", "/weak-topics"],
     ["GET", `/quizzes/${id}`],
     ["DELETE", `/quizzes/${id}`],
@@ -127,6 +128,44 @@ it("writes a quiz, hides the answers, grades it and files it under a topic", asy
   expect((await submit(as, quiz.id, answers, attemptId)).status).toBe(201);
   expect(summaryModel.doGenerateCalls).toHaveLength(1);
   expect(await getQuiz(as, quiz.id)).toMatchObject({ attemptCount: 1, bestScore: 70, attempts: [{ id: attemptId, score: 70 }] });
+});
+
+it("grades a quiz the student wrote themselves", async () => {
+  const as = await signUp(ana);
+  const common = { prompt: "Question?", explanation: "" };
+  const pick = { ...common, type: "multiple_choice", options: ["a", " A "], correct: 1 };
+  const own = { title: "Mine", topicId: null, difficulty: "hard" };
+  const questions = [
+    pick,
+    { ...common, type: "true_false", answer: "False", explanation: "It just is." },
+    { ...common, type: "identification", answer: "Mitochondria", accepted: ["Mitochondrion"] },
+    { ...common, type: "short_answer", answer: "Because.", prompt: "Why ".repeat(30) },
+  ];
+  const quiz = await getQuiz(as, await createSet(as, "/api/quizzes/own", { ...own, questions }));
+  expect(quiz).toMatchObject({ title: "Mine", own: true, status: "ready", difficulty: "hard", questionCount: 4, topic: null });
+  expect(quiz.questions[0]?.options).toEqual(["a", "A"]);
+  expect(authorModel.doGenerateCalls).toHaveLength(0);
+
+  summaryScript.reply = () => JSON.stringify({ results: [{ number: 1, feedback: "Good.", verdict: "correct" }] });
+  const responses = ["A", "True", "mitochondrion", "It is so"];
+  const answers = quiz.questions.map(({ id }, index) => ({ questionId: id, response: responses[index] }));
+  const attempt = attemptDetailSchema.parse(await (await submit(as, quiz.id, answers)).json());
+  expect(attempt.answers.map(({ verdict }) => verdict)).toEqual(["correct", "incorrect", "correct", "correct"]);
+  expect(attempt).toMatchObject({ score: 75, quiz: { own: true, documentId: null } });
+  expect(attempt.answers[1]?.explanation).toBe("It just is.");
+  expect(attempt.answers[3]?.concept).toHaveLength(60);
+
+  for (const bad of [
+    [],
+    [{ ...pick, correct: 2 }],
+    [{ ...pick, options: ["a", "a "] }],
+    [{ ...pick, options: ["a"], correct: 0 }],
+    [{ ...common, type: "true_false", answer: "Maybe" }],
+    Array.from({ length: 16 }, () => questions[3]),
+    Array.from({ length: 31 }, () => pick),
+  ]) {
+    expect((await as("POST", "/api/quizzes/own", { ...own, questions: bad })).status, JSON.stringify(bad).slice(0, 80)).toBe(400);
+  }
 });
 
 it("counts unanswered questions as wrong without asking the AI", async () => {

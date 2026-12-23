@@ -64,7 +64,8 @@ A document has one conversation, shown on its own page instead of in recent chat
 
 ## Quizzes and flashcards
 
-Both are written by the worker from a document, a topic or anything the student types, and filed under a subject and topic.
+The worker writes them from a document, a topic or anything the student types, and files them under a subject and topic.
+Students can also write their own, which are saved ready to use without AI (`source.kind` is `own`).
 `modules/study` holds what they share: the queue, the source material and the rules for the AI. Grading lives in
 `modules/quizzes` and card reviews in `modules/flashcards`.
 
@@ -72,6 +73,8 @@ Both are written by the worker from a document, a topic or anything the student 
 - Multiple choice, true or false and matching names are graded without AI. Other written answers go to Groq together, in one
   request per attempt.
 - "Topics to work on" is worked out from recorded answers: under 70% over the latest answers, once there are at least four.
-- Cards are scheduled with a version of SM-2, in `packages/contracts/src/schedule.ts`.
+- A deck can be reviewed in full at any time. Behind the scenes a version of SM-2 (`packages/contracts/src/schedule.ts`)
+  picks which cards to suggest on Home and puts the least known first. Reviewing a card early doesn't change its schedule
+  unless it was forgotten.
 - A long document is sampled: 11 passages from across it, or the closest to the student's focus. The page says so.
 - Writing uses `AUTHOR_MODEL`, by default the same model as the tutor, so both draw on the same 100 free requests a day.

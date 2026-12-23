@@ -12,15 +12,21 @@ export function createSubjectRepository(db: Database) {
   return {
     async list(userId: string): Promise<Subject[]> {
       const rows = await db
-        .select({ id: subject.id, name: subject.name, topicId: topic.id, topicName: topic.name })
+        .select({
+          id: subject.id,
+          name: subject.name,
+          createdAt: subject.createdAt,
+          topicId: topic.id,
+          topicName: topic.name,
+        })
         .from(subject)
         .leftJoin(topic, eq(topic.subjectId, subject.id))
         .where(eq(subject.userId, userId))
         .orderBy(asc(subject.nameKey), asc(topic.nameKey));
 
       const subjects = new Map<string, Subject>();
-      for (const { id, name, topicId, topicName } of rows) {
-        const entry = subjects.get(id) ?? { id, name, topics: [] };
+      for (const { id, name, createdAt, topicId, topicName } of rows) {
+        const entry = subjects.get(id) ?? { id, name, createdAt: createdAt.toISOString(), topics: [] };
         if (topicId && topicName) entry.topics.push({ id: topicId, name: topicName });
         subjects.set(id, entry);
       }

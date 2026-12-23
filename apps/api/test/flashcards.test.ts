@@ -7,6 +7,7 @@ import {
   flashcardSchema,
   NEW_CARD,
   nextSchedule,
+  subjectListSchema,
 } from "@budlearn/contracts";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
@@ -36,8 +37,7 @@ async function makeDeck(as: Student) {
   return getDeck(as, id);
 }
 const getDeck = async (as: Student, id: string) => deckDetailSchema.parse(await (await as("GET", `/api/decks/${id}`)).json());
-const due = async (as: Student, query = "") =>
-  flashcardListSchema.parse(await (await as("GET", `/api/due-flashcards${query}`)).json());
+const due = async (as: Student) => flashcardListSchema.parse(await (await as("GET", "/api/due-flashcards")).json());
 const rate = async (as: Student, { id }: Flashcard, rating: string, reviewId: string = crypto.randomUUID()) =>
   flashcardSchema.parse(await (await as("POST", `/api/flashcards/${id}/reviews`, { id: reviewId, rating })).json());
 
@@ -46,6 +46,9 @@ it("requires sign-in", async () => {
   for (const [method, path] of [
     ["GET", "/decks"],
     ["POST", "/decks"],
+    ["POST", "/decks/own"],
+    ["POST", `/decks/${id}/cards`],
+    ["PUT", `/flashcards/${id}`],
     ["GET", `/decks/${id}`],
     ["DELETE", `/decks/${id}`],
     ["POST", `/decks/${id}/retry`],
@@ -81,8 +84,50 @@ it("writes a deck and schedules cards as they are reviewed", async () => {
 
   // Once its time comes, a card is due again.
   await db.update(flashcard).set({ dueAt: new Date(Date.now() - 1000) }).where(eq(flashcard.id, second.id));
-  expect(await due(as, `?deck=${deck.id}`)).toHaveLength(2);
-  expect((await as("GET", "/api/due-flashcards?deck=nope")).status).toBe(400);
+  expect(await due(as)).toHaveLength(2);
+});
+
+it("counts extra practice without pushing a card further away", async () => {
+  const as = await signUp(ana);
+  const [first] = (await makeDeck(as)).cards;
+  if (!first) throw new Error("Expected a card");
+  const learned = await rate(as, first, "good");
+  for (let round = 2; round <= 5; round += 1) {
+    expect(await rate(as, first, "easy")).toMatchObject({ reviewCount: round, schedule: learned.schedule });
+  }
+  // Forgetting it still counts.
+  expect(await rate(as, first, "again")).toMatchObject({ missedCount: 1, schedule: { intervalDays: 0, streak: 0 } });
+});
+
+it("lets a student write a deck, add to it and edit cards", async () => {
+  const [as, asBen] = [await signUp(ana), await signUp(ben)];
+  await makeDeck(as);
+  const [subject] = subjectListSchema.parse(await (await as("GET", "/api/subjects")).json());
+  const topicId = subject?.topics[0]?.id;
+  const mine = (text: string) => ({ front: ` ${text}? `, back: `${text}!`, difficulty: "hard" });
+  const id = await createSet(as, "/api/decks/own", { title: " My deck ", topicId, cards: [mine("One"), mine("Two")] });
+  const deck = await getDeck(as, id);
+  expect(deck).toMatchObject({ title: "My deck", own: true, status: "ready", dueCount: 2, topic: { name: "Cells" } });
+  expect(deck.cards.map(({ front, back }) => [front, back])).toEqual([["One?", "One!"], ["Two?", "Two!"]]);
+  expect(await rate(as, deck.cards[0] as Flashcard, "good")).toMatchObject({ reviewCount: 1 });
+
+  // A new card goes last even after one was deleted.
+  expect((await as("DELETE", `/api/flashcards/${deck.cards[0]?.id}`)).status).toBe(200);
+  expect((await as("POST", `/api/decks/${id}/cards`, mine("Three"))).status).toBe(201);
+  const cardPath = `/api/flashcards/${deck.cards[1]?.id}`;
+  expect((await as("PUT", cardPath, { ...mine("Second"), difficulty: "easy" })).status).toBe(200);
+  expect((await getDeck(as, id)).cards).toMatchObject([{ front: "Second?", difficulty: "easy" }, { front: "Three?" }]);
+
+  for (const cards of [[], [{ ...mine("x"), back: " " }], Array.from({ length: 101 }, () => mine("x"))]) {
+    expect((await as("POST", "/api/decks/own", { title: "Bad", topicId: null, cards })).status).toBe(400);
+  }
+  await db.insert(flashcard).values(Array.from({ length: 98 }, (_, index) => ({ setId: id, position: index + 10, front: "f", back: "b", difficulty: "easy" as const })));
+  expect((await as("POST", `/api/decks/${id}/cards`, mine("Too many"))).status).toBe(409);
+
+  // Another student can't reach any of it, or file a deck under someone else's topic.
+  expect((await asBen("POST", `/api/decks/${id}/cards`, mine("x"))).status).toBe(404);
+  expect((await asBen("PUT", cardPath, mine("x"))).status).toBe(404);
+  expect((await asBen("POST", "/api/decks/own", { title: "Ben", topicId, cards: [mine("x")] })).status).toBe(404);
 });
 
 it("keeps each student's cards private", async () => {
@@ -90,7 +135,6 @@ it("keeps each student's cards private", async () => {
   const deck = await makeDeck(asAna);
   const cardPath = `/api/flashcards/${deck.cards[0]?.id}`;
   expect(await due(asBen)).toEqual([]);
-  expect(await due(asBen, `?deck=${deck.id}`)).toEqual([]);
   expect((await asBen("GET", `/api/decks/${deck.id}`)).status).toBe(404);
   expect((await asBen("DELETE", `/api/decks/${deck.id}`)).status).toBe(404);
   expect((await asBen("DELETE", cardPath)).status).toBe(404);

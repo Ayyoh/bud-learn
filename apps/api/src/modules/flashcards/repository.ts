@@ -1,10 +1,19 @@
-import { type Deck, type DeckDetail, dueAfter, type Flashcard, nextSchedule, type Review } from "@budlearn/contracts";
+import {
+  type CardInput,
+  type Deck,
+  type DeckDetail,
+  DECK_MAX_CARDS,
+  dueAfter,
+  type Flashcard,
+  nextSchedule,
+  type Review,
+} from "@budlearn/contracts";
 import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import type { Database } from "../../infra/db/client.ts";
 import { document, flashcard, flashcardReview, studySet, subject, topic } from "../../infra/db/schema.ts";
 import { setColumns, toStudySet } from "../study/repository.ts";
 
-/** One sitting. Anything left stays due. */
+/** One sitting across every deck. Anything left stays due. */
 const CARDS_PER_SESSION = 30;
 /** Missed at least twice, and in at least a quarter of reviews, so a card that has since been learned drops off. */
 const OFTEN_MISSED = { times: 2, share: 0.25 };
@@ -56,18 +65,22 @@ export function createFlashcardRepository(db: Database) {
       return { ...deck, cards: cards.map(toFlashcard) };
     },
 
-    /** Cards waiting for review, longest overdue first, from one deck or all of them. */
-    async due(userId: string, deckId?: string): Promise<Flashcard[]> {
+    /** The cards most worth reviewing now from every deck, longest overdue first. */
+    async due(userId: string): Promise<Flashcard[]> {
       const cards = await db
         .select()
         .from(flashcard)
-        .where(and(inArray(flashcard.setId, deckIds(userId, deckId)), lte(flashcard.dueAt, sql`now()`)))
+        .where(and(inArray(flashcard.setId, deckIds(userId)), lte(flashcard.dueAt, sql`now()`)))
         .orderBy(asc(flashcard.dueAt), asc(flashcard.setId), asc(flashcard.position))
         .limit(CARDS_PER_SESSION);
       return cards.map(toFlashcard);
     },
 
-    /** Records the rating and schedules the next review. Sending the same review again changes nothing. */
+    /**
+     * Records the rating and works out when the card is worth seeing again. Sending the same review again changes nothing.
+     * Remembering a card that isn't due yet is extra practice: it counts, but says little about long-term memory, so
+     * going over a deck many times in one day doesn't push its cards months away.
+     */
     async review(userId: string, cardId: string, { id, rating }: Review, now = new Date()): Promise<Flashcard | null> {
       return db.transaction(async (tx) => {
         const [card] = await tx
@@ -82,12 +95,12 @@ export function createFlashcardRepository(db: Database) {
           .onConflictDoNothing()
           .returning({ id: flashcardReview.id });
         if (recorded.length === 0) return toFlashcard(card);
+        const extraPractice = rating !== "again" && card.intervalDays > 0 && card.dueAt > now;
         const schedule = nextSchedule(card, rating);
         const [updated] = await tx
           .update(flashcard)
           .set({
-            ...schedule,
-            dueAt: dueAfter(schedule, now),
+            ...(!extraPractice && { ...schedule, dueAt: dueAfter(schedule, now) }),
             reviewCount: card.reviewCount + 1,
             missedCount: card.missedCount + (rating === "again" ? 1 : 0),
           })
@@ -95,6 +108,42 @@ export function createFlashcardRepository(db: Database) {
           .returning();
         return updated ? toFlashcard(updated) : null;
       });
+    },
+
+    /** Adds a card at the end of a finished deck. */
+    async addCard(userId: string, deckId: string, card: CardInput): Promise<Flashcard | "no-deck" | "full"> {
+      return db.transaction(async (tx) => {
+        // Locked, so two cards added at once can't take the same place.
+        const [deck] = await tx
+          .select({ id: studySet.id })
+          .from(studySet)
+          .where(and(isDeck(userId, deckId), eq(studySet.status, "ready")))
+          .for("update");
+        if (!deck) return "no-deck";
+        const [existing] = await tx
+          .select({
+            total: sql<number>`count(*)`.mapWith(Number),
+            next: sql<number>`coalesce(max(${flashcard.position}) + 1, 0)`.mapWith(Number),
+          })
+          .from(flashcard)
+          .where(eq(flashcard.setId, deckId));
+        if (existing && existing.total >= DECK_MAX_CARDS) return "full";
+        const [added] = await tx
+          .insert(flashcard)
+          .values({ ...card, setId: deckId, position: existing?.next ?? 0 })
+          .returning();
+        if (!added) throw new Error("The card could not be saved.");
+        return toFlashcard(added);
+      });
+    },
+
+    async editCard(userId: string, id: string, card: CardInput): Promise<Flashcard | null> {
+      const [updated] = await db
+        .update(flashcard)
+        .set(card)
+        .where(and(eq(flashcard.id, id), inArray(flashcard.setId, deckIds(userId))))
+        .returning();
+      return updated ? toFlashcard(updated) : null;
     },
 
     async deleteCard(userId: string, id: string): Promise<boolean> {

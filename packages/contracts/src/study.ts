@@ -2,7 +2,7 @@ import { z } from "zod";
 import { sourceSchema } from "./documents.ts";
 import { idSchema } from "./ids.ts";
 
-// What quizzes and flashcard decks have in common: both are written by AI from something the student chose.
+// What quizzes and flashcard decks have in common: AI writes them from something the student chose, or the student does.
 
 /** What to write about. */
 export const studySourceSchema = z.discriminatedUnion("kind", [
@@ -20,11 +20,19 @@ export const newStudySetSchema = z.object({
   focus: z.string().trim().max(200, "Use 200 characters or fewer.").default(""),
 });
 
+/** What every quiz or deck the student writes themselves starts with. */
+export const newOwnSetSchema = z.object({
+  title: z.string().trim().min(1, "Enter a title.").max(120, "Use 120 characters or fewer."),
+  topicId: idSchema.nullable(),
+});
+
 export const topicRefSchema = z.object({ id: idSchema, name: z.string(), subjectName: z.string() });
 
 export const studySetSchema = z.object({
   id: idSchema,
   title: z.string(),
+  /** Written by the student rather than by AI. */
+  own: z.boolean(),
   topic: topicRefSchema.nullable(),
   document: z.object({ id: idSchema, name: z.string() }).nullable(),
   status: z.enum(["processing", "ready", "failed"]),

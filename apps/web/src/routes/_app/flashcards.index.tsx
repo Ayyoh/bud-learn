@@ -6,7 +6,9 @@ import { useState } from "react";
 import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { DeckForm } from "@/features/flashcards/deck-form";
+import { OwnDeckForm } from "@/features/flashcards/own-deck-form";
 import { decksQuery } from "@/features/flashcards/queries";
+import { type CreateMode, CreateModeChoice } from "@/features/study/create-mode";
 import { isStudySearch, validateStudySearch } from "@/features/study/search";
 import { EmptyNote, rowLink, SetRowText } from "@/features/study/set-list";
 
@@ -19,6 +21,8 @@ function FlashcardsPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [opened, setOpened] = useState(false);
+  const [mode, setMode] = useState<CreateMode>("ai");
+  const openDeck = (id: string) => void navigate({ to: "/flashcards/$id", params: { id } });
   const { data: decks, isError, refetch } = useQuery(decksQuery);
   const creating = opened || isStudySearch(search);
   const due = decks?.reduce((total, { dueCount }) => total + dueCount, 0) ?? 0;
@@ -28,7 +32,7 @@ function FlashcardsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Flashcards</h1>
-          <p className="mt-2 text-muted-foreground">Cards come back just before you'd forget them.</p>
+          <p className="mt-2 text-muted-foreground">Go over any deck as often as you like.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {due > 0 && (
@@ -48,12 +52,13 @@ function FlashcardsPage() {
       </div>
       {creating && (
         <section aria-label="New deck" className="mt-8">
-          <DeckForm
+          <CreateModeChoice mode={mode} onChange={setMode} />
+          {mode === "own" ? (
+            <OwnDeckForm onCreated={openDeck} />
+          ) : (
             // Following a link with another source starts the form over.
-            key={JSON.stringify(search)}
-            initial={search}
-            onCreated={(id) => void navigate({ to: "/flashcards/$id", params: { id } })}
-          />
+            <DeckForm key={JSON.stringify(search)} initial={search} onCreated={openDeck} />
+          )}
         </section>
       )}
       <section className="mt-10">
@@ -66,7 +71,6 @@ function FlashcardsPage() {
                   <Link to="/flashcards/$id" params={{ id: deck.id }} className={rowLink}>
                     <Layers aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                     <SetRowText set={deck} detail={describe(deck)} noun="deck" />
-                    {deck.dueCount > 0 && <span className="shrink-0 text-sm tabular-nums">{deck.dueCount} due</span>}
                   </Link>
                 </li>
               ))}
@@ -84,5 +88,5 @@ function FlashcardsPage() {
   );
 }
 
-const describe = ({ topic, cardCount }: Deck) =>
-  [topic?.name, `${cardCount} ${cardCount === 1 ? "card" : "cards"}`].filter(Boolean).join(" · ");
+const describe = ({ own, topic, cardCount }: Deck) =>
+  [topic?.name, own && "Written by you", `${cardCount} ${cardCount === 1 ? "card" : "cards"}`].filter(Boolean).join(" · ");

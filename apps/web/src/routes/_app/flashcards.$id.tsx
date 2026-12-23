@@ -1,11 +1,13 @@
 import { ApiError } from "@budlearn/api-client";
-import type { Flashcard } from "@budlearn/contracts";
+import { DECK_MAX_CARDS, type Flashcard } from "@budlearn/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
+import { CardForm } from "@/features/flashcards/card-form";
 import { deckQuery, decksQuery } from "@/features/flashcards/queries";
 import { difficultyLabels } from "@/features/quizzes/labels";
 import { OriginNote } from "@/features/study/origin-note";
@@ -21,6 +23,9 @@ function DeckPage() {
   const navigate = Route.useNavigate();
   const queryClient = useQueryClient();
   const { data: deck, error, refetch } = useQuery(deckQuery(id));
+  /** The card being edited, or "new". */
+  const [editing, setEditing] = useState<string | null>(null);
+  const closeForm = () => setEditing(null);
   const remove = useMutation({
     mutationFn: () => api.deleteDeck(id),
     onSuccess: async () => {
@@ -78,69 +83,102 @@ function DeckPage() {
       ) : (
         <>
           {deck.coverage && <p className="mt-2 text-sm text-muted-foreground">{deck.coverage}</p>}
-          <div className="mt-6">
-            {deck.dueCount > 0 ? (
+          {deck.cards.length === 0 && <p className="mt-2 text-sm text-muted-foreground">This deck has no cards left.</p>}
+          <div className="mt-6 flex flex-wrap gap-2">
+            {deck.cards.length > 0 && (
               <Button asChild>
                 <Link to="/flashcards/review" search={{ deck: id }}>
-                  Review {deck.dueCount} {deck.dueCount === 1 ? "card" : "cards"}
+                  {deck.cards.length === 1 ? "Review 1 card" : `Review all ${deck.cards.length} cards`}
                 </Link>
               </Button>
-            ) : (
-              <NextReview cards={deck.cards} />
+            )}
+            {deck.cards.length < DECK_MAX_CARDS && editing !== "new" && (
+              <Button variant="outline" onClick={() => setEditing("new")}>
+                <Plus aria-hidden />
+                Add card
+              </Button>
             )}
           </div>
+          {editing === "new" && (
+            <div className="mt-6">
+              <CardForm label="New card" save={(card) => api.addFlashcard(id, card)} onSaved={closeForm} onCancel={closeForm} />
+            </div>
+          )}
           <ul aria-label="Cards" className="mt-10 space-y-3">
             {deck.cards.map((card) => (
-              <li key={card.id} className="rounded-xl border bg-card p-5">
-                <div className="flex items-start gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium">
-                      <Markdown text={card.front} />
-                    </div>
-                    <div className="mt-2 text-muted-foreground">
-                      <Markdown text={card.back} />
-                    </div>
-                  </div>
-                  <ConfirmDelete
-                    title="Delete this card?"
-                    description="The card and its review history will be removed for good."
-                    onConfirm={() => removeCard.mutate(card.id)}
-                  >
-                    <Button variant="ghost" size="icon-sm" aria-label="Delete card" disabled={removeCard.isPending}>
-                      <Trash2 aria-hidden />
-                    </Button>
-                  </ConfirmDelete>
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">
-                  {[
-                    difficultyLabels[card.difficulty],
-                    card.reviewCount > 0 && `Reviewed ${card.reviewCount} ${card.reviewCount === 1 ? "time" : "times"}`,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  {card.oftenMissed && <span className="font-medium text-foreground"> · Often missed</span>}
-                </p>
-                {card.origin && (
-                  <div className="mt-2">
-                    <OriginNote origin={card.origin} />
-                  </div>
+              <li key={card.id}>
+                {editing === card.id ? (
+                  <CardForm
+                    label="Edit card"
+                    initial={card}
+                    save={(changed) => api.editFlashcard(card.id, changed)}
+                    onSaved={closeForm}
+                    onCancel={closeForm}
+                  />
+                ) : (
+                  <CardRow
+                    card={card}
+                    deleting={removeCard.isPending}
+                    onEdit={() => setEditing(card.id)}
+                    onDelete={() => removeCard.mutate(card.id)}
+                  />
                 )}
               </li>
             ))}
           </ul>
-          <p className="mt-8 text-xs text-muted-foreground">Written by AI. Check important facts.</p>
+          {!deck.own && <p className="mt-8 text-xs text-muted-foreground">Written by AI. Check important facts.</p>}
         </>
       )}
     </>
   );
 }
 
-function NextReview({ cards }: { cards: Flashcard[] }) {
-  const next = cards.map(({ schedule }) => schedule.dueAt).sort()[0];
-  if (!next) return <p className="text-sm text-muted-foreground">This deck has no cards left.</p>;
+interface CardRowProps {
+  card: Flashcard;
+  deleting: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}
+
+function CardRow({ card, deleting, onEdit, onDelete }: CardRowProps) {
   return (
-    <p className="text-sm text-muted-foreground">
-      All caught up. Next review: {new Date(next).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}
-    </p>
+    <div className="rounded-xl border bg-card p-5">
+      <div className="flex items-start gap-1">
+        <div className="min-w-0 flex-1">
+          <div className="font-medium">
+            <Markdown text={card.front} />
+          </div>
+          <div className="mt-2 text-muted-foreground">
+            <Markdown text={card.back} />
+          </div>
+        </div>
+        <Button variant="ghost" size="icon-sm" aria-label="Edit card" onClick={onEdit}>
+          <Pencil aria-hidden />
+        </Button>
+        <ConfirmDelete
+          title="Delete this card?"
+          description="The card and its review history will be removed for good."
+          onConfirm={onDelete}
+        >
+          <Button variant="ghost" size="icon-sm" aria-label="Delete card" disabled={deleting}>
+            <Trash2 aria-hidden />
+          </Button>
+        </ConfirmDelete>
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">
+        {[
+          difficultyLabels[card.difficulty],
+          card.reviewCount > 0 && `Reviewed ${card.reviewCount} ${card.reviewCount === 1 ? "time" : "times"}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        {card.oftenMissed && <span className="font-medium text-foreground"> · Often missed</span>}
+      </p>
+      {card.origin && (
+        <div className="mt-2">
+          <OriginNote origin={card.origin} />
+        </div>
+      )}
+    </div>
   );
 }

@@ -5,11 +5,11 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
-import { decksQuery, dueCardsQuery } from "@/features/flashcards/queries";
+import { decksQuery, reviewCardsQuery } from "@/features/flashcards/queries";
 import { ReviewSession, type SessionResult } from "@/features/flashcards/review-session";
 
 export const Route = createFileRoute("/_app/flashcards/review")({
-  /** `deck` reviews one deck; without it, every deck's due cards come up. */
+  /** `deck` goes over one whole deck; without it, the cards most worth reviewing from every deck come up. */
   validateSearch: (search: Record<string, unknown>): { deck?: string | undefined } => ({
     deck: idSchema.safeParse(search.deck).data,
   }),
@@ -21,9 +21,10 @@ function ReviewPage() {
   const queryClient = useQueryClient();
   const [session, setSession] = useState(0);
   const [result, setResult] = useState<SessionResult | null>(null);
-  const { data: cards, isError, refetch } = useQuery(dueCardsQuery(deck, session));
+  const { data: cards, isError, refetch } = useQuery(reviewCardsQuery(deck, session));
   const { data: decks = [] } = useQuery(decksQuery);
-  const left = decks.filter(({ id }) => !deck || id === deck).reduce((total, { dueCount }) => total + dueCount, 0);
+  // A deck can always be gone over again; across decks, there is more only while cards still need it.
+  const again = deck !== undefined || decks.reduce((total, { dueCount }) => total + dueCount, 0) > 0;
 
   return (
     <>
@@ -49,16 +50,20 @@ function ReviewPage() {
           <p className="mt-1 mb-6 text-sm text-muted-foreground">
             {result.forgotten === 0
               ? "You remembered every one."
-              : `${result.forgotten === 1 ? "1 needed" : `${result.forgotten} needed`} another look and will come back sooner.`}
+              : `${result.forgotten === 1 ? "1 needed" : `${result.forgotten} needed`} another look.`}
           </p>
-          {left > 0 && (
+          {again ? (
             <Button
               onClick={() => {
                 setResult(null);
                 setSession(session + 1);
               }}
             >
-              Review more
+              {deck ? "Review again" : "Review more"}
+            </Button>
+          ) : (
+            <Button asChild variant="outline">
+              <Link to="/flashcards">See your decks</Link>
             </Button>
           )}
         </div>
@@ -73,7 +78,9 @@ function ReviewPage() {
             }}
           />
         ) : (
-          <p className="py-12 text-center text-sm text-muted-foreground">Nothing to review right now.</p>
+          <p className="py-12 text-center text-sm text-muted-foreground">
+            {deck ? "This deck has no cards left." : "Nothing needs review. Open any deck to go over it again."}
+          </p>
         )
       ) : isError ? (
         <LoadError message="Couldn't load your cards." onRetry={() => void refetch()} />

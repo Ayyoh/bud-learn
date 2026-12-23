@@ -1,10 +1,9 @@
-import { type Flashcard, NEW_CARD, nextSchedule } from "@budlearn/contracts";
+import { type Flashcard, NEW_CARD } from "@budlearn/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
-import { nextReviewLabel } from "./interval";
 import { ReviewSession } from "./review-session";
 
 afterEach(() => {
@@ -53,13 +52,4 @@ it("brings a forgotten card back at the end, and never sends one rating twice", 
   expect(screen.getByText("1 of 2 done")).toBeTruthy();
   await user.keyboard(" 3");
   await waitFor(() => expect(onDone).toHaveBeenCalledWith({ reviewed: 2, forgotten: 1 }));
-});
-
-it("says when a card will come back", () => {
-  const fresh = card("A");
-  expect(nextReviewLabel(fresh, "again")).toBe("Soon");
-  expect(nextReviewLabel(fresh, "good")).toBe("1 day");
-  let schedule = NEW_CARD;
-  for (let review = 0; review < 5; review += 1) schedule = nextSchedule(schedule, "good");
-  expect(nextReviewLabel({ ...fresh, schedule: { ...fresh.schedule, ...schedule } }, "good")).toBe("4 months");
 });

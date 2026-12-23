@@ -101,6 +101,7 @@ export function createQuizRepository(db: Database) {
           completedAt: quizAttempt.completedAt,
           quizId: studySet.id,
           title: studySet.title,
+          own: setColumns.own,
           documentId: studySet.documentId,
           topicId: topic.id,
           topicName: topic.name,
@@ -134,7 +135,7 @@ export function createQuizRepository(db: Database) {
         id,
         score: attempt.score,
         completedAt: attempt.completedAt.toISOString(),
-        quiz: { id: attempt.quizId, title: attempt.title, documentId: attempt.documentId },
+        quiz: { id: attempt.quizId, title: attempt.title, own: attempt.own, documentId: attempt.documentId },
         topic: toTopicRef(attempt),
         answers,
       };

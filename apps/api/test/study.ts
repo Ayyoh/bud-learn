@@ -47,7 +47,7 @@ export function createTestWriter({ db, dependencies: { models, embedder } }: Tes
   };
 }
 
-export async function createSet(as: Student, path: "/api/quizzes" | "/api/decks", body: object) {
+export async function createSet(as: Student, path: "/api/quizzes" | "/api/decks" | "/api/quizzes/own" | "/api/decks/own", body: object) {
   const response = await as("POST", path, body);
   if (response.status !== 201) throw new Error(`Creating failed: ${response.status} ${await response.text()}`);
   return createdSchema.parse(await response.json()).id;

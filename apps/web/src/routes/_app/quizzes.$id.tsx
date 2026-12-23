@@ -8,7 +8,7 @@ import { ConfirmDelete } from "@/components/confirm-delete";
 import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { type Draft, loadDraft, newDraft, saveDraft } from "@/features/quizzes/draft";
-import { difficultyLabels } from "@/features/quizzes/labels";
+import { difficultyLabels, questionsLabel } from "@/features/quizzes/labels";
 import { attemptQuery, quizQuery, quizzesQuery, weakTopicsQuery } from "@/features/quizzes/queries";
 import { QuizRunner } from "@/features/quizzes/quiz-runner";
 import { SetProgress } from "@/features/study/set-progress";
@@ -112,7 +112,7 @@ function ReadyQuiz({ quiz }: { quiz: QuizDetail }) {
   return (
     <>
       <p className="mt-2 text-muted-foreground">
-        {[quiz.topic?.name, difficultyLabels[quiz.difficulty], `${quiz.questionCount} questions`].filter(Boolean).join(" · ")}
+        {[quiz.topic?.name, difficultyLabels[quiz.difficulty], questionsLabel(quiz.questionCount)].filter(Boolean).join(" · ")}
       </p>
       {quiz.coverage && <p className="mt-2 text-sm text-muted-foreground">{quiz.coverage}</p>}
       <div className="mt-6 flex flex-wrap gap-2">
@@ -140,7 +140,7 @@ function ReadyQuiz({ quiz }: { quiz: QuizDetail }) {
           </ul>
         </section>
       )}
-      <p className="mt-10 text-xs text-muted-foreground">Written by AI. Check important facts.</p>
+      {!quiz.own && <p className="mt-10 text-xs text-muted-foreground">Written by AI. Check important facts.</p>}
     </>
   );
 }

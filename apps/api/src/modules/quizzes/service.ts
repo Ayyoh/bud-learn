@@ -1,7 +1,9 @@
-import type { AttemptDetail, CreateQuiz, SubmitAttempt } from "@budlearn/contracts";
+import type { AttemptDetail, CreateOwnQuiz, CreateQuiz, SubmitAttempt } from "@budlearn/contracts";
 import { describeAiError } from "../../ai/errors.ts";
+import { quizQuestion } from "../../infra/db/schema.ts";
 import type { StudyService } from "../study/service.ts";
 import { type GradedAnswer, type Grader, scorePercent } from "./grading.ts";
+import { toStoredQuestion } from "./own.ts";
 import type { QuizRepository } from "./repository.ts";
 import { findWeakTopics } from "./weak-topics.ts";
 
@@ -17,6 +19,13 @@ export function createQuizService({ quizzes, study, grade }: QuizDependencies) {
   return {
     create: (userId: string, { source, focus, count, difficulty, types }: CreateQuiz) =>
       study.create(userId, { kind: "quiz", source, focus, count, difficulty, questionTypes: [...new Set(types)] }),
+
+    createOwn: (userId: string, { title, topicId, difficulty, questions }: CreateOwnQuiz) =>
+      study.createOwn(userId, { kind: "quiz", title, topicId, difficulty, count: questions.length }, async (tx, setId) => {
+        await tx
+          .insert(quizQuestion)
+          .values(questions.map((question, position) => ({ ...toStoredQuestion(question), position, setId })));
+      }),
 
     /** Grades every question, unanswered ones as wrong, and records the attempt only if grading works. */
     async submit(userId: string, quizId: string, { id, answers }: SubmitAttempt): Promise<SubmitResult> {

@@ -1,4 +1,4 @@
-import type { Difficulty, QuestionType, StudySet, StudySource } from "@budlearn/contracts";
+import type { Difficulty, QuestionType, StudySet } from "@budlearn/contracts";
 import { and, asc, count, eq, lte, sql } from "drizzle-orm";
 import type { Database } from "../../infra/db/client.ts";
 import { document, studySet, subject, topic } from "../../infra/db/schema.ts";
@@ -11,7 +11,9 @@ export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 export interface NewSet {
   kind: StudyKind;
   title: string;
-  source: StudySource;
+  source: StudyJob["source"];
+  /** For a set the student writes. Otherwise it follows from the source. */
+  topicId?: string | null;
   focus: string;
   count: number;
   difficulty?: Difficulty;
@@ -22,6 +24,7 @@ export interface NewSet {
 export const setColumns = {
   id: studySet.id,
   title: studySet.title,
+  own: sql<boolean>`${studySet.source}->>'kind' = 'own'`,
   topicId: topic.id,
   topicName: topic.name,
   subjectName: subject.name,
@@ -36,6 +39,7 @@ export const setColumns = {
 interface SetRow {
   id: string;
   title: string;
+  own: boolean;
   topicId: string | null;
   topicName: string | null;
   subjectName: string | null;
@@ -55,6 +59,7 @@ export const toTopicRef = (row: Pick<SetRow, "topicId" | "topicName" | "subjectN
 export const toStudySet = (row: SetRow): StudySet => ({
   id: row.id,
   title: row.title,
+  own: row.own,
   topic: toTopicRef(row),
   document: row.documentId && row.documentName ? { id: row.documentId, name: row.documentName } : null,
   status: row.status,
@@ -68,8 +73,16 @@ export function createStudyRepository(db: Database) {
     and(eq(studySet.id, id), eq(studySet.userId, userId), eq(studySet.kind, kind));
 
   return {
-    /** Saves the set and queues it for writing. Null when the student already has as many as they may keep. */
-    async create(userId: string, set: NewSet, limits: { kept: number; processing: number }): Promise<string | null> {
+    /**
+     * Saves the set and queues it for writing, or saves it finished when its contents are given. Null when the student
+     * already has as many as they may.
+     */
+    async create(
+      userId: string,
+      set: NewSet,
+      limits: { kept: number; processing: number },
+      saveContents?: (tx: Transaction, id: string) => Promise<void>,
+    ): Promise<string | null> {
       return db.transaction(async (tx) => {
         await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 2))`);
         const [existing] = await tx
@@ -79,17 +92,21 @@ export function createStudyRepository(db: Database) {
           })
           .from(studySet)
           .where(eq(studySet.userId, userId));
-        if (existing && (existing.kept >= limits.kept || existing.processing >= limits.processing)) return null;
+        if (existing && existing.kept >= limits.kept) return null;
+        if (existing && !saveContents && existing.processing >= limits.processing) return null;
         const [row] = await tx
           .insert(studySet)
           .values({
             ...set,
             userId,
-            topicId: set.source.kind === "topic" ? set.source.topicId : null,
+            topicId: set.source.kind === "topic" ? set.source.topicId : (set.topicId ?? null),
             documentId: set.source.kind === "document" ? set.source.documentId : null,
+            status: saveContents ? "ready" : "processing",
           })
           .returning({ id: studySet.id });
-        return row?.id ?? null;
+        if (!row) return null;
+        await saveContents?.(tx, row.id);
+        return row.id;
       });
     },
 

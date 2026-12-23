@@ -6,7 +6,6 @@ import { OriginNote } from "@/features/study/origin-note";
 import { Markdown } from "@/features/tutor/markdown";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { nextReviewLabel } from "./interval";
 
 const ratingLabels: Record<ReviewRating, string> = { again: "Forgot", hard: "Hard", good: "Good", easy: "Easy" };
 
@@ -91,7 +90,7 @@ export function ReviewSession({ cards, onDone }: { cards: Flashcard[]; onDone: (
           </Face>
         </div>
       </div>
-      <div className="mt-5 min-h-16">
+      <div className="mt-5 min-h-10">
         {flipped ? (
           <div role="group" aria-label="How well did you know it?" className="grid grid-cols-4 gap-2">
             {reviewRatings.map((rating, index) => (
@@ -101,10 +100,9 @@ export function ReviewSession({ cards, onDone }: { cards: Flashcard[]; onDone: (
                 aria-keyshortcuts={String(index + 1)}
                 disabled={rate.isPending}
                 onClick={() => rate.mutate({ turn, rating })}
-                className="h-auto flex-col gap-0.5 px-1 py-2"
+                className="px-1"
               >
                 {ratingLabels[rating]}
-                <span className="text-xs font-normal text-muted-foreground">{nextReviewLabel(card, rating)}</span>
               </Button>
             ))}
           </div>

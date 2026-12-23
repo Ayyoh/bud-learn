@@ -21,7 +21,10 @@ import {
   subjectListSchema,
   weakTopicListSchema,
   type ApiErrorCode,
+  type CardInput,
   type CreateDeck,
+  type CreateOwnDeck,
+  type CreateOwnQuiz,
   type CreateQuiz,
   type CurrentUser,
   type LearnerProfile,
@@ -116,6 +119,7 @@ export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(gl
     listQuizzes: (signal?: AbortSignal) => request("/api/quizzes", quizListSchema, { signal }),
     getQuiz: (id: string, signal?: AbortSignal) => request(`/api/quizzes/${id}`, quizDetailSchema, { signal }),
     createQuiz: (quiz: CreateQuiz) => request("/api/quizzes", createdSchema, { method: "POST", body: quiz }),
+    createOwnQuiz: (quiz: CreateOwnQuiz) => request("/api/quizzes/own", createdSchema, { method: "POST", body: quiz }),
     /** Writes a quiz again after it failed. */
     retryQuiz: (id: string) => request(`/api/quizzes/${id}/retry`, noContent, { method: "POST" }),
     deleteQuiz: (id: string) => request(`/api/quizzes/${id}`, noContent, { method: "DELETE" }),
@@ -127,12 +131,16 @@ export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(gl
     listDecks: (signal?: AbortSignal) => request("/api/decks", deckListSchema, { signal }),
     getDeck: (id: string, signal?: AbortSignal) => request(`/api/decks/${id}`, deckDetailSchema, { signal }),
     createDeck: (deck: CreateDeck) => request("/api/decks", createdSchema, { method: "POST", body: deck }),
+    createOwnDeck: (deck: CreateOwnDeck) => request("/api/decks/own", createdSchema, { method: "POST", body: deck }),
     /** Writes a deck again after it failed. */
     retryDeck: (id: string) => request(`/api/decks/${id}/retry`, noContent, { method: "POST" }),
     deleteDeck: (id: string) => request(`/api/decks/${id}`, noContent, { method: "DELETE" }),
-    /** Cards waiting for review, from one deck or all of them. */
-    listDueFlashcards: (deckId?: string, signal?: AbortSignal) =>
-      request(`/api/due-flashcards${deckId ? `?deck=${deckId}` : ""}`, flashcardListSchema, { signal }),
+    /** The cards most worth reviewing now, from every deck. */
+    listDueFlashcards: (signal?: AbortSignal) => request("/api/due-flashcards", flashcardListSchema, { signal }),
+    addFlashcard: (deckId: string, card: CardInput) =>
+      request(`/api/decks/${deckId}/cards`, flashcardSchema, { method: "POST", body: card }),
+    editFlashcard: (id: string, card: CardInput) =>
+      request(`/api/flashcards/${id}`, flashcardSchema, { method: "PUT", body: card }),
     reviewFlashcard: (id: string, review: Review) =>
       request(`/api/flashcards/${id}/reviews`, flashcardSchema, { method: "POST", body: review }),
     deleteFlashcard: (id: string) => request(`/api/flashcards/${id}`, noContent, { method: "DELETE" }),

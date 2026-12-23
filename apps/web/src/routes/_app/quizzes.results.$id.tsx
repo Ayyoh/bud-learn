@@ -86,7 +86,11 @@ function ResultsPage() {
           <AnswerCard key={answer.id} answer={answer} number={index + 1} />
         ))}
       </ol>
-      <p className="mt-8 text-xs text-muted-foreground">Questions and feedback are written by AI. Check important facts.</p>
+      {(!quiz.own || answers.some(({ feedback }) => feedback)) && (
+        <p className="mt-8 text-xs text-muted-foreground">
+          {quiz.own ? "Feedback is" : "Questions and feedback are"} written by AI. Check important facts.
+        </p>
+      )}
     </>
   );
 }
@@ -132,12 +136,14 @@ function AnswerCard({ answer, number }: { answer: AttemptDetail["answers"][numbe
             </dd>
           </div>
         )}
-        <div>
-          <dt className="text-muted-foreground">Why</dt>
-          <dd className="mt-0.5">
-            <Markdown text={explanation} />
-          </dd>
-        </div>
+        {explanation && (
+          <div>
+            <dt className="text-muted-foreground">Why</dt>
+            <dd className="mt-0.5">
+              <Markdown text={explanation} />
+            </dd>
+          </div>
+        )}
       </dl>
       {origin && (
         <div className="mt-4">

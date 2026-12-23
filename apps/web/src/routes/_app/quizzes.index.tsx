@@ -5,9 +5,11 @@ import { ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
 import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
-import { difficultyLabels } from "@/features/quizzes/labels";
+import { difficultyLabels, questionsLabel } from "@/features/quizzes/labels";
+import { OwnQuizForm } from "@/features/quizzes/own-quiz-form";
 import { quizzesQuery, weakTopicsQuery } from "@/features/quizzes/queries";
 import { QuizForm } from "@/features/quizzes/quiz-form";
+import { type CreateMode, CreateModeChoice } from "@/features/study/create-mode";
 import { focusOn, isStudySearch, validateStudySearch } from "@/features/study/search";
 import { EmptyNote, rowLink, SetRowText } from "@/features/study/set-list";
 
@@ -17,6 +19,8 @@ function QuizzesPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [opened, setOpened] = useState(false);
+  const [mode, setMode] = useState<CreateMode>("ai");
+  const openQuiz = (id: string) => void navigate({ to: "/quizzes/$id", params: { id } });
   const { data: quizzes, isError, refetch } = useQuery(quizzesQuery);
   const creating = opened || isStudySearch(search);
 
@@ -36,12 +40,13 @@ function QuizzesPage() {
       </div>
       {creating && (
         <section aria-label="New quiz" className="mt-8">
-          <QuizForm
+          <CreateModeChoice mode={mode} onChange={setMode} />
+          {mode === "own" ? (
+            <OwnQuizForm onCreated={openQuiz} />
+          ) : (
             // Following a link with another source starts the form over.
-            key={JSON.stringify(search)}
-            initial={search}
-            onCreated={(id) => void navigate({ to: "/quizzes/$id", params: { id } })}
-          />
+            <QuizForm key={JSON.stringify(search)} initial={search} onCreated={openQuiz} />
+          )}
         </section>
       )}
       <WeakTopics />
@@ -78,8 +83,8 @@ function QuizzesPage() {
   );
 }
 
-const describe = ({ topic, difficulty, questionCount }: Quiz) =>
-  [topic?.name, difficultyLabels[difficulty], `${questionCount} questions`].filter(Boolean).join(" · ");
+const describe = ({ own, topic, difficulty, questionCount }: Quiz) =>
+  [topic?.name, own && "Written by you", difficultyLabels[difficulty], questionsLabel(questionCount)].filter(Boolean).join(" · ");
 
 function WeakTopics() {
   const { data: topics = [] } = useQuery(weakTopicsQuery);

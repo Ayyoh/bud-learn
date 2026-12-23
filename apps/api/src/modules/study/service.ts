@@ -1,7 +1,7 @@
-import type { NewStudySet } from "@budlearn/contracts";
+import type { NewStudySet, StudySource } from "@budlearn/contracts";
 import type { DocumentRepository } from "../documents/repository.ts";
 import type { SubjectRepository } from "../subjects/repository.ts";
-import type { NewSet, StudyRepository } from "./repository.ts";
+import type { NewSet, StudyRepository, Transaction } from "./repository.ts";
 
 export const SETS_PER_STUDENT = 100;
 export const SETS_AT_ONCE = 3;
@@ -13,6 +13,11 @@ interface StudyDependencies {
 }
 
 export type CreateResult = { id: string } | { problem: "not-found" | "too-many" | "busy" };
+
+type AiSet = Omit<NewSet, "title" | "topicId" | "source"> & { source: StudySource };
+type OwnSet = Omit<NewSet, "source" | "focus" | "topicId"> & { topicId: string | null };
+
+const LIMITS = { kept: SETS_PER_STUDENT, processing: SETS_AT_ONCE };
 
 export function createStudyService({ sets, documents, subjects }: StudyDependencies) {
   /** Names the set after what it is about, or returns null when the student has no such document or topic. */
@@ -31,12 +36,23 @@ export function createStudyService({ sets, documents, subjects }: StudyDependenc
   }
 
   return {
-    async create(userId: string, set: Omit<NewSet, "title">): Promise<CreateResult> {
+    async create(userId: string, set: AiSet): Promise<CreateResult> {
       const title = await titleFor(userId, set);
       if (!title) return { problem: "not-found" };
-      const id = await sets.create(userId, { ...set, title }, { kept: SETS_PER_STUDENT, processing: SETS_AT_ONCE });
+      const id = await sets.create(userId, { ...set, title }, LIMITS);
       if (id) return { id };
       return { problem: (await sets.countProcessing(userId)) >= SETS_AT_ONCE ? "busy" : "too-many" };
+    },
+
+    /** Saves a quiz or deck the student wrote, ready to use. */
+    async createOwn(
+      userId: string,
+      set: OwnSet,
+      saveContents: (tx: Transaction, id: string) => Promise<void>,
+    ): Promise<CreateResult> {
+      if (set.topicId && !(await subjects.ownsTopic(userId, set.topicId))) return { problem: "not-found" };
+      const id = await sets.create(userId, { ...set, source: { kind: "own" }, focus: "" }, LIMITS, saveContents);
+      return id ? { id } : { problem: "too-many" };
     },
   };
 }

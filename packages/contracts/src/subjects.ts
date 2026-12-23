@@ -6,7 +6,12 @@ export const newNameSchema = z.object({
 });
 
 export const topicSchema = z.object({ id: idSchema, name: z.string() });
-export const subjectSchema = z.object({ id: idSchema, name: z.string(), topics: z.array(topicSchema) });
+export const subjectSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  createdAt: z.iso.datetime(),
+  topics: z.array(topicSchema),
+});
 export const subjectListSchema = z.array(subjectSchema);
 
 export type Topic = z.infer<typeof topicSchema>;

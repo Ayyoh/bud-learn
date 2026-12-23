@@ -12,3 +12,4 @@ export const verdictLabels: Record<Verdict, string> = {
   partial: "Partly correct",
   incorrect: "Not quite",
 };
+export const questionsLabel = (count: number) => (count === 1 ? "1 question" : `${count} questions`);
