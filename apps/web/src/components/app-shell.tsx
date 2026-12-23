@@ -24,6 +24,7 @@ import { Calculator } from "@/features/calculator/calculator";
 import { useCalculator } from "@/features/calculator/use-calculator";
 import { AccountMenu } from "@/features/auth/account-menu";
 import { followOtherTabs } from "@/features/auth/accounts";
+import { Reminders } from "@/features/planner/reminders";
 import { ConversationLinks } from "@/features/tutor/conversation-links";
 import { conversationsQuery } from "@/features/tutor/queries";
 import { cn } from "@/lib/utils";
@@ -160,6 +161,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
         </Sheet>
       </header>
       <main className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-12">{children}</main>
+      <Reminders />
       {openTools.includes("blackboard") && <Blackboard board={board} {...controls("blackboard")} />}
       {openTools.includes("calculator") && <Calculator calculator={calculator} {...controls("calculator")} />}
     </div>

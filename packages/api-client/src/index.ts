@@ -1,6 +1,7 @@
 import {
   apiErrorSchema,
   attemptDetailSchema,
+  calendarSchema,
   conversationDetailSchema,
   conversationListSchema,
   createdSchema,
@@ -16,7 +17,7 @@ import {
   flashcardListSchema,
   flashcardSchema,
   learnerProfileSchema,
-  planSchema,
+  noteListSchema,
   progressSchema,
   quizDetailSchema,
   quizListSchema,
@@ -29,12 +30,14 @@ import {
   type CreateOwnDeck,
   type CreateOwnQuiz,
   type CreateQuiz,
+  type CreateSchedule,
   type CurrentUser,
   type LearnerProfile,
-  type MakePlan,
+  type NoteInput,
   type Review,
   type SaveDrawing,
   type SubmitAttempt,
+  type TaskInput,
 } from "@budlearn/contracts";
 import { z } from "zod";
 
@@ -107,13 +110,29 @@ export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(gl
     getProgress: (timeZone: string, signal?: AbortSignal) =>
       request(`/api/progress?${new URLSearchParams({ timeZone })}`, progressSchema, { signal }),
 
-    /** The study plan, or null before the first one is made. */
-    getPlan: (timeZone: string, signal?: AbortSignal) =>
-      request(`/api/plan?${new URLSearchParams({ timeZone })}`, planSchema.nullable(), { signal }),
-    /** Plans the coming week, replacing whatever is unfinished. */
-    makePlan: (plan: MakePlan) => request("/api/plan", planSchema, { method: "PUT", body: plan }),
+    /** Schedules, steps and notes between two days, both included. */
+    getCalendar: (range: { from: string; to: string; timeZone: string }, signal?: AbortSignal) =>
+      request(`/api/calendar?${new URLSearchParams(range)}`, calendarSchema, { signal }),
+    createSchedule: (schedule: CreateSchedule) =>
+      request("/api/schedules", createdSchema, { method: "POST", body: schedule }),
+    /** Has AI plan the rest of a schedule again, from the latest results. */
+    replanSchedule: (id: string, timeZone: string) =>
+      request(`/api/schedules/${id}/replan`, createdSchema, { method: "POST", body: { timeZone } }),
+    deleteSchedule: (id: string) => request(`/api/schedules/${id}`, noContent, { method: "DELETE" }),
+    addTask: (scheduleId: string, task: TaskInput) =>
+      request(`/api/schedules/${scheduleId}/tasks`, createdSchema, { method: "POST", body: task }),
+    editTask: (id: string, task: TaskInput) =>
+      request(`/api/study-tasks/${id}`, createdSchema, { method: "PUT", body: task }),
     setTaskDone: (id: string, done: boolean) =>
-      request(`/api/plan/tasks/${id}`, noContent, { method: "PATCH", body: { done } }),
+      request(`/api/study-tasks/${id}`, noContent, { method: "PATCH", body: { done } }),
+    deleteTask: (id: string) => request(`/api/study-tasks/${id}`, noContent, { method: "DELETE" }),
+
+    /** Reminders not dismissed yet, including ones still to come. */
+    listReminders: (signal?: AbortSignal) => request("/api/reminders", noteListSchema, { signal }),
+    createNote: (note: NoteInput) => request("/api/notes", noContent, { method: "POST", body: note }),
+    editNote: (id: string, note: NoteInput) => request(`/api/notes/${id}`, noContent, { method: "PUT", body: note }),
+    dismissReminder: (id: string) => request(`/api/notes/${id}/dismiss`, noContent, { method: "POST" }),
+    deleteNote: (id: string) => request(`/api/notes/${id}`, noContent, { method: "DELETE" }),
 
     listSubjects: (signal?: AbortSignal) => request("/api/subjects", subjectListSchema, { signal }),
     createSubject: (name: string) => request("/api/subjects", noContent, { method: "POST", body: { name } }),

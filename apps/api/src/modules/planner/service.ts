@@ -1,10 +1,10 @@
-import type { MakePlan, Plan, TopicProgress } from "@budlearn/contracts";
+import { type CreateSchedule, daysBetween, SCHEDULE_MAX_TASKS, type TaskInput, type TopicProgress } from "@budlearn/contracts";
 import { describeAiError } from "../../ai/errors.ts";
 import type { ConfiguredModel } from "../../ai/models.ts";
 import { dayIn } from "../progress/days.ts";
 import type { ProgressService } from "../progress/service.ts";
 import type { SubjectRepository } from "../subjects/repository.ts";
-import type { NewTask, PlannerRepository } from "./repository.ts";
+import type { AiRequest, NewTask, PlannerRepository } from "./repository.ts";
 import { MIN_TASK_MINUTES, planStudyDays, type StudyDay } from "./schedule.ts";
 import { type PlannedTask, writePlan } from "./writer.ts";
 
@@ -15,7 +15,23 @@ interface PlannerDependencies {
   model: ConfiguredModel;
 }
 
-export type MakePlanResult = { plan: Plan } | { problem: "nothing-to-plan" } | { planError: string };
+export type PlannerProblem =
+  | "not-found"
+  | "nothing-to-plan"
+  | "past"
+  | "no-time"
+  | "unknown-topic"
+  | "outside-schedule"
+  | "full";
+export type PlannerResult = { id: string } | { problem: PlannerProblem } | { planError: string };
+
+interface AiPlanInput extends AiRequest {
+  startDate: string;
+  endDate: string;
+  timeZone: string;
+  /** Set when planning an existing schedule again. */
+  scheduleId?: string;
+}
 
 /** Written here rather than by the model, so it can only state what was recorded. */
 function reasonFor(topic: PlannedTask["topic"]): string {
@@ -25,79 +41,108 @@ function reasonFor(topic: PlannedTask["topic"]): string {
 }
 
 export function createPlannerService({ plans, progress, subjects, model }: PlannerDependencies) {
-  async function find(userId: string, timeZone: string): Promise<Plan | null> {
-    const today = dayIn(timeZone)(new Date());
-    const [plan, tasks, lastQuizAt] = await Promise.all([
-      plans.findPlan(userId),
-      plans.tasks(userId, today),
-      plans.lastQuizAt(userId),
-    ]);
-    if (!plan) return null;
-    const outdated = !tasks.some(({ date }) => date >= today)
-      ? "finished"
-      : tasks.some(({ date }) => date < today)
-        ? "missed"
-        : lastQuizAt && lastQuizAt > plan.madeAt
-          ? "progress"
-          : null;
-    return { settings: plan.settings, today, tasks, outdated };
-  }
-
-  async function plannedTasks(userId: string, settings: MakePlan, days: StudyDay[], topics: TopicProgress[]) {
+  async function writeTasks(userId: string, goal: string, days: StudyDay[], topics: TopicProgress[]) {
     const free = days.filter(({ freeMinutes }) => freeMinutes >= MIN_TASK_MINUTES);
-    const planned =
-      free.length > 0 && (topics.length > 0 || settings.goal) ? await writePlan(model, { settings, days: free, topics }) : [];
+    const written =
+      free.length > 0 && (topics.length > 0 || goal) ? await writePlan(model, { goal, days: free, topics }) : { title: "", tasks: [] };
     const tasks: NewTask[] = [];
     for (const { date, dueCards, reviewMinutes } of days) {
+      const base = { date, time: null, byAi: true };
       if (reviewMinutes > 0) {
-        const cards = dueCards === 1 ? "1 flashcard" : `${dueCards} flashcards`;
-        tasks.push({ date, activity: "review", focus: cards, reason: "Best remembered if you see them again now", minutes: reviewMinutes });
+        const focus = dueCards === 1 ? "1 flashcard" : `${dueCards} flashcards`;
+        const reason = "Best remembered if you see them again now";
+        tasks.push({ ...base, activity: "review", focus, reason, minutes: reviewMinutes, topicId: null });
       }
-      for (const task of planned) {
+      for (const task of written.tasks) {
         if (task.date !== date) continue;
         const { topic, activity, focus, minutes } = task;
         const topicId = "name" in topic ? await subjects.findOrCreateTopic(userId, topic.subject, topic.name) : topic.topic.id;
-        tasks.push({ date, activity, focus, minutes, topicId, reason: reasonFor(topic) });
+        tasks.push({ ...base, activity, focus, minutes, topicId, reason: reasonFor(topic) });
       }
     }
-    return tasks;
+    return { title: written.title || "Flashcard review", tasks };
   }
 
-  return {
-    find,
+  async function planWithAi(userId: string, input: AiPlanInput) {
+    const { startDate, endDate, goal, minutesPerDay, timeZone, scheduleId } = input;
+    const dayOf = dayIn(timeZone);
+    const today = dayOf(new Date());
+    const dates = daysBetween(startDate > today ? startDate : today, endDate);
+    if (dates.length === 0) return { problem: "past" as const };
+    const [topics, dueDates, unfinished, current] = await Promise.all([
+      progress.topics(userId),
+      plans.cardDueDates(userId),
+      plans.unfinished(userId),
+      scheduleId ? plans.tasksOf(userId, scheduleId) : [],
+    ]);
+    if (topics.length === 0 && dueDates.length === 0 && !goal) return { problem: "nothing-to-plan" as const };
 
-    /** The next unfinished tasks, for the tutor. */
+    const minutesUsed = new Map<string, number>();
+    for (const { date, minutes, done, byAi } of current) {
+      if (done || !byAi) minutesUsed.set(date, (minutesUsed.get(date) ?? 0) + minutes);
+    }
+    const reviewedThrough = unfinished
+      .filter(({ activity, date, byAi, ...task }) => byAi && activity === "review" && date >= today && task.scheduleId !== scheduleId)
+      .reduce<string | null>((latest, { date }) => (latest && latest > date ? latest : date), null);
+    const days = planStudyDays({ dates, minutesPerDay, minutesUsed, reviewedThrough, cardDays: dueDates.map(dayOf) });
+    if (days.length === 0) return { problem: "no-time" as const };
+    try {
+      return await writeTasks(userId, goal, days, topics);
+    } catch (error) {
+      console.error("Making a study plan failed:", error instanceof Error ? error.message : error);
+      return { planError: describeAiError(error, "Your schedule couldn't be made. Try again.") };
+    }
+  }
+
+  const ownsTopics = async (userId: string, tasks: TaskInput[]) => {
+    const ids = new Set(tasks.flatMap(({ topicId }) => (topicId ? [topicId] : [])));
+    return (await Promise.all([...ids].map((id) => subjects.ownsTopic(userId, id)))).every(Boolean);
+  };
+
+  return {
+    /** The next unfinished steps, for the tutor. */
     async upcoming(userId: string, count: number) {
       return (await plans.unfinished(userId)).slice(0, count);
     },
 
-    /** Plans the coming week from the student's goal, time and results. The old plan stays if this fails. */
-    async make(userId: string, input: MakePlan): Promise<MakePlanResult> {
-      const { timeZone, ...settings } = input;
-      const dayOf = dayIn(timeZone);
-      const today = dayOf(new Date());
-      const [topics, dueDates, current] = await Promise.all([
-        progress.topics(userId),
-        plans.cardDueDates(userId),
-        plans.tasks(userId, today),
-      ]);
-      if (topics.length === 0 && dueDates.length === 0 && !settings.goal) return { problem: "nothing-to-plan" };
-      const minutesDoneToday = current
-        .filter(({ date, done }) => done && date === today)
-        .reduce((sum, { minutes }) => sum + minutes, 0);
-      const days = planStudyDays({ settings, today, minutesDoneToday, cardDays: dueDates.map(dayOf) });
-
-      let tasks: NewTask[];
-      try {
-        tasks = await plannedTasks(userId, input, days, topics);
-      } catch (error) {
-        console.error("Making a study plan failed:", error instanceof Error ? error.message : error);
-        return { planError: describeAiError(error, "Your plan couldn't be made. Try again.") };
+    async create(userId: string, input: CreateSchedule): Promise<PlannerResult> {
+      const { startDate, endDate } = input;
+      if (input.by === "own") {
+        if (!(await ownsTopics(userId, input.tasks))) return { problem: "unknown-topic" };
+        const tasks = input.tasks.map((task) => ({ ...task, reason: "", byAi: false }));
+        return { id: await plans.create(userId, { title: input.title, startDate, endDate, request: null }, tasks) };
       }
-      await plans.save(userId, settings, tasks);
-      const plan = await find(userId, timeZone);
-      if (!plan) throw new Error("The study plan could not be saved.");
-      return { plan };
+      const { goal, minutesPerDay } = input;
+      const planned = await planWithAi(userId, input);
+      if (!("tasks" in planned)) return planned;
+      const { title, tasks } = planned;
+      return { id: await plans.create(userId, { title, startDate, endDate, request: { goal, minutesPerDay } }, tasks) };
+    },
+
+    /** Plans what is left of a schedule again from the latest results. It stays as it was if this fails. */
+    async replan(userId: string, id: string, timeZone: string): Promise<PlannerResult> {
+      const schedule = await plans.find(userId, id);
+      if (!schedule?.request) return { problem: "not-found" };
+      const { startDate, endDate, request } = schedule;
+      const planned = await planWithAi(userId, { ...request, startDate, endDate, timeZone, scheduleId: id });
+      if (!("tasks" in planned)) return planned;
+      await plans.replan(userId, id, planned.tasks);
+      return { id };
+    },
+
+    async addTask(userId: string, scheduleId: string, task: TaskInput): Promise<PlannerResult> {
+      const [schedule, existing] = await Promise.all([plans.find(userId, scheduleId), plans.tasksOf(userId, scheduleId)]);
+      if (!schedule) return { problem: "not-found" };
+      if (task.date < schedule.startDate || task.date > schedule.endDate) return { problem: "outside-schedule" };
+      if (existing.length >= SCHEDULE_MAX_TASKS) return { problem: "full" };
+      if (!(await ownsTopics(userId, [task]))) return { problem: "unknown-topic" };
+      await plans.addTask(userId, scheduleId, task);
+      return { id: scheduleId };
+    },
+
+    async editTask(userId: string, id: string, task: TaskInput): Promise<PlannerResult> {
+      if (!(await ownsTopics(userId, [task]))) return { problem: "unknown-topic" };
+      return (await plans.editTask(userId, id, task)) ? { id } : { problem: "not-found" };
     },
   };
 }

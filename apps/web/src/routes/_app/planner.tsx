@@ -1,101 +1,130 @@
-import type { Plan } from "@budlearn/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
-import { PlanForm } from "@/features/planner/plan-form";
-import { planQuery } from "@/features/planner/queries";
-import { TaskList } from "@/features/planner/task-list";
-import { useMakePlan } from "@/features/planner/use-make-plan";
-import { EmptyNote } from "@/features/study/set-list";
-import { formatDay } from "@/lib/days";
+import { Calendar } from "@/features/planner/calendar";
+import { DayPanel } from "@/features/planner/day-panel";
+import { addMonths, monthOf, weeksOf } from "@/features/planner/month";
+import { calendarQuery } from "@/features/planner/queries";
+import { ScheduleForm } from "@/features/planner/schedule-form";
+import { ScheduleList } from "@/features/planner/schedule-list";
+import type { DateRange } from "@/features/planner/use-date-drag";
+import { formatDay, localToday } from "@/lib/days";
 
 export const Route = createFileRoute("/_app/planner")({ component: PlannerPage });
 
-const updateReasons = {
-  finished: "Your plan has run out. Make one for the coming week?",
-  missed: "Some steps were missed. Update the plan to start again from today?",
-  progress: "You've taken a quiz since this plan was made. Update it to match your results?",
-};
-
 function PlannerPage() {
-  const [editing, setEditing] = useState(false);
-  const { data: plan, isError, refetch } = useQuery(planQuery);
+  const today = localToday();
+  const [month, setMonth] = useState(() => monthOf(today));
+  const [selected, setSelected] = useState(today);
+  /** The days being picked for a new schedule. Drag mode is on while there are any. */
+  const [range, setRange] = useState<DateRange | null>(null);
+  const details = useRef<HTMLDivElement>(null);
+  const days = weeksOf(month).flat();
+  const { data, isError, refetch } = useQuery(calendarQuery(days[0] ?? today, days.at(-1) ?? today));
+
+  const picking = range !== null;
+  useEffect(() => {
+    if (!picking) return;
+    const handleKeyDown = (event: KeyboardEvent) => event.key === "Escape" && setRange(null);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [picking]);
+
+  /** Brings what is under the calendar into view, while keeping most of the calendar there too. */
+  const showDetails = () =>
+    // They only change on the next frame.
+    requestAnimationFrame(() => details.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+
+  const goTo = (day: string) => {
+    setSelected(day);
+    setMonth(monthOf(day));
+  };
+  function planDay(day: string) {
+    setRange({ start: day, end: day });
+    showDetails();
+  }
+
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Planner</h1>
-          <p className="mt-2 text-muted-foreground">What to study this week, based on your goal and results.</p>
+          <p id="calendar-help" className="mt-2 text-muted-foreground">
+            {picking
+              ? "Drag mode: drag across the days you want, then plan them below."
+              : "Hold a day for 2 seconds, then drag across the days you want to plan."}
+          </p>
         </div>
-        {plan && !editing && (
-          <Button variant="outline" onClick={() => setEditing(true)}>
-            Change goal or time
+        {picking ? (
+          <Button variant="outline" onClick={() => setRange(null)}>
+            Leave drag mode
           </Button>
-        )}
-      </div>
-      <div className="mt-8">
-        {plan === undefined ? (
-          isError ? (
-            <LoadError message="Couldn't load your plan." onRetry={() => void refetch()} />
-          ) : (
-            <Loading label="Loading your plan…" />
-          )
-        ) : plan === null ? (
-          <PlanForm />
-        ) : editing ? (
-          <PlanForm initial={plan.settings} onMade={() => setEditing(false)} onCancel={() => setEditing(false)} />
         ) : (
-          <Week plan={plan} />
+          <Button onClick={() => planDay(selected)}>
+            <Plus aria-hidden />
+            New schedule
+          </Button>
         )}
       </div>
-    </>
-  );
-}
 
-function Week({ plan }: { plan: Plan }) {
-  const { settings, today, tasks, outdated } = plan;
-  const update = useMakePlan();
-  const missed = tasks.filter(({ date }) => date < today);
-  const days = [...new Set(tasks.map(({ date }) => date).filter((date) => date >= today))];
-  return (
-    <>
-      {settings.goal && (
-        <p className="mb-6 text-sm wrap-anywhere">
-          <span className="text-muted-foreground">Goal: </span>
-          {settings.goal}
-        </p>
-      )}
-      {outdated && (
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3">
-          <p className="text-sm">{updateReasons[outdated]}</p>
-          <Button size="sm" disabled={update.isPending} onClick={() => update.mutate(settings)}>
-            {update.isPending ? "Updating…" : "Update plan"}
-          </Button>
-          {update.isError && (
-            <p role="alert" className="w-full text-sm text-destructive">
-              {update.error.message}
-            </p>
-          )}
-        </div>
-      )}
-      <div className="space-y-8">
-        {missed.length > 0 && (
-          <section>
-            <h2 className="mb-3 font-medium">Missed</h2>
-            <TaskList tasks={missed} />
-          </section>
+      <div className="mt-8 mb-3 flex items-center gap-1">
+        <h2 aria-live="polite" className="mr-auto font-medium">
+          {formatDay(`${month}-01`, { month: "long", year: "numeric" })}
+        </h2>
+        <Button variant="ghost" size="sm" onClick={() => goTo(today)}>
+          Today
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>
+          <ChevronLeft aria-hidden />
+        </Button>
+        <Button variant="ghost" size="icon-sm" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>
+          <ChevronRight aria-hidden />
+        </Button>
+      </div>
+      <Calendar
+        month={month}
+        today={today}
+        data={data}
+        selected={selected}
+        onSelect={(day) => {
+          goTo(day);
+          showDetails();
+        }}
+        range={range}
+        onRangeChange={setRange}
+        onPicked={showDetails}
+      />
+
+      <div ref={details} className="scroll-mb-72" />
+      <div className="mt-8">
+        {range ? (
+          <ScheduleForm
+            range={range}
+            onRangeChange={setRange}
+            onCreated={({ start }) => {
+              setRange(null);
+              goTo(start);
+            }}
+            onCancel={() => setRange(null)}
+          />
+        ) : data ? (
+          <div className="space-y-12">
+            <DayPanel key={selected} day={selected} data={data} onPlan={() => planDay(selected)} />
+            {data.schedules.length > 0 && (
+              <section>
+                <h2 className="mb-3 font-medium">Schedules</h2>
+                <ScheduleList schedules={data.schedules} />
+              </section>
+            )}
+          </div>
+        ) : isError ? (
+          <LoadError message="Couldn't load your calendar." onRetry={() => void refetch()} />
+        ) : (
+          <Loading label="Loading your calendar…" />
         )}
-        {days.map((date) => (
-          <section key={date}>
-            <h2 className="mb-3 font-medium">
-              {date === today ? "Today" : formatDay(date, { weekday: "long", month: "short", day: "numeric" })}
-            </h2>
-            <TaskList tasks={tasks.filter((task) => task.date === date)} />
-          </section>
-        ))}
-        {tasks.length === 0 && <EmptyNote>Nothing is planned</EmptyNote>}
       </div>
     </>
   );

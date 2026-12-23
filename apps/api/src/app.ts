@@ -18,6 +18,8 @@ import { createDrawingRepository } from "./modules/drawings/repository.ts";
 import { createDrawingRoutes } from "./modules/drawings/routes.ts";
 import { createFlashcardRepository } from "./modules/flashcards/repository.ts";
 import { createFlashcardRoutes } from "./modules/flashcards/routes.ts";
+import { createNoteRepository } from "./modules/notes/repository.ts";
+import { createNoteRoutes } from "./modules/notes/routes.ts";
 import { createPlannerRepository } from "./modules/planner/repository.ts";
 import { createPlannerRoutes } from "./modules/planner/routes.ts";
 import { createPlannerService } from "./modules/planner/service.ts";
@@ -69,6 +71,7 @@ export function createApp(dependencies: AppDependencies) {
   const quizzes = createQuizRepository(db);
   const quizService = createQuizService({ quizzes, study, grade: createGrader(models.summary) });
   const progress = createProgressService({ progress: createProgressRepository(db), quizzes, subjects });
+  const notes = createNoteRepository(db);
   const plans = createPlannerRepository(db);
   const planner = createPlannerService({ plans, progress, subjects, model: models.author });
   const tutor = createTutorService({
@@ -108,7 +111,8 @@ export function createApp(dependencies: AppDependencies) {
   app.route("/api", createFlashcardRoutes(study, createFlashcardRepository(db), sets, signedIn));
   app.route("/api", createStatisticsRoutes(createStatisticsRepository(db), signedIn));
   app.route("/api", createProgressRoutes(progress, signedIn));
-  app.route("/api", createPlannerRoutes(planner, plans, signedIn));
+  app.route("/api", createPlannerRoutes(planner, plans, notes, signedIn));
+  app.route("/api", createNoteRoutes(notes, signedIn));
   app.route("/api", createTutorRoutes(tutor, conversations, signedIn));
 
   app.notFound((c) => errorResponse(c, 404, "not_found", "That address doesn't exist."));

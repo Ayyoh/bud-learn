@@ -136,3 +136,16 @@
     }
   }
 }
+
+/* Fills a calendar day while it is held. The short wait keeps ordinary clicks from flashing. */
+@theme {
+  --animate-hold: hold 1.8s linear 0.2s both;
+  @keyframes hold {
+    from {
+      clip-path: inset(100% 0 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}

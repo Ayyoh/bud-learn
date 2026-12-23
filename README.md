@@ -91,8 +91,12 @@ Students can also write their own, which are saved ready to use without AI (`sou
 - Progress is worked out in `modules/progress` from saved quiz answers, flashcard reviews and messages, never by AI. A
   topic's mastery uses the latest answer to each question, with remembered flashcards counting half as much. It stays
   empty until there are about four answers' worth of results.
-- For a plan, code first sets aside time for flashcards on the days they come due. AI then fills the remaining minutes,
-  and `modules/planner/writer.ts` drops anything that doesn't match a real topic, study day or the time left.
-- Updating a plan replaces its unfinished steps and keeps the finished ones. The planner offers an update after a new
-  quiz, a missed step or the end of the week. It never uses AI quota without being asked.
+- The planner is a calendar of schedules, each with its own color. Holding a day for 2 seconds turns on drag mode, where
+  dragging picks the days for a new schedule. Students fill those days themselves (up to 31) or let AI do it (up to 14).
+- When AI plans, code first sets aside time for flashcards on the days they come due. AI then fills the remaining
+  minutes, and `modules/planner/writer.ts` drops anything that doesn't match a real topic, study day or the time left.
+- Updating an AI schedule replaces its unfinished steps, and keeps finished ones and any the student added or edited. The
+  planner offers an update after a new quiz or a missed step. It never uses AI quota without being asked.
+- Notes stick to a day. One with a time is a reminder, which pops up on any page while BudLearn is open, or on the next
+  visit if it was closed.
 - The tutor is given the same mastery scores and the next steps of the plan.

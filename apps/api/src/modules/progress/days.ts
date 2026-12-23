@@ -6,11 +6,3 @@ export function dayIn(timeZone: string): (moment: Date) => string {
     return `${parts.get("year")}-${parts.get("month")}-${parts.get("day")}`;
   };
 }
-
-export function addDays(day: string, count: number): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + count);
-  return date.toISOString().slice(0, 10);
-}
-
-export const weekdayOf = (day: string) => new Date(`${day}T00:00:00Z`).getUTCDay();

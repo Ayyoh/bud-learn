@@ -1,5 +1,6 @@
 export * from "./auth.ts";
 export * from "./citations.ts";
+export * from "./days.ts";
 export * from "./documents.ts";
 export * from "./drawings.ts";
 export * from "./error.ts";

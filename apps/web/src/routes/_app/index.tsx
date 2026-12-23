@@ -5,10 +5,11 @@ import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { currentUserQuery } from "@/features/auth/current-user";
 import { decksQuery } from "@/features/flashcards/queries";
-import { planQuery } from "@/features/planner/queries";
+import { calendarQuery } from "@/features/planner/queries";
 import { TaskList } from "@/features/planner/task-list";
 import { ConversationLinks } from "@/features/tutor/conversation-links";
 import { conversationsQuery } from "@/features/tutor/queries";
+import { localToday } from "@/lib/days";
 
 const RECENT_COUNT = 5;
 
@@ -18,8 +19,8 @@ function Home() {
   const { data: user } = useSuspenseQuery(currentUserQuery);
   const { data: conversations, isError, refetch } = useQuery(conversationsQuery);
   const { data: decks = [] } = useQuery(decksQuery);
-  const { data: plan } = useQuery(planQuery);
-  const today = plan?.tasks.filter(({ date }) => date === plan.today) ?? [];
+  const today = localToday();
+  const { data: calendar } = useQuery(calendarQuery(today, today));
   const due = decks.reduce((total, { dueCount }) => total + dueCount, 0);
   return (
     <>
@@ -41,15 +42,15 @@ function Home() {
           </Button>
         )}
       </div>
-      {today.length > 0 && (
+      {calendar && calendar.tasks.length > 0 && (
         <section className="mt-12">
           <div className="mb-3 flex items-baseline justify-between gap-3">
             <h2 className="font-medium">Today's plan</h2>
             <Link to="/planner" className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-              See the week
+              See the calendar
             </Link>
           </div>
-          <TaskList tasks={today} />
+          <TaskList tasks={calendar.tasks} schedules={calendar.schedules} />
         </section>
       )}
       <section className="mt-12">
