@@ -1,0 +1,22 @@
+name: budlearn
+
+services:
+  postgres:
+    # Postgres with pgvector available for document search in Phase 2.
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: budlearn
+      POSTGRES_PASSWORD: budlearn
+      POSTGRES_DB: budlearn
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U budlearn -d budlearn"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:

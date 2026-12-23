@@ -1,0 +1,23 @@
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-router";
+import { AppShell } from "@/components/app-shell";
+import { currentUserQuery } from "@/features/auth/current-user";
+
+export const Route = createFileRoute("/_app")({
+  beforeLoad: async ({ context, location }) => {
+    const user = await context.queryClient.ensureQueryData(currentUserQuery);
+    if (!user) throw redirect({ to: "/sign-in", search: { redirect: location.href } });
+  },
+  component: AppLayout,
+});
+
+function AppLayout() {
+  const { data: user } = useSuspenseQuery(currentUserQuery);
+  // The session can end while the page is open, for example after signing out in another tab.
+  if (!user) return <Navigate to="/sign-in" />;
+  return (
+    <AppShell user={user}>
+      <Outlet />
+    </AppShell>
+  );
+}
