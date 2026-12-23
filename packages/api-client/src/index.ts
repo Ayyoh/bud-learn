@@ -1,5 +1,15 @@
-import { apiErrorSchema, currentUserSchema, type ApiErrorCode, type CurrentUser } from "@budlearn/contracts";
-import type { z } from "zod";
+import {
+  apiErrorSchema,
+  conversationDetailSchema,
+  conversationListSchema,
+  currentUserSchema,
+  learnerProfileSchema,
+  subjectListSchema,
+  type ApiErrorCode,
+  type CurrentUser,
+  type LearnerProfile,
+} from "@budlearn/contracts";
+import { z } from "zod";
 
 export class ApiError extends Error {
   readonly status: number;
@@ -19,34 +29,61 @@ export interface ApiClientOptions {
   fetch?: typeof globalThis.fetch;
 }
 
+interface RequestOptions {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+  signal?: AbortSignal | undefined;
+}
+
+const noContent = z.null();
+
 export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(globalThis) }: ApiClientOptions = {}) {
-  async function get<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
+  async function request<T>(path: string, schema: z.ZodType<T>, options: RequestOptions = {}): Promise<T> {
+    const { method = "GET", body, signal } = options;
     const response = await fetch(`${baseUrl}${path}`, {
+      method,
       credentials: "include",
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", ...(body !== undefined && { "Content-Type": "application/json" }) },
+      body: body === undefined ? null : JSON.stringify(body),
       signal: signal ?? null,
     });
-    const body: unknown = await response.json().catch(() => null);
+    const result: unknown = await response.json().catch(() => null);
 
     if (!response.ok) {
-      const parsed = apiErrorSchema.safeParse(body);
+      const parsed = apiErrorSchema.safeParse(result);
       throw parsed.success
         ? new ApiError(response.status, parsed.data.error.code, parsed.data.error.message)
         : new ApiError(response.status, "unknown", "The server couldn't complete the request.");
     }
-    return schema.parse(body);
+    return schema.parse(result);
   }
 
   return {
     /** The signed-in student, or null when nobody is signed in. */
     async getCurrentUser(signal?: AbortSignal): Promise<CurrentUser | null> {
       try {
-        return await get("/api/me", currentUserSchema, signal);
+        return await request("/api/me", currentUserSchema, { signal });
       } catch (error) {
         if (error instanceof ApiError && error.status === 401) return null;
         throw error;
       }
     },
+
+    getProfile: (signal?: AbortSignal) => request("/api/profile", learnerProfileSchema, { signal }),
+    saveProfile: (profile: LearnerProfile) =>
+      request("/api/profile", learnerProfileSchema, { method: "PUT", body: profile }),
+
+    listSubjects: (signal?: AbortSignal) => request("/api/subjects", subjectListSchema, { signal }),
+    createSubject: (name: string) => request("/api/subjects", noContent, { method: "POST", body: { name } }),
+    deleteSubject: (id: string) => request(`/api/subjects/${id}`, noContent, { method: "DELETE" }),
+    createTopic: (subjectId: string, name: string) =>
+      request(`/api/subjects/${subjectId}/topics`, noContent, { method: "POST", body: { name } }),
+    deleteTopic: (id: string) => request(`/api/topics/${id}`, noContent, { method: "DELETE" }),
+
+    listConversations: (signal?: AbortSignal) => request("/api/conversations", conversationListSchema, { signal }),
+    getConversation: (id: string, signal?: AbortSignal) =>
+      request(`/api/conversations/${id}`, conversationDetailSchema, { signal }),
+    deleteConversation: (id: string) => request(`/api/conversations/${id}`, noContent, { method: "DELETE" }),
   };
 }
 

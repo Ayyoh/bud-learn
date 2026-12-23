@@ -1,0 +1,94 @@
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { inArray } from "drizzle-orm";
+import type { Models } from "../src/ai/models.ts";
+import { createApp } from "../src/app.ts";
+import { createDatabase } from "../src/infra/db/client.ts";
+import { user } from "../src/infra/db/schema.ts";
+import { createAuth } from "../src/modules/auth/auth.ts";
+import { testDatabaseUrl } from "./test-env.ts";
+
+export const origin = "http://localhost:5173";
+export const secret = "test-secret-that-is-long-enough-123";
+
+type StreamResult = Awaited<ReturnType<MockLanguageModelV4["doStream"]>>;
+type StreamPart = StreamResult["stream"] extends ReadableStream<infer Part> ? Part : never;
+
+const usage = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+  outputTokens: { total: 20, text: 20, reasoning: undefined },
+};
+
+export function streamOf(chunks: StreamPart[], chunkDelayInMs: number | null = null): StreamResult {
+  return { stream: simulateReadableStream({ chunks, chunkDelayInMs, initialDelayInMs: null }) };
+}
+export const textReply = (...deltas: string[]): StreamPart[] => [
+  { type: "text-start", id: "t" },
+  ...deltas.map((delta) => ({ type: "text-delta" as const, id: "t", delta })),
+  { type: "text-end", id: "t" },
+  { type: "finish", finishReason: { unified: "stop", raw: undefined }, usage },
+];
+export const toolCall = (toolName: string, input: unknown): StreamPart[] => [
+  { type: "tool-call", toolCallId: "call-1", toolName, input: JSON.stringify(input) },
+  { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage },
+];
+
+/** An app on the test database with scripted AI models. Test files run in parallel, so each uses its own emails. */
+export function createTestApp({ dailyLimit = 100 } = {}) {
+  const database = createDatabase(testDatabaseUrl());
+  const auth = createAuth({ db: database.db, secret, webOrigin: origin });
+  const script: { reply: () => Promise<StreamResult> } = { reply: async () => streamOf(textReply("Hello!")) };
+  const tutorModel = new MockLanguageModelV4({ doStream: () => script.reply() });
+  const summaryModel = new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [{ type: "text", text: "Notes: covered fractions." }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage,
+      warnings: [],
+    }),
+  });
+  const models: Models = { tutor: { model: tutorModel }, summary: { model: summaryModel } };
+  const dependencies = {
+    auth,
+    db: database.db,
+    models,
+    tutorDailyLimit: dailyLimit,
+    isDatabaseReachable: database.isReachable,
+  };
+  const app = createApp(dependencies);
+
+  function send(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, signal?: AbortSignal) {
+    return app.request(`${origin}${path}`, {
+      method,
+      headers: { "Content-Type": "application/json", Origin: origin, ...headers },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+      ...(signal && { signal }),
+    });
+  }
+
+  return {
+    app,
+    db: database.db,
+    dependencies,
+    /** Assign `reply` to choose what the tutor model answers next. */
+    script,
+    tutorModel,
+    summaryModel,
+    close: database.close,
+    send,
+    removeUsers: (...emails: string[]) => database.db.delete(user).where(inArray(user.email, emails)),
+    /** Creates an account and returns a function that sends requests as that student. */
+    async signUp(email: string) {
+      const response = await send("POST", "/api/auth/sign-up/email", { name: "Test", email, password: "long-password" });
+      const cookie = cookieFrom(response);
+      return (method: string, path: string, body?: unknown, signal?: AbortSignal) =>
+        send(method, path, body, { Cookie: cookie }, signal);
+    },
+  };
+}
+
+export const cookieFrom = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");

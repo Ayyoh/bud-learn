@@ -1,30 +1,26 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.ts";
 import { loadEnv } from "../src/config/env.ts";
-import { createDatabase } from "../src/infra/db/client.ts";
-import { createAuth } from "../src/modules/auth/auth.ts";
+import { createTestApp, origin as webOrigin, secret } from "./harness.ts";
 import { testDatabaseUrl } from "./test-env.ts";
 
-const secret = "test-secret-that-is-long-enough-123";
-const webOrigin = "http://localhost:5173";
-const database = createDatabase(testDatabaseUrl());
-const auth = createAuth({ db: database.db, secret, webOrigin });
-afterAll(() => database.close());
+const { dependencies, close } = createTestApp();
+afterAll(close);
 
 describe("app", () => {
   it("reports a healthy database", async () => {
-    const response = await createApp({ auth, isDatabaseReachable: database.isReachable }).request("/api/health");
+    const response = await createApp(dependencies).request("/api/health");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ status: "ok", database: "up" });
   });
 
   it("reports an unreachable database", async () => {
-    const response = await createApp({ auth, isDatabaseReachable: async () => false }).request("/api/health");
+    const response = await createApp({ ...dependencies, isDatabaseReachable: async () => false }).request("/api/health");
     expect(response.status).toBe(503);
   });
 
   it("returns JSON for unknown addresses", async () => {
-    const response = await createApp({ auth, isDatabaseReachable: database.isReachable }).request("/api/nope");
+    const response = await createApp(dependencies).request("/api/nope");
     expect(response.status).toBe(404);
     expect(await response.json()).toMatchObject({ error: { code: "not_found" } });
   });
@@ -32,7 +28,7 @@ describe("app", () => {
   it("hides internal error details", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const app = createApp({
-      auth,
+      ...dependencies,
       isDatabaseReachable: async () => {
         throw new Error("password=hunter2");
       },
@@ -44,7 +40,7 @@ describe("app", () => {
   });
 
   it("rejects oversized requests", async () => {
-    const app = createApp({ auth, isDatabaseReachable: database.isReachable });
+    const app = createApp(dependencies);
     const response = await app.request("/api/auth/sign-in/email", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -56,11 +52,11 @@ describe("app", () => {
 
 describe("loadEnv", () => {
   it("names every invalid setting", () => {
-    expect(() => loadEnv({ BETTER_AUTH_SECRET: "short" })).toThrow(/DATABASE_URL[\s\S]*BETTER_AUTH_SECRET[\s\S]*WEB_ORIGIN/);
+    expect(() => loadEnv({ BETTER_AUTH_SECRET: "short" })).toThrow(/DATABASE_URL[\s\S]*BETTER_AUTH_SECRET[\s\S]*WEB_ORIGIN[\s\S]*GROQ_API_KEY/);
   });
 
   it("removes a trailing slash from the web origin", () => {
-    const env = loadEnv({ DATABASE_URL: testDatabaseUrl(), BETTER_AUTH_SECRET: secret, WEB_ORIGIN: `${webOrigin}/` });
+    const env = loadEnv({ DATABASE_URL: testDatabaseUrl(), BETTER_AUTH_SECRET: secret, WEB_ORIGIN: `${webOrigin}/`, GROQ_API_KEY: "test" });
     expect(env.WEB_ORIGIN).toBe(webOrigin);
   });
 });

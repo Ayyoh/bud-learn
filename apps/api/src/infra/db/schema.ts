@@ -1,4 +1,16 @@
-import { boolean, index, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { learningLevels } from "@budlearn/contracts";
+import {
+  bigint,
+  bigserial,
+  boolean,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -66,4 +78,90 @@ export const verification = pgTable(
     ...timestamps,
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
+);
+
+const ownerId = () =>
+  text("user_id")
+    .notNull()
+    .references(() => user.id, { onDelete: "cascade" });
+
+export const learnerProfile = pgTable("learner_profile", {
+  userId: ownerId().primaryKey(),
+  level: text("level", { enum: learningLevels }),
+  about: text("about").notNull().default(""),
+  ...timestamps,
+});
+
+// nameKey is the normalized name, so "Algebra" and " algebra " can't become two records.
+
+export const subject = pgTable(
+  "subject",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: ownerId(),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("subject_user_name_idx").on(table.userId, table.nameKey)],
+);
+
+export const topic = pgTable(
+  "topic",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    subjectId: uuid("subject_id")
+      .notNull()
+      .references(() => subject.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("topic_subject_name_idx").on(table.subjectId, table.nameKey)],
+);
+
+export const conversation = pgTable(
+  "conversation",
+  {
+    id: uuid("id").primaryKey(),
+    userId: ownerId(),
+    topicId: uuid("topic_id").references(() => topic.id, { onDelete: "set null" }),
+    title: text("title").notNull(),
+    /** Condensed form of every message up to and including summarizedThrough. */
+    summary: text("summary").notNull().default(""),
+    summarizedThrough: bigint("summarized_through", { mode: "number" }).notNull().default(0),
+    ...timestamps,
+  },
+  (table) => [
+    index("conversation_user_updated_idx").on(table.userId, table.updatedAt),
+    index("conversation_topic_idx").on(table.topicId),
+  ],
+);
+
+export const message = pgTable(
+  "message",
+  {
+    id: uuid("id").primaryKey(),
+    conversationId: uuid("conversation_id")
+      .notNull()
+      .references(() => conversation.id, { onDelete: "cascade" }),
+    position: bigserial("position", { mode: "number" }).notNull(),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    content: text("content").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("message_conversation_position_idx").on(table.conversationId, table.position)],
+);
+
+/** One row per tutor reply. Counts toward the daily limit and records real token use. */
+export const tutorUsage = pgTable(
+  "tutor_usage",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: ownerId(),
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("tutor_usage_user_created_idx").on(table.userId, table.createdAt)],
 );

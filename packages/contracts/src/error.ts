@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const apiErrorSchema = z.object({
   error: z.object({
-    code: z.enum(["unauthorized", "not_found", "bad_request", "payload_too_large", "internal_error"]),
+    code: z.enum(["unauthorized", "not_found", "bad_request", "conflict", "payload_too_large", "rate_limited", "internal_error"]),
     message: z.string(),
   }),
 });

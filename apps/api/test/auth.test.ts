@@ -1,36 +1,20 @@
 import { currentUserSchema } from "@budlearn/contracts";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/app.ts";
-import { createDatabase } from "../src/infra/db/client.ts";
 import { account, session, user } from "../src/infra/db/schema.ts";
-import { createAuth } from "../src/modules/auth/auth.ts";
-import { testDatabaseUrl } from "./test-env.ts";
+import { cookieFrom, createTestApp, origin } from "./harness.ts";
 
-const origin = "http://localhost:5173";
-const database = createDatabase(testDatabaseUrl());
-const auth = createAuth({ db: database.db, secret: "test-secret-that-is-long-enough-123", webOrigin: origin });
-const app = createApp({ auth, isDatabaseReachable: database.isReachable });
+const { app, db, close, send, removeUsers } = createTestApp();
 
-const student = { name: "Ana Reyes", email: "ana@example.com", password: "correct-horse-battery" };
+const student = { name: "Ana Reyes", email: "auth-suite@example.com", password: "correct-horse-battery" };
 
-function post(path: string, body: unknown, headers: Record<string, string> = {}) {
-  return app.request(`${origin}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Origin: origin, ...headers },
-    body: JSON.stringify(body),
-  });
-}
-const cookieFrom = (response: Response) =>
-  response.headers
-    .getSetCookie()
-    .map((cookie) => cookie.split(";")[0])
-    .join("; ");
+const post = (path: string, body: unknown, headers?: Record<string, string>) => send("POST", path, body, headers);
 const getMe = (cookie?: string) => app.request(`${origin}/api/me`, { headers: cookie ? { Cookie: cookie } : {} });
 
 beforeEach(async () => {
-  await database.db.delete(user);
+  await removeUsers(student.email);
 });
-afterAll(() => database.close());
+afterAll(close);
 
 describe("authentication", () => {
   it("rejects a request without a session", async () => {
@@ -55,7 +39,11 @@ describe("authentication", () => {
 
   it("stores a hash instead of the password", async () => {
     await post("/api/auth/sign-up/email", student);
-    const [stored] = await database.db.select().from(account);
+    const [stored] = await db
+      .select({ password: account.password })
+      .from(account)
+      .innerJoin(user, eq(user.id, account.userId))
+      .where(eq(user.email, student.email));
     expect(stored?.password).toBeTruthy();
     expect(stored?.password).not.toContain(student.password);
   });
@@ -64,7 +52,7 @@ describe("authentication", () => {
     expect((await post("/api/auth/sign-up/email", { ...student, password: "short" })).status).toBe(400);
     expect((await post("/api/auth/sign-up/email", student)).status).toBe(200);
     expect((await post("/api/auth/sign-up/email", student)).status).toBeGreaterThanOrEqual(400);
-    expect(await database.db.select().from(user)).toHaveLength(1);
+    expect(await db.select().from(user).where(eq(user.email, student.email))).toHaveLength(1);
   });
 
   it("signs in with the right password only", async () => {
@@ -79,7 +67,12 @@ describe("authentication", () => {
   it("ends the session on sign-out", async () => {
     const cookie = cookieFrom(await post("/api/auth/sign-up/email", student));
     expect((await post("/api/auth/sign-out", {}, { Cookie: cookie })).status).toBe(200);
-    expect(await database.db.select().from(session)).toHaveLength(0);
+    const sessions = await db
+      .select({ id: session.id })
+      .from(session)
+      .innerJoin(user, eq(user.id, session.userId))
+      .where(eq(user.email, student.email));
+    expect(sessions).toHaveLength(0);
     expect((await getMe(cookie)).status).toBe(401);
   });
 

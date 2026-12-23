@@ -6,6 +6,7 @@ import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { authClient } from "@/features/auth/auth-client";
 import { currentUserQuery } from "@/features/auth/current-user";
+import { LearningForm } from "@/features/profile/learning-form";
 import { ThemePicker } from "@/features/theme/theme-picker";
 
 export const Route = createFileRoute("/_app/settings")({ component: SettingsPage });
@@ -17,6 +18,10 @@ function SettingsPage() {
       <section className="mt-10 max-w-md">
         <h2 className="mb-4 font-medium">Profile</h2>
         <ProfileForm />
+      </section>
+      <section className="mt-12 max-w-md">
+        <h2 className="mb-4 font-medium">How you learn</h2>
+        <LearningForm />
       </section>
       <section className="mt-12 max-w-md">
         <h2 className="mb-4 font-medium">Theme</h2>
