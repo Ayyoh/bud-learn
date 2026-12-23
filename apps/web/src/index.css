@@ -149,3 +149,30 @@
     }
   }
 }
+
+/* Fills an item in a sortable list while it is held, until it lifts after 1 second. */
+@theme {
+  --animate-hold-across: hold-across 0.85s linear 0.15s both;
+  @keyframes hold-across {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+
+/* Marks an item in a sortable list as picked up. */
+@theme {
+  --animate-shake: shake 0.3s ease-in-out infinite;
+  @keyframes shake {
+    0%,
+    100% {
+      rotate: -0.6deg;
+    }
+    50% {
+      rotate: 0.6deg;
+    }
+  }
+}

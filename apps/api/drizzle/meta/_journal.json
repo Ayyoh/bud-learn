@@ -64,6 +64,13 @@
       "when": 1798042291227,
       "tag": "0008_drop_study_plan",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798055130502,
+      "tag": "0009_list_position",
+      "breakpoints": true
     }
   ]
 }

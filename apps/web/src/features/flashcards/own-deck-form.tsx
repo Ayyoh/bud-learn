@@ -54,8 +54,8 @@ export function OwnDeckForm({ onCreated }: { onCreated: (id: string) => void }) 
     issue.at("cards") ??
     (create.error && (create.error instanceof ApiError ? create.error.message : "Couldn't save the deck. Try again."));
   return (
-    <form ref={issue.form} noValidate onSubmit={handleSubmit} onKeyDown={ignoreEnter} className="space-y-4">
-      <div className="space-y-5 rounded-xl border bg-card p-5">
+    <form ref={issue.form} noValidate onSubmit={handleSubmit} onKeyDown={ignoreEnter} className="space-y-5">
+      <div className="space-y-5">
         <FormField
           label="Title"
           placeholder="For example, Chapter 3 vocabulary"

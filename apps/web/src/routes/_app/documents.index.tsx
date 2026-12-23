@@ -3,13 +3,17 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { FileText } from "lucide-react";
 import { Loading, LoadError } from "@/components/query-state";
+import { SortableList } from "@/components/sortable-list";
 import { documentsQuery } from "@/features/documents/queries";
 import { Upload } from "@/features/documents/upload";
+import { liftedRow, rowLink, rowList } from "@/features/study/set-list";
+import { useListOrder } from "@/lib/use-list-order";
 
 export const Route = createFileRoute("/_app/documents/")({ component: DocumentsPage });
 
 function DocumentsPage() {
   const { data: documents, isError, refetch } = useQuery(documentsQuery);
+  const order = useListOrder("documents", documentsQuery.queryKey);
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">Documents</h1>
@@ -19,11 +23,11 @@ function DocumentsPage() {
       <Upload />
       {documents ? (
         documents.length > 0 && (
-          <ul aria-label="Your documents" className="mt-8 divide-y rounded-xl border bg-card">
-            {documents.map((document) => (
-              <DocumentRow key={document.id} document={document} />
-            ))}
-          </ul>
+          <div className="mt-8">
+            <SortableList label="Your documents" items={documents} nameOf={({ name }) => name} className={rowList} liftedClassName={liftedRow} {...order}>
+              {(document) => <DocumentRow document={document} />}
+            </SortableList>
+          </div>
         )
       ) : isError ? (
         <LoadError message="Couldn't load your documents." onRetry={() => void refetch()} />
@@ -43,11 +47,10 @@ function describe({ status, pageCount, createdAt }: Document): string {
 
 function DocumentRow({ document }: { document: Document }) {
   return (
-    <li>
       <Link
         to="/documents/$id"
         params={{ id: document.id }}
-        className="flex items-center gap-3 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={rowLink}
       >
         <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0">
@@ -59,6 +62,5 @@ function DocumentRow({ document }: { document: Document }) {
           </span>
         </span>
       </Link>
-    </li>
   );
 }

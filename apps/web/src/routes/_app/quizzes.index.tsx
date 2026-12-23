@@ -4,14 +4,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ListChecks, Plus } from "lucide-react";
 import { useState } from "react";
 import { Loading, LoadError } from "@/components/query-state";
+import { SortableList } from "@/components/sortable-list";
 import { Button } from "@/components/ui/button";
 import { difficultyLabels, questionsLabel } from "@/features/quizzes/labels";
 import { OwnQuizForm } from "@/features/quizzes/own-quiz-form";
 import { quizzesQuery, weakTopicsQuery } from "@/features/quizzes/queries";
 import { QuizForm } from "@/features/quizzes/quiz-form";
-import { type CreateMode, CreateModeChoice } from "@/features/study/create-mode";
+import { CreateWindow } from "@/features/study/create-window";
 import { focusOn, isStudySearch, validateStudySearch } from "@/features/study/search";
-import { EmptyNote, rowLink, SetRowText } from "@/features/study/set-list";
+import { EmptyNote, liftedRow, rowLink, rowList, SetRowText } from "@/features/study/set-list";
+import { useListOrder } from "@/lib/use-list-order";
 
 export const Route = createFileRoute("/_app/quizzes/")({ validateSearch: validateStudySearch, component: QuizzesPage });
 
@@ -19,10 +21,14 @@ function QuizzesPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const [opened, setOpened] = useState(false);
-  const [mode, setMode] = useState<CreateMode>("ai");
   const openQuiz = (id: string) => void navigate({ to: "/quizzes/$id", params: { id } });
   const { data: quizzes, isError, refetch } = useQuery(quizzesQuery);
-  const creating = opened || isStudySearch(search);
+  const order = useListOrder("quizzes", quizzesQuery.queryKey);
+  function close() {
+    setOpened(false);
+    // A link that opened the window did so through the address.
+    if (isStudySearch(search)) void navigate({ search: {}, replace: true });
+  }
 
   return (
     <>
@@ -31,32 +37,26 @@ function QuizzesPage() {
           <h1 className="text-2xl font-semibold tracking-tight">Quizzes</h1>
           <p className="mt-2 text-muted-foreground">Find out what you know, and what to go over again.</p>
         </div>
-        {!creating && (
-          <Button onClick={() => setOpened(true)}>
-            <Plus aria-hidden />
-            New quiz
-          </Button>
-        )}
+        <Button onClick={() => setOpened(true)}>
+          <Plus aria-hidden />
+          New quiz
+        </Button>
       </div>
-      {creating && (
-        <section aria-label="New quiz" className="mt-8">
-          <CreateModeChoice mode={mode} onChange={setMode} />
-          {mode === "own" ? (
-            <OwnQuizForm onCreated={openQuiz} />
-          ) : (
-            // Following a link with another source starts the form over.
-            <QuizForm key={JSON.stringify(search)} initial={search} onCreated={openQuiz} />
-          )}
-        </section>
-      )}
+      <CreateWindow
+        title="New quiz"
+        open={opened || isStudySearch(search)}
+        onClose={close}
+        // Following a link with another source starts the form over.
+        aiForm={<QuizForm key={JSON.stringify(search)} initial={search} onCreated={openQuiz} />}
+        ownForm={<OwnQuizForm onCreated={openQuiz} />}
+      />
       <WeakTopics />
       <section className="mt-10">
         <h2 className="mb-3 font-medium">Your quizzes</h2>
         {quizzes ? (
           quizzes.length > 0 ? (
-            <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-              {quizzes.map((quiz) => (
-                <li key={quiz.id}>
+            <SortableList label="Your quizzes" items={quizzes} nameOf={({ title }) => title} className={rowList} liftedClassName={liftedRow} {...order}>
+              {(quiz) => (
                   <Link to="/quizzes/$id" params={{ id: quiz.id }} className={rowLink}>
                     <ListChecks aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                     <SetRowText set={quiz} detail={describe(quiz)} noun="quiz" />
@@ -67,9 +67,8 @@ function QuizzesPage() {
                       </span>
                     )}
                   </Link>
-                </li>
-              ))}
-            </ul>
+              )}
+            </SortableList>
           ) : (
             <EmptyNote>No quizzes yet</EmptyNote>
           )

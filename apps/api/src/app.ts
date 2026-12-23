@@ -20,6 +20,8 @@ import { createFlashcardRepository } from "./modules/flashcards/repository.ts";
 import { createFlashcardRoutes } from "./modules/flashcards/routes.ts";
 import { createNoteRepository } from "./modules/notes/repository.ts";
 import { createNoteRoutes } from "./modules/notes/routes.ts";
+import { createOrderingRepository } from "./modules/ordering/repository.ts";
+import { createOrderingRoutes } from "./modules/ordering/routes.ts";
 import { createPlannerRepository } from "./modules/planner/repository.ts";
 import { createPlannerRoutes } from "./modules/planner/routes.ts";
 import { createPlannerService } from "./modules/planner/service.ts";
@@ -113,6 +115,7 @@ export function createApp(dependencies: AppDependencies) {
   app.route("/api", createProgressRoutes(progress, signedIn));
   app.route("/api", createPlannerRoutes(planner, plans, notes, signedIn));
   app.route("/api", createNoteRoutes(notes, signedIn));
+  app.route("/api", createOrderingRoutes(createOrderingRepository(db), signedIn));
   app.route("/api", createTutorRoutes(tutor, conversations, signedIn));
 
   app.notFound((c) => errorResponse(c, 404, "not_found", "That address doesn't exist."));

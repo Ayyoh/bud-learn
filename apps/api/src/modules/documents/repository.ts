@@ -47,7 +47,7 @@ export function createDocumentRepository(db: Database) {
         .select()
         .from(document)
         .where(eq(document.userId, userId))
-        .orderBy(desc(document.createdAt));
+        .orderBy(sql`${document.listPosition} nulls first`, desc(document.createdAt));
       return rows.map(toDocument);
     },
 

@@ -1,5 +1,5 @@
 import type { Subject } from "@budlearn/contracts";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import type { Database } from "../../infra/db/client.ts";
 import { subject, topic } from "../../infra/db/schema.ts";
 
@@ -22,7 +22,7 @@ export function createSubjectRepository(db: Database) {
         .from(subject)
         .leftJoin(topic, eq(topic.subjectId, subject.id))
         .where(eq(subject.userId, userId))
-        .orderBy(asc(subject.nameKey), asc(topic.nameKey));
+        .orderBy(sql`${subject.listPosition} nulls first`, asc(subject.nameKey), asc(topic.nameKey));
 
       const subjects = new Map<string, Subject>();
       for (const { id, name, createdAt, topicId, topicName } of rows) {

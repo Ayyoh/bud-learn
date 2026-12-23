@@ -7,6 +7,7 @@ export * from "./error.ts";
 export * from "./flashcards.ts";
 export * from "./health.ts";
 export * from "./ids.ts";
+export * from "./ordering.ts";
 export * from "./planner.ts";
 export * from "./profile.ts";
 export * from "./progress.ts";

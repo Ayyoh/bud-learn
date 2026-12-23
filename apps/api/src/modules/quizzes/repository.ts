@@ -27,7 +27,7 @@ export function createQuizRepository(db: Database) {
       .leftJoin(subject, eq(subject.id, topic.subjectId))
       .leftJoin(document, eq(document.id, studySet.documentId))
       .where(isQuiz(userId, id))
-      .orderBy(desc(studySet.createdAt));
+      .orderBy(sql`${studySet.listPosition} nulls first`, desc(studySet.createdAt));
     return rows.map(({ difficulty, questionCount, attemptCount, bestScore, ...row }) => ({
       ...toStudySet(row),
       difficulty: difficulty ?? "medium",

@@ -57,7 +57,7 @@ export function createFlashcardRepository(db: Database) {
       .leftJoin(subject, eq(subject.id, topic.subjectId))
       .leftJoin(document, eq(document.id, studySet.documentId))
       .where(isDeck(userId, id))
-      .orderBy(desc(studySet.createdAt));
+      .orderBy(sql`${studySet.listPosition} nulls first`, desc(studySet.createdAt));
     return rows.map(({ cardCount, dueCount, ...row }) => ({ ...toStudySet(row), cardCount, dueCount }));
   }
 

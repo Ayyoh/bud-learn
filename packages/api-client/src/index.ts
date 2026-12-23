@@ -38,6 +38,7 @@ import {
   type SaveDrawing,
   type SubmitAttempt,
   type TaskInput,
+  type SortableList,
 } from "@budlearn/contracts";
 import { z } from "zod";
 
@@ -140,6 +141,10 @@ export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(gl
     createTopic: (subjectId: string, name: string) =>
       request(`/api/subjects/${subjectId}/topics`, noContent, { method: "POST", body: { name } }),
     deleteTopic: (id: string) => request(`/api/topics/${id}`, noContent, { method: "DELETE" }),
+
+    /** Saves a list in the order of these ids. */
+    saveOrder: (list: SortableList, ids: string[]) =>
+      request(`/api/order/${list}`, noContent, { method: "PUT", body: { ids } }),
 
     listDocuments: (signal?: AbortSignal) => request("/api/documents", documentListSchema, { signal }),
     getDocument: (id: string, signal?: AbortSignal) => request(`/api/documents/${id}`, documentDetailSchema, { signal }),

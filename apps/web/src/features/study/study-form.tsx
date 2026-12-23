@@ -70,7 +70,7 @@ function Fields({ initial, submitLabel, pending, problem, onSubmit, children, do
   }
 
   return (
-    <form noValidate onSubmit={handleSubmit} className="space-y-5 rounded-xl border bg-card p-5">
+    <form noValidate onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-2">
         <Label htmlFor={`${id}-source`}>What to study</Label>
         <NativeSelect

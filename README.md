@@ -79,6 +79,12 @@ Students can also write their own, which are saved ready to use without AI (`sou
 - A long document is sampled: 11 passages from across it, or the closest to the student's focus. The page says so.
 - Writing uses `AUTHOR_MODEL`, by default the same model as the tutor, so both draw on the same 100 free requests a day.
 
+## Sorting lists
+
+- Documents, quizzes, decks and subjects can be sorted by holding one for 1 second and dragging it, or with Alt and the up
+  or down arrow. `components/sortable-list.tsx` does this for all four lists.
+- The order is saved per student as `list_position`. Anything added since the last sort has none and comes first.
+
 ## Accounts and statistics
 
 - Up to five accounts can stay signed in on one browser, through Better Auth's multi-session plugin. Switching reloads

@@ -112,6 +112,9 @@ export const learnerProfile = pgTable("learner_profile", {
 
 // nameKey is the normalized name, so "Algebra" and " algebra " can't become two records.
 
+/** Where the student dragged it to in its list. Empty until they sort the list, and for anything added since. */
+const listPosition = () => integer("list_position");
+
 export const subject = pgTable(
   "subject",
   {
@@ -119,6 +122,7 @@ export const subject = pgTable(
     userId: ownerId(),
     name: text("name").notNull(),
     nameKey: text("name_key").notNull(),
+    listPosition: listPosition(),
     ...timestamps,
   },
   (table) => [uniqueIndex("subject_user_name_idx").on(table.userId, table.nameKey)],
@@ -153,6 +157,7 @@ export const document = pgTable(
     guide: text("guide").notNull().default(""),
     guideCoverage: text("guide_coverage"),
     guideError: text("guide_error"),
+    listPosition: listPosition(),
     ...timestamps,
   },
   (table) => [index("document_user_created_idx").on(table.userId, table.createdAt)],
@@ -269,6 +274,7 @@ export const studySet = pgTable(
     coverage: text("coverage"),
     attempts: integer("attempts").notNull().default(0),
     availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+    listPosition: listPosition(),
     ...timestamps,
   },
   (table) => [
