@@ -51,6 +51,8 @@ Uploads go to S3-compatible storage, and a job is queued in Postgres. The worker
 it into passages and stores an embedding of each in pgvector. The tutor then searches those passages and cites them by
 page. Study guides are written by the worker too.
 
+A document has one conversation, shown on its own page instead of in recent chats, and deleted with the document.
+
 - Embeddings come from a small multilingual model that runs on this machine, because Groq has none. The first run
   downloads about 120 MB into `.models/`. Changing the model means processing every document again.
 - Images (PNG, JPG) are sent to a vision model on Groq, which writes out their text, formulas and tables and describes

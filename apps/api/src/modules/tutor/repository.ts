@@ -1,5 +1,5 @@
 import type { Conversation, SendMessage, TutorMessage } from "@budlearn/contracts";
-import { and, asc, count, desc, eq, gt, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import type { Database } from "../../infra/db/client.ts";
 import { conversation, document, message, subject, topic, tutorUsage } from "../../infra/db/schema.ts";
 
@@ -55,15 +55,27 @@ export function createTutorRepository(db: Database) {
   return {
     find,
 
+    /** Conversations about a document are left out: they are found on the document's page. */
     async list(userId: string): Promise<Conversation[]> {
       const rows = await selectConversations()
-        .where(eq(conversation.userId, userId))
+        .where(and(eq(conversation.userId, userId), isNull(conversation.documentId)))
         .orderBy(desc(conversation.updatedAt))
         .limit(LIST_LIMIT);
       return rows.map((row) => {
         const { id, title, topic: assigned, document: about, updatedAt } = toConversation(row);
         return { id, title, topic: assigned, document: about, updatedAt };
       });
+    },
+
+    /** The conversation shown on a document's page: the latest one about it. */
+    async findIdForDocument(userId: string, documentId: string): Promise<string | null> {
+      const [row] = await db
+        .select({ id: conversation.id })
+        .from(conversation)
+        .where(and(eq(conversation.userId, userId), eq(conversation.documentId, documentId)))
+        .orderBy(desc(conversation.updatedAt))
+        .limit(1);
+      return row?.id ?? null;
     },
 
     /** Callers must have checked that the student owns the conversation. */

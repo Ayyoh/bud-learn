@@ -6,11 +6,12 @@ import { Textarea } from "@/components/ui/textarea";
 
 interface ComposerProps {
   busy: boolean;
+  placeholder?: string;
   onSend: (text: string) => void;
   onStop: () => void;
 }
 
-export function Composer({ busy, onSend, onStop }: ComposerProps) {
+export function Composer({ busy, placeholder = "Ask about anything you're learning", onSend, onStop }: ComposerProps) {
   const [text, setText] = useState("");
   const trimmed = text.trim();
 
@@ -37,7 +38,7 @@ export function Composer({ busy, onSend, onStop }: ComposerProps) {
     >
       <Textarea
         aria-label="Message your tutor"
-        placeholder="Ask about anything you're learning"
+        placeholder={placeholder}
         rows={1}
         maxLength={MESSAGE_MAX_LENGTH}
         value={text}

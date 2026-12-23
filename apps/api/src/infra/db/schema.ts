@@ -183,7 +183,8 @@ export const conversation = pgTable(
     id: uuid("id").primaryKey(),
     userId: ownerId(),
     topicId: uuid("topic_id").references(() => topic.id, { onDelete: "set null" }),
-    documentId: uuid("document_id").references(() => document.id, { onDelete: "set null" }),
+    /** Set for a conversation that lives on a document's page. It is deleted with the document. */
+    documentId: uuid("document_id").references(() => document.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
     /** Condensed form of every message up to and including summarizedThrough. */
     summary: text("summary").notNull().default(""),

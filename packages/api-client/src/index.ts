@@ -111,6 +111,9 @@ export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(gl
     listConversations: (signal?: AbortSignal) => request("/api/conversations", conversationListSchema, { signal }),
     getConversation: (id: string, signal?: AbortSignal) =>
       request(`/api/conversations/${id}`, conversationDetailSchema, { signal }),
+    /** The conversation on a document's page, or null before the student asks anything. */
+    getDocumentConversation: (documentId: string, signal?: AbortSignal) =>
+      request(`/api/documents/${documentId}/conversation`, conversationDetailSchema.nullable(), { signal }),
     deleteConversation: (id: string) => request(`/api/conversations/${id}`, noContent, { method: "DELETE" }),
   };
 }

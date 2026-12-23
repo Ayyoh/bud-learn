@@ -1,5 +1,6 @@
 import {
   conversationDetailSchema,
+  conversationListSchema,
   documentDetailSchema,
   documentListSchema,
   documentSchema,
@@ -228,13 +229,23 @@ it("keeps one student's documents away from another", async () => {
   expect((await detail(owner, id)).status).toBe("ready");
 });
 
-it("keeps the chat when its document is deleted", async () => {
-  const student = await signUpWithCookie(ana);
-  const id = await uploadReady(student);
-  const { conversation } = await ask(student, "What do ribosomes build?", { documentId: id });
-  await student.as("DELETE", `/api/documents/${id}`);
-  const response = await student.as("GET", `/api/conversations/${conversation?.id}`);
-  expect(conversationDetailSchema.parse(await response.json())).toMatchObject({ document: null, messages: [{}, {}] });
+it("keeps a document's conversation on its page, out of recent chats, and deletes them together", async () => {
+  const [owner, other] = [await signUpWithCookie(ana), await signUpWithCookie(ben)];
+  const id = await uploadReady(owner);
+  const path = `/api/documents/${id}/conversation`;
+  const onPage = async () => conversationDetailSchema.nullable().parse(await (await owner.as("GET", path)).json());
+  expect(await onPage()).toBeNull();
+
+  const { conversation } = await ask(owner, "What do ribosomes build?", { documentId: id });
+  await ask(owner, "An ordinary question");
+  expect(await onPage()).toMatchObject({ id: conversation?.id, messages: [{ role: "user" }, { role: "assistant" }] });
+  const recent = conversationListSchema.parse(await (await owner.as("GET", "/api/conversations")).json());
+  expect(recent.map(({ title }) => title)).toEqual(["An ordinary question"]);
+  expect(await (await other.as("GET", path)).json()).toBeNull();
+  expect((await app.request(`${origin}${path}`)).status).toBe(401);
+
+  await owner.as("DELETE", `/api/documents/${id}`);
+  expect((await owner.as("GET", `/api/conversations/${conversation?.id}`)).status).toBe(404);
 });
 
 const picture = (width: number, height: number) =>

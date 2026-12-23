@@ -17,3 +17,11 @@ export const documentQuery = (id: string) =>
     refetchInterval: ({ state: { data } }) =>
       data?.status === "processing" || data?.guide.status === "processing" ? POLL_MS : false,
   });
+
+/** Never reused from cache: the page takes its starting messages from this once. */
+export const documentConversationQuery = (id: string) =>
+  queryOptions({
+    queryKey: ["documents", id, "conversation"],
+    queryFn: ({ signal }) => api.getDocumentConversation(id, signal),
+    gcTime: 0,
+  });

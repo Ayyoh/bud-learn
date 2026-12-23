@@ -21,6 +21,11 @@ export function createTutorRoutes(
         : errorResponse(c, 404, "not_found", "That conversation, topic or document is no longer available.");
     })
     .get("/conversations", signedIn, async (c) => c.json(await conversations.list(c.get("user").id)))
+    .get("/documents/:id/conversation", signedIn, async (c) => {
+      const userId = c.get("user").id;
+      const id = await conversations.findIdForDocument(userId, parseId(c));
+      return c.json(id && (await tutor.getConversation(userId, id)));
+    })
     .get("/conversations/:id", signedIn, async (c) =>
       c.json(orNotFound(await tutor.getConversation(c.get("user").id, parseId(c)))),
     )
