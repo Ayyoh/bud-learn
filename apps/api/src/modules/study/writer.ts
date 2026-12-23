@@ -46,6 +46,7 @@ export async function writeStructured<T extends z.ZodType>(
   schema: T,
   instructions: string,
   prompt: string,
+  maxRetries = MAX_RETRIES,
 ): Promise<z.output<T>> {
   try {
     const { output } = await generateText({
@@ -54,7 +55,7 @@ export async function writeStructured<T extends z.ZodType>(
       prompt,
       output: Output.object({ schema }),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
-      maxRetries: MAX_RETRIES,
+      maxRetries,
     });
     return output as z.output<T>;
   } catch (error) {

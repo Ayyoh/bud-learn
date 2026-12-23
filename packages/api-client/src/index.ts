@@ -16,8 +16,11 @@ import {
   flashcardListSchema,
   flashcardSchema,
   learnerProfileSchema,
+  planSchema,
+  progressSchema,
   quizDetailSchema,
   quizListSchema,
+  statisticsSchema,
   subjectListSchema,
   weakTopicListSchema,
   type ApiErrorCode,
@@ -28,6 +31,7 @@ import {
   type CreateQuiz,
   type CurrentUser,
   type LearnerProfile,
+  type MakePlan,
   type Review,
   type SaveDrawing,
   type SubmitAttempt,
@@ -96,6 +100,20 @@ export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(gl
     getProfile: (signal?: AbortSignal) => request("/api/profile", learnerProfileSchema, { signal }),
     saveProfile: (profile: LearnerProfile) =>
       request("/api/profile", learnerProfileSchema, { method: "PUT", body: profile }),
+
+    getStatistics: (signal?: AbortSignal) => request("/api/statistics", statisticsSchema, { signal }),
+
+    /** Days follow the given time zone, such as Asia/Manila. */
+    getProgress: (timeZone: string, signal?: AbortSignal) =>
+      request(`/api/progress?${new URLSearchParams({ timeZone })}`, progressSchema, { signal }),
+
+    /** The study plan, or null before the first one is made. */
+    getPlan: (timeZone: string, signal?: AbortSignal) =>
+      request(`/api/plan?${new URLSearchParams({ timeZone })}`, planSchema.nullable(), { signal }),
+    /** Plans the coming week, replacing whatever is unfinished. */
+    makePlan: (plan: MakePlan) => request("/api/plan", planSchema, { method: "PUT", body: plan }),
+    setTaskDone: (id: string, done: boolean) =>
+      request(`/api/plan/tasks/${id}`, noContent, { method: "PATCH", body: { done } }),
 
     listSubjects: (signal?: AbortSignal) => request("/api/subjects", subjectListSchema, { signal }),
     createSubject: (name: string) => request("/api/subjects", noContent, { method: "POST", body: { name } }),

@@ -76,6 +76,50 @@ describe("authentication", () => {
     expect((await getMe(cookie)).status).toBe(401);
   });
 
+  it("keeps several accounts signed in, switches between them and signs out of one", async () => {
+    const other = { ...student, name: "Ben", email: "auth-suite-2@example.com" };
+    await removeUsers(other.email);
+    /** Cookies as a browser would keep them. */
+    const jar = new Map<string, string>();
+    const browse = async (method: string, path: string, body?: unknown) => {
+      const response = await send(method, path, body, { Cookie: [...jar].map(([name, value]) => `${name}=${value}`).join("; ") });
+      for (const cookie of response.headers.getSetCookie()) {
+        const [, name = "", value = ""] = /^([^=]+)=([^;]*)/.exec(cookie) ?? [];
+        if (value && !/max-age=0/i.test(cookie)) jar.set(name, value);
+        else jar.delete(name);
+      }
+      return response;
+    };
+    const whoAmI = async () => ((await (await browse("GET", "/api/me")).json()) as { name?: string }).name;
+    const accounts = async () =>
+      (await (await browse("GET", "/api/auth/multi-session/list-device-sessions")).json()) as {
+        session: { token: string };
+        user: { name: string };
+      }[];
+
+    await browse("POST", "/api/auth/sign-up/email", student);
+    // As if this session began before accounts could be switched.
+    for (const name of jar.keys()) if (name.includes("_multi-")) jar.delete(name);
+    await accounts();
+    await browse("POST", "/api/auth/sign-up/email", other);
+    expect(await whoAmI()).toBe("Ben");
+    const both = await accounts();
+    expect(both.map(({ user }) => user.name).sort()).toEqual(["Ana Reyes", "Ben"]);
+
+    const ana = both.find(({ user }) => user.name === "Ana Reyes")?.session.token;
+    expect((await browse("POST", "/api/auth/multi-session/set-active", { sessionToken: ana })).status).toBe(200);
+    expect(await whoAmI()).toBe("Ana Reyes");
+    // Knowing a token isn't enough: the browser must hold that account's signed cookie.
+    expect((await post("/api/auth/multi-session/set-active", { sessionToken: ana })).status).toBe(401);
+
+    expect((await browse("POST", "/api/auth/multi-session/revoke", { sessionToken: ana })).status).toBe(200);
+    expect(await whoAmI()).toBe("Ben");
+    expect(await accounts()).toHaveLength(1);
+    await browse("POST", "/api/auth/sign-out", {});
+    expect((await browse("GET", "/api/me")).status).toBe(401);
+    await removeUsers(other.email);
+  });
+
   it("refuses signed-in requests from another website", async () => {
     const cookie = cookieFrom(await post("/api/auth/sign-up/email", student));
     const response = await post("/api/auth/update-user", { name: "Hacked" }, { Cookie: cookie, Origin: "https://evil.example" });

@@ -12,6 +12,9 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as GuestRouteImport } from './routes/_guest'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppPlannerRouteImport } from './routes/_app/planner'
+import { Route as AppProfileRouteImport } from './routes/_app/profile'
+import { Route as AppProgressRouteImport } from './routes/_app/progress'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTutorRouteImport } from './routes/_app/tutor'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
@@ -38,6 +41,21 @@ const GuestRoute = GuestRouteImport.update({
 const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlannerRoute = AppPlannerRouteImport.update({
+  id: '/planner',
+  path: '/planner',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProfileRoute = AppProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProgressRoute = AppProgressRouteImport.update({
+  id: '/progress',
+  path: '/progress',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -113,6 +131,9 @@ const AppQuizzesResultsIdRoute = AppQuizzesResultsIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/planner': typeof AppPlannerRoute
+  '/profile': typeof AppProfileRoute
+  '/progress': typeof AppProgressRoute
   '/settings': typeof AppSettingsRoute
   '/tutor': typeof AppTutorRoute
   '/sign-in': typeof GuestSignInRoute
@@ -130,6 +151,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
+  '/planner': typeof AppPlannerRoute
+  '/profile': typeof AppProfileRoute
+  '/progress': typeof AppProgressRoute
   '/settings': typeof AppSettingsRoute
   '/tutor': typeof AppTutorRoute
   '/sign-in': typeof GuestSignInRoute
@@ -149,6 +173,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/_guest': typeof GuestRouteWithChildren
+  '/_app/planner': typeof AppPlannerRoute
+  '/_app/profile': typeof AppProfileRoute
+  '/_app/progress': typeof AppProgressRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/tutor': typeof AppTutorRoute
   '/_guest/sign-in': typeof GuestSignInRoute
@@ -169,6 +196,9 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/planner'
+    | '/profile'
+    | '/progress'
     | '/settings'
     | '/tutor'
     | '/sign-in'
@@ -186,6 +216,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/planner'
+    | '/profile'
+    | '/progress'
     | '/settings'
     | '/tutor'
     | '/sign-in'
@@ -204,6 +237,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_app'
     | '/_guest'
+    | '/_app/planner'
+    | '/_app/profile'
+    | '/_app/progress'
     | '/_app/settings'
     | '/_app/tutor'
     | '/_guest/sign-in'
@@ -247,6 +283,27 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/planner': {
+      id: '/_app/planner'
+      path: '/planner'
+      fullPath: '/planner'
+      preLoaderRoute: typeof AppPlannerRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/profile': {
+      id: '/_app/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof AppProfileRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/progress': {
+      id: '/_app/progress'
+      path: '/progress'
+      fullPath: '/progress'
+      preLoaderRoute: typeof AppProgressRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings': {
@@ -351,6 +408,9 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppPlannerRoute: typeof AppPlannerRoute
+  AppProfileRoute: typeof AppProfileRoute
+  AppProgressRoute: typeof AppProgressRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppTutorRoute: typeof AppTutorRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -367,6 +427,9 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppPlannerRoute: AppPlannerRoute,
+  AppProfileRoute: AppProfileRoute,
+  AppProgressRoute: AppProgressRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppTutorRoute: AppTutorRoute,
   AppIndexRoute: AppIndexRoute,

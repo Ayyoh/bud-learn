@@ -16,8 +16,8 @@ export interface RecordedAnswer {
   verdict: Verdict;
 }
 
-/** Topics the student gets wrong most, from their answers, newest first. A retaken question counts once. */
-export function findWeakTopics(answers: RecordedAnswer[]): WeakTopic[] {
+/** The latest answers for each topic, given the newest first. A retaken question counts once. */
+export function latestAnswersByTopic(answers: RecordedAnswer[]): Map<string, RecordedAnswer[]> {
   const seen = new Set<string>();
   const byTopic = new Map<string, RecordedAnswer[]>();
   for (const answer of answers) {
@@ -27,13 +27,22 @@ export function findWeakTopics(answers: RecordedAnswer[]): WeakTopic[] {
     if (list.length < ANSWERS_PER_TOPIC) list.push(answer);
     byTopic.set(answer.topic.id, list);
   }
-  return [...byTopic.values()]
+  return byTopic;
+}
+
+export function missedConcepts(answers: RecordedAnswer[]): string[] {
+  const missed = answers.filter(({ verdict }) => verdict !== "correct").map(({ concept }) => concept);
+  return [...new Set(missed)].slice(0, MAX_CONCEPTS);
+}
+
+/** Topics the student gets wrong most, from their answers, newest first. */
+export function findWeakTopics(answers: RecordedAnswer[]): WeakTopic[] {
+  return [...latestAnswersByTopic(answers).values()]
     .flatMap((list) => {
       const [first] = list;
       const score = scorePercent(list.map(({ verdict }) => verdict));
       if (!first || list.length < MIN_ANSWERS || score >= WEAK_BELOW_PERCENT) return [];
-      const missed = list.filter(({ verdict }) => verdict !== "correct").map(({ concept }) => concept);
-      return [{ topic: first.topic, score, answered: list.length, concepts: [...new Set(missed)].slice(0, MAX_CONCEPTS) }];
+      return [{ topic: first.topic, score, answered: list.length, concepts: missedConcepts(list) }];
     })
     .sort((a, b) => a.score - b.score)
     .slice(0, MAX_TOPICS);

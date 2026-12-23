@@ -20,7 +20,9 @@ import { describeAiError } from "../../ai/errors.ts";
 import type { Models } from "../../ai/models.ts";
 import type { DocumentRepository } from "../documents/repository.ts";
 import type { DocumentService } from "../documents/service.ts";
+import type { PlannerService } from "../planner/service.ts";
 import type { ProfileRepository } from "../profile/repository.ts";
+import type { ProgressService } from "../progress/service.ts";
 import type { SubjectRepository } from "../subjects/repository.ts";
 import { messagesToSummarize, recentHistory } from "./history.ts";
 import { buildInstructions, formatSources, type OpenDocument, SUMMARY_INSTRUCTIONS } from "./prompt.ts";
@@ -28,6 +30,7 @@ import type { StoredMessage, TutorRepository } from "./repository.ts";
 
 const MAX_OUTPUT_TOKENS = 1500;
 const SUMMARY_MAX_OUTPUT_TOKENS = 800;
+const PLAN_STEPS_SHOWN = 3;
 
 interface TutorDependencies {
   conversations: TutorRepository;
@@ -35,6 +38,8 @@ interface TutorDependencies {
   profiles: ProfileRepository;
   documents: DocumentRepository;
   documentService: DocumentService;
+  progress: ProgressService;
+  planner: PlannerService;
   models: Models;
   dailyLimit: number;
 }
@@ -56,7 +61,7 @@ const searchTextFrom = (history: StoredMessage[]) =>
     .join("\n");
 
 export function createTutorService(dependencies: TutorDependencies) {
-  const { conversations, subjects, profiles, documents, documentService, models, dailyLimit } = dependencies;
+  const { conversations, subjects, profiles, documents, documentService, progress, planner, models, dailyLimit } = dependencies;
 
   async function openDocument(userId: string, documentId: string, history: StoredMessage[]): Promise<OpenDocument | null> {
     const [document, sources] = await Promise.all([
@@ -118,11 +123,13 @@ export function createTutorService(dependencies: TutorDependencies) {
           await conversations.releaseUsage(usageId);
           return { problem: "not-found" };
         }
-        const [history, profile, existingSubjects, searchableDocuments] = await Promise.all([
+        const [history, profile, existingSubjects, searchableDocuments, topicProgress, nextTasks] = await Promise.all([
           conversations.messages(conversationId, conversation.summarizedThrough),
           profiles.get(userId),
           conversation.topic ? [] : subjects.list(userId),
           conversation.document ? [] : documents.readyNames(userId),
+          progress.topics(userId),
+          planner.upcoming(userId, PLAN_STEPS_SHOWN),
         ]);
         const opened = conversation.document && (await openDocument(userId, conversation.document.id, history));
         /** Every passage the tutor was shown for this answer. */
@@ -165,6 +172,8 @@ export function createTutorService(dependencies: TutorDependencies) {
             subjects: existingSubjects,
             openDocument: opened,
             searchableDocuments,
+            topicProgress,
+            nextTasks,
           }),
           messages: recentHistory(history).map(({ role, content }) => ({
             role,

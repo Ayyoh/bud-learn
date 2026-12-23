@@ -43,6 +43,13 @@
       "when": 1798035714773,
       "tag": "0005_conscious_tattoo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798041019699,
+      "tag": "0006_neat_doomsday",
+      "breakpoints": true
     }
   ]
 }

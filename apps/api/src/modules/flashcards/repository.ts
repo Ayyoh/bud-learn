@@ -8,7 +8,7 @@ import {
   nextSchedule,
   type Review,
 } from "@budlearn/contracts";
-import { and, asc, desc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import type { Database } from "../../infra/db/client.ts";
 import { document, flashcard, flashcardReview, studySet, subject, topic } from "../../infra/db/schema.ts";
 import { setColumns, toStudySet } from "../study/repository.ts";
@@ -17,6 +17,12 @@ import { setColumns, toStudySet } from "../study/repository.ts";
 const CARDS_PER_SESSION = 30;
 /** Missed at least twice, and in at least a quarter of reviews, so a card that has since been learned drops off. */
 const OFTEN_MISSED = { times: 2, share: 0.25 };
+
+/** The same rule as `oftenMissed`, for use in a query. */
+export const isOftenMissed = and(
+  gte(flashcard.missedCount, OFTEN_MISSED.times),
+  sql`${flashcard.missedCount} >= ${flashcard.reviewCount} * ${OFTEN_MISSED.share}::float`,
+);
 
 type Row = typeof flashcard.$inferSelect;
 const toFlashcard = (row: Row): Flashcard => ({

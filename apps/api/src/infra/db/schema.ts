@@ -4,6 +4,7 @@ import {
   learningLevels,
   NEW_CARD,
   type Origin,
+  planActivities,
   questionTypes,
   type QuestionType,
   reviewRatings,
@@ -14,6 +15,7 @@ import {
   bigint,
   bigserial,
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -373,6 +375,39 @@ export const flashcardReview = pgTable(
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("flashcard_review_card_idx").on(table.cardId, table.reviewedAt)],
+);
+
+/** What the student wants from their plan. The plan itself is the tasks below. */
+export const studyPlan = pgTable("study_plan", {
+  userId: ownerId().primaryKey(),
+  goal: text("goal").notNull(),
+  minutesPerDay: integer("minutes_per_day").notNull(),
+  /** 0 is Sunday. */
+  weekdays: jsonb("weekdays").$type<number[]>().notNull(),
+  /** When the tasks were last planned. */
+  madeAt: timestamp("made_at", { withTimezone: true }).notNull(),
+});
+
+export const studyTask = pgTable(
+  "study_task",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: ownerId(),
+    /** A calendar day where the student is. */
+    date: date("date", { mode: "string" }).notNull(),
+    position: integer("position").notNull(),
+    activity: text("activity", { enum: planActivities }).notNull(),
+    focus: text("focus").notNull(),
+    reason: text("reason").notNull(),
+    minutes: integer("minutes").notNull(),
+    topicId: uuid("topic_id").references(() => topic.id, { onDelete: "set null" }),
+    /** Set only when the student ticks the task off. */
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("study_task_user_date_idx").on(table.userId, table.date),
+    index("study_task_topic_idx").on(table.topicId),
+  ],
 );
 
 /** One row per tutor reply. Counts toward the daily limit and records real token use. */

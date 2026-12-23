@@ -100,9 +100,9 @@ export function createGrader(model: ConfiguredModel): Grader {
   };
 }
 
-const points: Record<Verdict, number> = { correct: 1, partial: 0.5, incorrect: 0 };
+export const verdictPoints: Record<Verdict, number> = { correct: 1, partial: 0.5, incorrect: 0 };
 
 export function scorePercent(verdicts: Verdict[]): number {
   if (verdicts.length === 0) return 0;
-  return Math.round((verdicts.reduce((sum, verdict) => sum + points[verdict], 0) / verdicts.length) * 100);
+  return Math.round((verdicts.reduce((sum, verdict) => sum + verdictPoints[verdict], 0) / verdicts.length) * 100);
 }

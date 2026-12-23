@@ -78,3 +78,21 @@ Students can also write their own, which are saved ready to use without AI (`sou
   unless it was forgotten.
 - A long document is sampled: 11 passages from across it, or the closest to the student's focus. The page says so.
 - Writing uses `AUTHOR_MODEL`, by default the same model as the tutor, so both draw on the same 100 free requests a day.
+
+## Accounts and statistics
+
+- Up to five accounts can stay signed in on one browser, through Better Auth's multi-session plugin. Switching reloads
+  every open tab, so one account's data never shows under another's name.
+- "Sign out" in Settings ends only the current account's session. "Sign out of all accounts" ends every one.
+- The numbers on the Profile page come from `modules/statistics`, which counts the student's saved records on each visit.
+
+## Progress and planner
+
+- Progress is worked out in `modules/progress` from saved quiz answers, flashcard reviews and messages, never by AI. A
+  topic's mastery uses the latest answer to each question, with remembered flashcards counting half as much. It stays
+  empty until there are about four answers' worth of results.
+- For a plan, code first sets aside time for flashcards on the days they come due. AI then fills the remaining minutes,
+  and `modules/planner/writer.ts` drops anything that doesn't match a real topic, study day or the time left.
+- Updating a plan replaces its unfinished steps and keeps the finished ones. The planner offers an update after a new
+  quiz, a missed step or the end of the week. It never uses AI quota without being asked.
+- The tutor is given the same mastery scores and the next steps of the plan.

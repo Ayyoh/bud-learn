@@ -3,18 +3,18 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   Calculator as CalculatorIcon,
+  CalendarCheck,
+  ChartNoAxesColumn,
   FileText,
   House,
   Layers,
   Library,
   ListChecks,
-  LogOut,
   Menu,
   MessageCircle,
   Presentation,
-  Settings,
 } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -22,7 +22,8 @@ import { Blackboard } from "@/features/blackboard/blackboard";
 import { useBoard } from "@/features/blackboard/use-board";
 import { Calculator } from "@/features/calculator/calculator";
 import { useCalculator } from "@/features/calculator/use-calculator";
-import { authClient } from "@/features/auth/auth-client";
+import { AccountMenu } from "@/features/auth/account-menu";
+import { followOtherTabs } from "@/features/auth/accounts";
 import { ConversationLinks } from "@/features/tutor/conversation-links";
 import { conversationsQuery } from "@/features/tutor/queries";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,8 @@ const navigation = [
   { to: "/quizzes", label: "Quizzes", icon: ListChecks },
   { to: "/flashcards", label: "Flashcards", icon: Layers },
   { to: "/subjects", label: "Subjects", icon: Library },
+  { to: "/planner", label: "Planner", icon: CalendarCheck },
+  { to: "/progress", label: "Progress", icon: ChartNoAxesColumn },
 ] as const;
 
 const navItem =
@@ -56,18 +59,6 @@ interface SidebarProps {
 
 function Sidebar({ user, openTools, onToggleTool, onNavigate }: SidebarProps) {
   const { data: conversations = [] } = useQuery(conversationsQuery);
-  const [status, setStatus] = useState<"idle" | "pending" | "failed">("idle");
-
-  async function signOut() {
-    setStatus("pending");
-    const result = await authClient.signOut().catch(() => null);
-    if (!result || result.error) {
-      setStatus("failed");
-      return;
-    }
-    // A full page load drops everything cached for this student.
-    window.location.assign("/sign-in");
-  }
 
   return (
     <div className="flex h-full flex-col p-4">
@@ -87,6 +78,16 @@ function Sidebar({ user, openTools, onToggleTool, onNavigate }: SidebarProps) {
             {label}
           </Link>
         ))}
+      </nav>
+      <section aria-label="Recent chats" className="my-4 min-h-0 flex-1 overflow-y-auto">
+        {conversations.length > 0 && (
+          <>
+            <h2 className="px-3 py-2 text-xs font-medium text-muted-foreground">Recent chats</h2>
+            <ConversationLinks conversations={conversations} onNavigate={onNavigate} />
+          </>
+        )}
+      </section>
+      <div role="group" aria-label="Tools" className="mb-3 grid grid-cols-2 gap-1">
         {tools.map(({ id, label, icon: Icon }) => {
           const open = openTools.includes(id);
           return (
@@ -98,49 +99,19 @@ function Sidebar({ user, openTools, onToggleTool, onNavigate }: SidebarProps) {
                 onToggleTool(id);
                 onNavigate?.();
               }}
-              className={cn(navItem, open && "text-foreground")}
+              className={cn(
+                "flex items-center justify-center gap-2 rounded-md px-1 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+                open && activeNavItem,
+              )}
             >
-              <Icon aria-hidden className="size-4" />
+              <Icon aria-hidden className="size-4 shrink-0" />
               {label}
-              {open && <span aria-hidden className="ml-auto size-1.5 rounded-full bg-foreground" />}
             </button>
           );
         })}
-        <Link
-          to="/settings"
-          {...(onNavigate && { onClick: onNavigate })}
-          className={navItem}
-          activeProps={{ className: activeNavItem }}
-        >
-          <Settings aria-hidden className="size-4" />
-          Settings
-        </Link>
-      </nav>
-      <section aria-label="Recent chats" className="my-4 min-h-0 flex-1 overflow-y-auto">
-        {conversations.length > 0 && (
-          <>
-            <h2 className="px-3 py-2 text-xs font-medium text-muted-foreground">Recent chats</h2>
-            <ConversationLinks conversations={conversations} onNavigate={onNavigate} />
-          </>
-        )}
-      </section>
-      <div className="border-t pt-4">
-        <p className="truncate px-3 text-sm font-medium">{user.name}</p>
-        <p className="truncate px-3 text-xs text-muted-foreground">{user.email}</p>
-        <Button
-          variant="ghost"
-          className="mt-2 w-full justify-start gap-3 text-muted-foreground"
-          disabled={status === "pending"}
-          onClick={signOut}
-        >
-          <LogOut aria-hidden />
-          Sign out
-        </Button>
-        {status === "failed" && (
-          <p role="alert" className="px-3 pt-1 text-xs text-destructive">
-            Couldn't sign out. Try again.
-          </p>
-        )}
+      </div>
+      <div className="border-t pt-3">
+        <AccountMenu user={user} compact={Boolean(onNavigate)} onNavigate={onNavigate} />
       </div>
     </div>
   );
@@ -148,6 +119,7 @@ function Sidebar({ user, openTools, onToggleTool, onNavigate }: SidebarProps) {
 
 export function AppShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(followOtherTabs, []);
   // Held here, above the pages, so the tools stay as they are when the student moves between them.
   const board = useBoard();
   const calculator = useCalculator();
