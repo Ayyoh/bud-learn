@@ -22,7 +22,7 @@ function Harness() {
       <button type="button" onClick={() => setOpen(!open)}>
         Toggle
       </button>
-      {open && <Blackboard board={board} onClose={() => setOpen(false)} />}
+      {open && <Blackboard board={board} front onActivate={() => {}} onClose={() => setOpen(false)} />}
     </>
   );
 }

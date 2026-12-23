@@ -1,13 +1,15 @@
 import type { CurrentUser } from "@budlearn/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FileText, House, Library, LogOut, Menu, MessageCircle, Presentation, Settings } from "lucide-react";
+import { Calculator as CalculatorIcon, FileText, House, Library, LogOut, Menu, MessageCircle, Presentation, Settings } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Blackboard } from "@/features/blackboard/blackboard";
 import { useBoard } from "@/features/blackboard/use-board";
+import { Calculator } from "@/features/calculator/calculator";
+import { useCalculator } from "@/features/calculator/use-calculator";
 import { authClient } from "@/features/auth/auth-client";
 import { ConversationLinks } from "@/features/tutor/conversation-links";
 import { conversationsQuery } from "@/features/tutor/queries";
@@ -24,14 +26,21 @@ const navItem =
   "flex items-center gap-3 rounded-md px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
 const activeNavItem = "bg-accent font-medium text-foreground";
 
+/** Tools that open in a window over any page. */
+const tools = [
+  { id: "blackboard", label: "Blackboard", icon: Presentation },
+  { id: "calculator", label: "Calculator", icon: CalculatorIcon },
+] as const;
+type ToolId = (typeof tools)[number]["id"];
+
 interface SidebarProps {
   user: CurrentUser;
-  boardOpen: boolean;
-  onToggleBoard: () => void;
+  openTools: ToolId[];
+  onToggleTool: (id: ToolId) => void;
   onNavigate?: () => void;
 }
 
-function Sidebar({ user, boardOpen, onToggleBoard, onNavigate }: SidebarProps) {
+function Sidebar({ user, openTools, onToggleTool, onNavigate }: SidebarProps) {
   const { data: conversations = [] } = useQuery(conversationsQuery);
   const [status, setStatus] = useState<"idle" | "pending" | "failed">("idle");
 
@@ -64,20 +73,25 @@ function Sidebar({ user, boardOpen, onToggleBoard, onNavigate }: SidebarProps) {
             {label}
           </Link>
         ))}
-        {/* Opens over any page, so it's a button rather than a link. */}
-        <button
-          type="button"
-          aria-expanded={boardOpen}
-          onClick={() => {
-            onToggleBoard();
-            onNavigate?.();
-          }}
-          className={cn(navItem, boardOpen && "text-foreground")}
-        >
-          <Presentation aria-hidden className="size-4" />
-          Blackboard
-          {boardOpen && <span aria-hidden className="ml-auto size-1.5 rounded-full bg-foreground" />}
-        </button>
+        {tools.map(({ id, label, icon: Icon }) => {
+          const open = openTools.includes(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-expanded={open}
+              onClick={() => {
+                onToggleTool(id);
+                onNavigate?.();
+              }}
+              className={cn(navItem, open && "text-foreground")}
+            >
+              <Icon aria-hidden className="size-4" />
+              {label}
+              {open && <span aria-hidden className="ml-auto size-1.5 rounded-full bg-foreground" />}
+            </button>
+          );
+        })}
         <Link
           to="/settings"
           {...(onNavigate && { onClick: onNavigate })}
@@ -120,14 +134,24 @@ function Sidebar({ user, boardOpen, onToggleBoard, onNavigate }: SidebarProps) {
 
 export function AppShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  // Held here, above the pages, so the board stays as it is when the student moves between them.
-  const [boardOpen, setBoardOpen] = useState(false);
+  // Held here, above the pages, so the tools stay as they are when the student moves between them.
   const board = useBoard();
-  const toggleBoard = () => setBoardOpen((open) => !open);
+  const calculator = useCalculator();
+  /** The open tools, the front one last. */
+  const [openTools, setOpenTools] = useState<ToolId[]>([]);
+  const close = (id: ToolId) => setOpenTools((open) => open.filter((other) => other !== id));
+  const bringToFront = (id: ToolId) =>
+    setOpenTools((open) => (open.at(-1) === id ? open : [...open.filter((other) => other !== id), id]));
+  const toggleTool = (id: ToolId) => (openTools.includes(id) ? close(id) : bringToFront(id));
+  const controls = (id: ToolId) => ({
+    front: openTools.at(-1) === id,
+    onActivate: () => bringToFront(id),
+    onClose: () => close(id),
+  });
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[15rem_1fr]">
       <aside className="sticky top-0 hidden h-dvh border-r md:block">
-        <Sidebar user={user} boardOpen={boardOpen} onToggleBoard={toggleBoard} />
+        <Sidebar user={user} openTools={openTools} onToggleTool={toggleTool} />
       </aside>
       <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-background px-4 py-3 md:hidden">
         <Logo />
@@ -142,15 +166,16 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
             <SheetDescription className="sr-only">Pages and account</SheetDescription>
             <Sidebar
               user={user}
-              boardOpen={boardOpen}
-              onToggleBoard={toggleBoard}
+              openTools={openTools}
+              onToggleTool={toggleTool}
               onNavigate={() => setMenuOpen(false)}
             />
           </SheetContent>
         </Sheet>
       </header>
       <main className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-12">{children}</main>
-      {boardOpen && <Blackboard board={board} onClose={() => setBoardOpen(false)} />}
+      {openTools.includes("blackboard") && <Blackboard board={board} {...controls("blackboard")} />}
+      {openTools.includes("calculator") && <Calculator calculator={calculator} {...controls("calculator")} />}
     </div>
   );
 }

@@ -3,9 +3,8 @@ import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRe
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { defaultRect, type Edges, fitRect, moveRect, type Rect, resizeRect } from "./window-rect";
+import { type Edges, fitRect, moveRect, type Rect, resizeRect, startRect, type WindowShape } from "./window-rect";
 
-const STORAGE_KEY = "budlearn-blackboard-window";
 const KEY_STEP = 24;
 
 const handles: { edges: Edges; className: string }[] = [
@@ -21,43 +20,57 @@ const handles: { edges: Edges; className: string }[] = [
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
 
-function savedRect(): Rect {
+function savedRect(storageKey: string, shape: WindowShape): Rect {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
+    const saved: unknown = JSON.parse(localStorage.getItem(storageKey) ?? "null");
     if (saved && typeof saved === "object") {
       const { x, y, width, height } = saved as Record<string, unknown>;
-      if ([x, y, width, height].every(Number.isFinite)) return fitRect({ x, y, width, height } as Rect, viewport());
+      if ([x, y, width, height].every(Number.isFinite)) {
+        return fitRect({ x, y, width, height } as Rect, viewport(), shape.minSize);
+      }
     }
   } catch {
     // Unreadable or blocked storage just means starting from the default place.
   }
-  return defaultRect(viewport());
+  return startRect(viewport(), shape);
 }
 
-interface FloatingWindowProps {
-  title: string;
+/** Where a window stands among the others. Given by whatever keeps track of the open windows. */
+export interface WindowControls {
+  /** Drawn above the other windows. */
+  front: boolean;
+  /** The student clicked or moved focus into the window. */
+  onActivate: () => void;
   onClose: () => void;
+}
+
+interface FloatingWindowProps extends WindowControls {
+  title: string;
+  /** Keep this constant for the life of the window. */
+  shape: WindowShape;
   children: ReactNode;
 }
 
 /** A window inside the page: drag the title bar to move it, or any edge or corner to resize it. */
-export function FloatingWindow({ title, onClose, children }: FloatingWindowProps) {
-  const [rect, setRect] = useState(savedRect);
+export function FloatingWindow({ title, shape, front, onActivate, onClose, children }: FloatingWindowProps) {
+  const { minSize } = shape;
+  const storageKey = `budlearn-${title.toLowerCase()}-window`;
+  const [rect, setRect] = useState(() => savedRect(storageKey, shape));
   const [maximized, setMaximized] = useState(false);
   const drag = useRef<{ x: number; y: number; rect: Rect; edges: Edges | null } | null>(null);
 
   useEffect(() => {
-    const keepOnScreen = () => setRect((current) => fitRect(current, viewport()));
+    const keepOnScreen = () => setRect((current) => fitRect(current, viewport(), minSize));
     window.addEventListener("resize", keepOnScreen);
     return () => window.removeEventListener("resize", keepOnScreen);
-  }, []);
+  }, [minSize]);
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(rect));
+      localStorage.setItem(storageKey, JSON.stringify(rect));
     } catch {
       // The window still works; its place just isn't remembered.
     }
-  }, [rect]);
+  }, [rect, storageKey]);
 
   const dragging = (edges: Edges | null) => ({
     onPointerDown(event: PointerEvent<HTMLElement>) {
@@ -71,8 +84,8 @@ export function FloatingWindow({ title, onClose, children }: FloatingWindowProps
       const [dx, dy] = [event.clientX - start.x, event.clientY - start.y];
       setRect(
         start.edges
-          ? resizeRect(start.rect, start.edges, dx, dy, viewport())
-          : moveRect(start.rect, dx, dy, viewport()),
+          ? resizeRect(start.rect, start.edges, dx, dy, viewport(), minSize)
+          : moveRect(start.rect, dx, dy, viewport(), minSize),
       );
     },
     onLostPointerCapture() {
@@ -86,7 +99,7 @@ export function FloatingWindow({ title, onClose, children }: FloatingWindowProps
     event.preventDefault();
     const [dx = 0, dy = 0] = step.map((direction) => direction * KEY_STEP);
     setRect((current) =>
-      event.shiftKey ? resizeRect(current, "se", dx, dy, viewport()) : moveRect(current, dx, dy, viewport()),
+      event.shiftKey ? resizeRect(current, "se", dx, dy, viewport(), minSize) : moveRect(current, dx, dy, viewport(), minSize),
     );
   }
 
@@ -95,8 +108,11 @@ export function FloatingWindow({ title, onClose, children }: FloatingWindowProps
     <section
       role="dialog"
       aria-label={title}
+      onPointerDownCapture={onActivate}
+      onFocusCapture={onActivate}
       className={cn(
-        "fixed z-40 flex flex-col border bg-card text-card-foreground shadow-2xl",
+        front ? "z-41" : "z-40",
+        "fixed flex flex-col border bg-card text-card-foreground shadow-2xl",
         maximized ? "inset-0" : "rounded-xl",
       )}
       style={maximized ? undefined : { left: rect.x, top: rect.y, width: rect.width, height: rect.height }}

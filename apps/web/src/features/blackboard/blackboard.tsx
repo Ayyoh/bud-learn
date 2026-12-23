@@ -1,6 +1,8 @@
 import { Eraser, type LucideIcon, Minus, PanelLeft, Pencil, Redo2, Save, Trash2, Type, Undo2 } from "lucide-react";
 import { type KeyboardEvent, memo, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { FloatingWindow, type WindowControls } from "@/components/floating-window";
 import { Button } from "@/components/ui/button";
+import type { WindowShape } from "@/components/window-rect";
 import { cn } from "@/lib/utils";
 import {
   BASELINE,
@@ -16,7 +18,6 @@ import {
   strokePath,
 } from "./board";
 import { DrawingList } from "./drawing-list";
-import { FloatingWindow } from "./floating-window";
 import type { Board } from "./use-board";
 
 type Tool = "draw" | "line" | "type" | "erase";
@@ -32,6 +33,12 @@ const cursors: Record<Tool, string> = {
   line: "cursor-crosshair",
   erase: "cursor-cell",
   type: "cursor-text",
+};
+
+const windowShape: WindowShape = {
+  minSize: { width: 320, height: 280 },
+  startSize: { width: 760, height: 480 },
+  startCorner: "top-right",
 };
 
 /** Below this page width the list would leave too little room to draw, so it starts closed. */
@@ -78,7 +85,7 @@ const Item = memo(function Item({ item, editable }: { item: BoardItem; editable:
   );
 });
 
-export function Blackboard({ board, onClose }: { board: Board; onClose: () => void }) {
+export function Blackboard({ board, ...controls }: { board: Board } & WindowControls) {
   const { items, dispatch } = board;
   const [tool, setTool] = useState<Tool>("draw");
   const [color, setColor] = useState<string>(chalkColors[0].value);
@@ -179,7 +186,7 @@ export function Blackboard({ board, onClose }: { board: Board; onClose: () => vo
   }
 
   return (
-    <FloatingWindow title="Blackboard" onClose={onClose}>
+    <FloatingWindow title="Blackboard" shape={windowShape} {...controls}>
       <div className="flex min-h-0 flex-1 flex-col" onKeyDown={handleKeyDown}>
         <div role="toolbar" aria-label="Blackboard tools" className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b p-2">
           <Group label="Drawings">
