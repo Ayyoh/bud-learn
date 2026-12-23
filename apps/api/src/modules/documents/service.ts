@@ -1,0 +1,68 @@
+import type { Document, Source } from "@budlearn/contracts";
+import type { Embedder } from "../../ai/embedder.ts";
+import type { FileStorage } from "../../infra/storage/storage.ts";
+import { cleanName, contentTypes, detectFormat } from "./format.ts";
+import type { DocumentRepository } from "./repository.ts";
+
+export const DOCUMENTS_PER_STUDENT = 100;
+const PASSAGES_PER_SEARCH = 5;
+
+export const storageKey = (userId: string, documentId: string) => `documents/${userId}/${documentId}`;
+
+interface DocumentDependencies {
+  documents: DocumentRepository;
+  storage: FileStorage;
+  embedder: Embedder;
+}
+
+export type UploadResult = { document: Document } | { problem: "unsupported" | "too-many" };
+
+export function createDocumentService({ documents, storage, embedder }: DocumentDependencies) {
+  return {
+    async upload(userId: string, file: File): Promise<UploadResult> {
+      const content = new Uint8Array(await file.arrayBuffer());
+      const name = cleanName(file.name);
+      const format = detectFormat(name, content);
+      if (!format) return { problem: "unsupported" };
+
+      const id = crypto.randomUUID();
+      const key = storageKey(userId, id);
+      await storage.put(key, content, contentTypes[format]);
+      let created = false;
+      try {
+        created = await documents.create(userId, { id, name, format, size: content.length }, DOCUMENTS_PER_STUDENT);
+      } finally {
+        if (!created) await storage.delete(key);
+      }
+      const document = created ? await documents.find(userId, id) : null;
+      return document ? { document } : { problem: "too-many" };
+    },
+
+    async download(userId: string, id: string) {
+      const document = await documents.find(userId, id);
+      const content = document && (await storage.get(storageKey(userId, id)));
+      return content ? { name: document.name, format: document.format, content } : null;
+    },
+
+    async remove(userId: string, id: string): Promise<boolean> {
+      if (!(await documents.find(userId, id))) return false;
+      // The file goes first: if that fails, the document is still listed and can be deleted again.
+      await storage.delete(storageKey(userId, id));
+      await documents.delete(userId, id);
+      return true;
+    },
+
+    /** Passages for a question, numbered from 1 for the tutor to cite. */
+    async findSources(userId: string, question: string, documentId?: string): Promise<Source[]> {
+      const embedding = await embedder.embedQuery(question);
+      const passages = await documents.search(userId, embedding, { documentId, limit: PASSAGES_PER_SEARCH });
+      return passages.map(({ content, ...passage }, index) => ({
+        ...passage,
+        number: index + 1,
+        excerpt: content,
+      }));
+    },
+  };
+}
+
+export type DocumentService = ReturnType<typeof createDocumentService>;

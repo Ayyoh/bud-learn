@@ -1,7 +1,7 @@
 import type { CurrentUser } from "@budlearn/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { House, Library, LogOut, Menu, MessageCircle, Presentation, Settings } from "lucide-react";
+import { FileText, House, Library, LogOut, Menu, MessageCircle, Presentation, Settings } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 const navigation = [
   { to: "/", label: "Home", icon: House },
   { to: "/tutor", label: "Tutor", icon: MessageCircle },
+  { to: "/documents", label: "Documents", icon: FileText },
   { to: "/subjects", label: "Subjects", icon: Library },
 ] as const;
 

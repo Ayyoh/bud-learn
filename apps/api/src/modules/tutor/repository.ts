@@ -1,13 +1,13 @@
 import type { Conversation, SendMessage, TutorMessage } from "@budlearn/contracts";
 import { and, asc, count, desc, eq, gt, lt, sql } from "drizzle-orm";
 import type { Database } from "../../infra/db/client.ts";
-import { conversation, message, subject, topic, tutorUsage } from "../../infra/db/schema.ts";
+import { conversation, document, message, subject, topic, tutorUsage } from "../../infra/db/schema.ts";
 
 const LIST_LIMIT = 100;
 const TITLE_LENGTH = 60;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export type StoredMessage = Pick<typeof message.$inferSelect, "id" | "role" | "content" | "position">;
+export type StoredMessage = Pick<typeof message.$inferSelect, "id" | "role" | "content" | "sources" | "position">;
 export type StoredConversation = Conversation & { summary: string; summarizedThrough: number };
 
 function titleFrom(text: string) {
@@ -27,17 +27,24 @@ export function createTutorRepository(db: Database) {
         topicId: topic.id,
         topicName: topic.name,
         subjectName: subject.name,
+        documentId: document.id,
+        documentName: document.name,
       })
       .from(conversation)
       .leftJoin(topic, eq(topic.id, conversation.topicId))
-      .leftJoin(subject, eq(subject.id, topic.subjectId));
+      .leftJoin(subject, eq(subject.id, topic.subjectId))
+      .leftJoin(document, eq(document.id, conversation.documentId));
 
   type Row = Awaited<ReturnType<typeof selectConversations>>[number];
-  const toConversation = ({ topicId, topicName, subjectName, updatedAt, ...row }: Row): StoredConversation => ({
-    ...row,
-    updatedAt: updatedAt.toISOString(),
-    topic: topicId && topicName && subjectName ? { id: topicId, name: topicName, subjectName } : null,
-  });
+  const toConversation = (row: Row): StoredConversation => {
+    const { topicId, topicName, subjectName, documentId, documentName, updatedAt, ...rest } = row;
+    return {
+      ...rest,
+      updatedAt: updatedAt.toISOString(),
+      topic: topicId && topicName && subjectName ? { id: topicId, name: topicName, subjectName } : null,
+      document: documentId && documentName ? { id: documentId, name: documentName } : null,
+    };
+  };
   const owned = (userId: string, id: string) => and(eq(conversation.id, id), eq(conversation.userId, userId));
 
   async function find(userId: string, id: string): Promise<StoredConversation | null> {
@@ -54,15 +61,21 @@ export function createTutorRepository(db: Database) {
         .orderBy(desc(conversation.updatedAt))
         .limit(LIST_LIMIT);
       return rows.map((row) => {
-        const { id, title, topic: assigned, updatedAt } = toConversation(row);
-        return { id, title, topic: assigned, updatedAt };
+        const { id, title, topic: assigned, document: about, updatedAt } = toConversation(row);
+        return { id, title, topic: assigned, document: about, updatedAt };
       });
     },
 
     /** Callers must have checked that the student owns the conversation. */
     async messages(conversationId: string, afterPosition = 0): Promise<StoredMessage[]> {
       return db
-        .select({ id: message.id, role: message.role, content: message.content, position: message.position })
+        .select({
+          id: message.id,
+          role: message.role,
+          content: message.content,
+          sources: message.sources,
+          position: message.position,
+        })
         .from(message)
         .where(and(eq(message.conversationId, conversationId), gt(message.position, afterPosition)))
         .orderBy(asc(message.position));
@@ -72,14 +85,15 @@ export function createTutorRepository(db: Database) {
      * Saves the student's message, starting the conversation if needed. Resending a saved message removes
      * everything after it instead. Returns false if the ids belong to something the student can't use.
      */
-    async saveQuestion(userId: string, { conversationId, messageId, text, topicId }: SendMessage): Promise<boolean> {
+    async saveQuestion(userId: string, input: SendMessage): Promise<boolean> {
+      const { conversationId, messageId, text, topicId, documentId } = input;
       return db.transaction(async (tx) => {
         const [existing] = await tx.select().from(message).where(eq(message.id, messageId));
         if (existing && existing.conversationId !== conversationId) return false;
 
         await tx
           .insert(conversation)
-          .values({ id: conversationId, userId, title: titleFrom(text), topicId })
+          .values({ id: conversationId, userId, title: titleFrom(text), topicId, documentId })
           .onConflictDoNothing();
         const [current] = await tx
           .select({ summarizedThrough: conversation.summarizedThrough })
@@ -101,7 +115,7 @@ export function createTutorRepository(db: Database) {
       });
     },
 
-    async saveAnswer(conversationId: string, answer: Pick<TutorMessage, "id" | "content">): Promise<void> {
+    async saveAnswer(conversationId: string, answer: Omit<TutorMessage, "role">): Promise<void> {
       await db.transaction(async (tx) => {
         // Locks the row, or finds nothing if the student deleted the conversation mid-answer.
         const rows = await tx

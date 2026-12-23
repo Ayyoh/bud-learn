@@ -56,7 +56,7 @@ describe("loadEnv", () => {
   });
 
   it("removes a trailing slash from the web origin", () => {
-    const env = loadEnv({ DATABASE_URL: testDatabaseUrl(), BETTER_AUTH_SECRET: secret, WEB_ORIGIN: `${webOrigin}/`, GROQ_API_KEY: "test" });
+    const env = loadEnv({ DATABASE_URL: testDatabaseUrl(), BETTER_AUTH_SECRET: secret, WEB_ORIGIN: `${webOrigin}/`, GROQ_API_KEY: "test", S3_ENDPOINT: "http://localhost:8333", S3_ACCESS_KEY: "test", S3_SECRET_KEY: "test" });
     expect(env.WEB_ORIGIN).toBe(webOrigin);
   });
 });

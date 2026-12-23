@@ -1,14 +1,19 @@
-import type { Health } from "@budlearn/contracts";
+import { DOCUMENT_MAX_BYTES, type Health } from "@budlearn/contracts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
 import { errorResponse } from "./http/errors.ts";
+import type { Embedder } from "./ai/embedder.ts";
 import type { Models } from "./ai/models.ts";
 import type { Database } from "./infra/db/client.ts";
+import type { FileStorage } from "./infra/storage/storage.ts";
 import type { Auth } from "./modules/auth/auth.ts";
 import { requireUser } from "./modules/auth/require-user.ts";
 import { createAuthRoutes } from "./modules/auth/routes.ts";
+import { createDocumentRepository } from "./modules/documents/repository.ts";
+import { createDocumentRoutes } from "./modules/documents/routes.ts";
+import { createDocumentService } from "./modules/documents/service.ts";
 import { createDrawingRepository } from "./modules/drawings/repository.ts";
 import { createDrawingRoutes } from "./modules/drawings/routes.ts";
 import { createProfileRepository } from "./modules/profile/repository.ts";
@@ -21,28 +26,48 @@ import { createTutorService } from "./modules/tutor/service.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 const MAX_DRAWING_BYTES = 5 * 1024 * 1024;
+/** Room for the form fields wrapped around the file. */
+const MAX_UPLOAD_BYTES = DOCUMENT_MAX_BYTES + 64 * 1024;
 
 export interface AppDependencies {
   auth: Auth;
   db: Database;
   models: Models;
+  embedder: Embedder;
+  storage: FileStorage;
   tutorDailyLimit: number;
   isDatabaseReachable: () => Promise<boolean>;
 }
 
-export function createApp({ auth, db, models, tutorDailyLimit, isDatabaseReachable }: AppDependencies) {
+export function createApp(dependencies: AppDependencies) {
+  const { auth, db, models, embedder, storage, tutorDailyLimit, isDatabaseReachable } = dependencies;
   const app = new Hono();
   const signedIn = requireUser(auth);
   const subjects = createSubjectRepository(db);
   const profiles = createProfileRepository(db);
   const conversations = createTutorRepository(db);
-  const tutor = createTutorService({ conversations, subjects, profiles, models, dailyLimit: tutorDailyLimit });
+  const documents = createDocumentRepository(db);
+  const documentService = createDocumentService({ documents, storage, embedder });
+  const tutor = createTutorService({
+    conversations,
+    subjects,
+    profiles,
+    documents,
+    documentService,
+    models,
+    dailyLimit: tutorDailyLimit,
+  });
 
   app.use(secureHeaders());
-  const limitBody = (maxSize: number) =>
-    bodyLimit({ maxSize, onError: (c) => errorResponse(c, 413, "payload_too_large", "That request is too large.") });
-  const [ordinaryLimit, drawingLimit] = [limitBody(MAX_BODY_BYTES), limitBody(MAX_DRAWING_BYTES)];
-  app.use("/api/*", (c, next) => (c.req.path.startsWith("/api/drawings/") ? drawingLimit : ordinaryLimit)(c, next));
+  const limitBody = (maxSize: number, message = "That request is too large.") =>
+    bodyLimit({ maxSize, onError: (c) => errorResponse(c, 413, "payload_too_large", message) });
+  const ordinaryLimit = limitBody(MAX_BODY_BYTES);
+  const drawingLimit = limitBody(MAX_DRAWING_BYTES);
+  const uploadLimit = limitBody(MAX_UPLOAD_BYTES, `Files can be up to ${DOCUMENT_MAX_BYTES / 1024 / 1024} MB.`);
+  app.use("/api/*", (c, next) => {
+    if (c.req.path === "/api/documents") return uploadLimit(c, next);
+    return (c.req.path.startsWith("/api/drawings/") ? drawingLimit : ordinaryLimit)(c, next);
+  });
 
   app.get("/api/health", async (c) => {
     const reachable = await isDatabaseReachable();
@@ -52,6 +77,7 @@ export function createApp({ auth, db, models, tutorDailyLimit, isDatabaseReachab
   app.route("/api", createAuthRoutes(auth));
   app.route("/api", createProfileRoutes(profiles, signedIn));
   app.route("/api", createSubjectRoutes(subjects, signedIn));
+  app.route("/api", createDocumentRoutes(documentService, documents, signedIn));
   app.route("/api", createDrawingRoutes(createDrawingRepository(db), signedIn));
   app.route("/api", createTutorRoutes(tutor, conversations, signedIn));
 

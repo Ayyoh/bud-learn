@@ -1,15 +1,18 @@
-import type { TutorMessage } from "@budlearn/contracts";
+import type { Source, TutorMessage } from "@budlearn/contracts";
 import { useChat } from "@ai-sdk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { type ReactNode, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { subjectsQuery } from "@/features/subjects/queries";
+import { Answer } from "./answer";
 import { chatErrorMessage } from "./chat-error";
 import { ChatHeader } from "./chat-header";
 import { Composer } from "./composer";
-import { Markdown } from "./markdown";
 import { conversationsQuery } from "./queries";
+
+type ChatMessage = UIMessage<{ sources?: Source[] }>;
+const NO_SOURCES: Source[] = [];
 
 const textOf = (message: UIMessage | undefined) =>
   (message?.parts ?? [])
@@ -18,7 +21,7 @@ const textOf = (message: UIMessage | undefined) =>
     .trim();
 
 // The server keeps the history, so only the student's latest message is sent.
-const transport = new DefaultChatTransport({
+const transport = new DefaultChatTransport<ChatMessage>({
   api: "/api/tutor/messages",
   prepareSendMessagesRequest: ({ id, messages, body }) => {
     const question = messages.findLast(({ role }) => role === "user");
@@ -31,16 +34,23 @@ interface ChatProps {
   initialMessages: TutorMessage[];
   /** Topic for a new chat, chosen before the first message. */
   topicId?: string | undefined;
+  /** Document for a new chat, chosen before the first message. */
+  documentId?: string | undefined;
   onStart?: () => void;
   /** Shown until the first message. */
   intro: ReactNode;
 }
 
-export function Chat({ id, initialMessages, topicId, onStart, intro }: ChatProps) {
+export function Chat({ id, initialMessages, topicId, documentId, onStart, intro }: ChatProps) {
   const queryClient = useQueryClient();
-  const { messages, sendMessage, regenerate, stop, status, error } = useChat({
+  const { messages, sendMessage, regenerate, stop, status, error } = useChat<ChatMessage>({
     id,
-    messages: initialMessages.map(({ id, role, content }) => ({ id, role, parts: [{ type: "text", text: content }] })),
+    messages: initialMessages.map(({ id, role, content, sources }) => ({
+      id,
+      role,
+      metadata: { sources },
+      parts: [{ type: "text", text: content }],
+    })),
     generateId: () => crypto.randomUUID(),
     transport,
     onFinish: () => {
@@ -53,7 +63,7 @@ export function Chat({ id, initialMessages, topicId, onStart, intro }: ChatProps
   const waiting = busy && !(last?.role === "assistant" && textOf(last));
   // A stopped or interrupted chat can be left with an unanswered question.
   const unanswered = !busy && last?.role === "user";
-  const options = { body: { topicId: topicId ?? null } };
+  const options = { body: { topicId: topicId ?? null, documentId: documentId ?? null } };
 
   // Follow the reply down the page unless the student has scrolled up to read.
   const following = useRef(true);
@@ -85,7 +95,7 @@ export function Chat({ id, initialMessages, topicId, onStart, intro }: ChatProps
           ) : (
             <div key={message.id}>
               <p className="sr-only">Tutor:</p>
-              <Markdown text={text} />
+              <Answer text={text} sources={message.metadata?.sources ?? NO_SOURCES} />
             </div>
           );
         })}

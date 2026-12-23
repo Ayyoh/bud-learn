@@ -9,26 +9,29 @@ You need Node 22.13+, pnpm 10 and Docker Desktop (running).
 ```sh
 pnpm install
 pnpm env:init     # creates .env with a generated secret; add your GROQ_API_KEY to it
-pnpm db:up        # starts Postgres
+pnpm db:up        # starts Postgres and file storage
 pnpm db:migrate   # creates or updates tables
-pnpm dev          # website on http://localhost:5173, API on port 3000
+pnpm dev          # website on http://localhost:5173, API on port 3000, and the document worker
 ```
+
+After pulling changes, run `pnpm install`, `pnpm env:init` (adds new settings, keeps yours), `pnpm db:up` and
+`pnpm db:migrate` again.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `pnpm test` | Runs all tests. The API tests use a separate `budlearn_test` database, so Postgres must be running. |
+| `pnpm test` | Runs all tests. The API tests use a separate `budlearn_test` database, so the Docker services must be running. |
 | `pnpm typecheck` / `pnpm lint` | Checks types and code style |
 | `pnpm build` | Builds the website into `apps/web/dist` |
 | `pnpm db:generate` | Creates a migration after editing `apps/api/src/infra/db/schema.ts` |
 | `pnpm db:studio` | Opens a database viewer at https://local.drizzle.studio while it runs. Use Chrome or Edge and allow local network access if asked. |
-| `pnpm db:down` | Stops Postgres and keeps its data |
+| `pnpm db:down` | Stops Postgres and file storage, and keeps their data |
 
 ## Structure
 
 - `apps/web`: React website
-- `apps/api`: Hono API. `modules/` holds features, `ai/` holds the AI provider setup, `infra/` holds the database, and `app.ts` wires them together.
+- `apps/api`: Hono API. `modules/` holds features, `ai/` holds the AI provider setup, `infra/` holds the database and file storage, and `app.ts` wires them together. `worker.ts` is a second process that reads documents.
 - `packages/contracts`: Zod schemas shared by the API and its clients
 - `packages/api-client`: typed API client, for the website now and mobile later
 
@@ -41,3 +44,18 @@ environment variables.
 Replies come from Groq. Its free plan allows 100 requests a day and 8,000 tokens a minute per model, so the tutor sends
 only recent messages plus a summary of older ones, and each student has a daily message limit. Models and the limit can be
 changed in `.env`; see `.env.example`. Automated tests use a scripted model and never call Groq.
+
+## Documents
+
+Uploads go to S3-compatible storage, and a job is queued in Postgres. The worker takes the job, extracts the text, splits
+it into passages and stores an embedding of each in pgvector. The tutor then searches those passages and cites them by
+page. Study guides are written by the worker too.
+
+- Embeddings come from a small multilingual model that runs on this machine, because Groq has none. The first run
+  downloads about 120 MB into `.models/`. Changing the model means processing every document again.
+- Images (PNG, JPG) are sent to a vision model on Groq, which writes out their text, formulas and tables and describes
+  diagrams. Each image uses one of that model's 100 free requests a day. Very small or tall images can be misread.
+- Scanned PDFs have no text to read and are reported as such.
+- Study guides cover roughly the first 110,000 characters, to stay within Groq's free plan. The page says when a guide is
+  partial.
+- In production, run the worker next to the API with `pnpm --filter @budlearn/api start:worker`.

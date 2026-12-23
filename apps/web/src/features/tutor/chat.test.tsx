@@ -54,6 +54,7 @@ it("sends only the new message and shows the formatted reply", async () => {
     messageId: expect.any(String),
     text: "What is a cell?",
     topicId,
+    documentId: null,
   });
   expect(onStart).toHaveBeenCalledOnce();
   expect(screen.queryByText("Intro")).toBeNull();
@@ -73,12 +74,34 @@ it("shows why a message was refused, then retries the same message", async () =>
 });
 
 it("offers to answer a question that was left hanging", () => {
-  renderChat({ initialMessages: [{ id: crypto.randomUUID(), role: "user", content: "Are you there?" }] });
+  renderChat({ initialMessages: [{ id: crypto.randomUUID(), role: "user", content: "Are you there?", sources: [] }] });
   expect(screen.getByText("This message has no answer yet.")).toBeTruthy();
 });
 
 it("doesn't load images or run HTML from a reply", () => {
   const content = "![chart](https://evil.example/x.png) <img src=x onerror=alert(1)>";
-  renderChat({ initialMessages: [{ id: crypto.randomUUID(), role: "assistant", content }] });
+  renderChat({ initialMessages: [{ id: crypto.randomUUID(), role: "assistant", content, sources: [] }] });
   expect(document.querySelector("img")).toBeNull();
+});
+
+it("shows cited passages, and leaves code and unknown numbers alone", async () => {
+  const documentId = crypto.randomUUID();
+  const source = { documentId, documentName: "Biology.pdf", excerpt: "Plants make sugar." };
+  const content = "Plants make sugar 【1†L1】. Unknown [7]. Code `list[1]`.";
+  const sources = [
+    { ...source, number: 1, page: 3 },
+    { ...source, number: 2, page: 4 },
+  ];
+  renderChat({ initialMessages: [{ id: crypto.randomUUID(), role: "assistant", content, sources }] });
+
+  expect(screen.getByText("list[1]").tagName).toBe("CODE");
+  expect(screen.getByText(/Unknown \[7\]/)).toBeTruthy();
+  expect(screen.queryByText("Biology.pdf, page 4")).toBeNull();
+  Element.prototype.scrollIntoView = vi.fn();
+  await userEvent.click(screen.getByRole("button", { name: "Show source 1" }));
+  expect(screen.getByRole("button", { name: /Biology.pdf, page 3/ }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText("Plants make sugar.", { selector: "blockquote" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open original" }).getAttribute("href")).toBe(
+    `/api/documents/${documentId}/file#page=3`,
+  );
 });

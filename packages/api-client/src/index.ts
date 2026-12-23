@@ -3,6 +3,9 @@ import {
   conversationDetailSchema,
   conversationListSchema,
   currentUserSchema,
+  documentDetailSchema,
+  documentListSchema,
+  documentSchema,
   drawingDetailSchema,
   drawingListSchema,
   drawingSchema,
@@ -44,11 +47,12 @@ const noContent = z.null();
 export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(globalThis) }: ApiClientOptions = {}) {
   async function request<T>(path: string, schema: z.ZodType<T>, options: RequestOptions = {}): Promise<T> {
     const { method = "GET", body, signal } = options;
+    const isForm = body instanceof FormData;
     const response = await fetch(`${baseUrl}${path}`, {
       method,
       credentials: "include",
-      headers: { Accept: "application/json", ...(body !== undefined && { "Content-Type": "application/json" }) },
-      body: body === undefined ? null : JSON.stringify(body),
+      headers: { Accept: "application/json", ...(body !== undefined && !isForm && { "Content-Type": "application/json" }) },
+      body: isForm ? body : body === undefined ? null : JSON.stringify(body),
       signal: signal ?? null,
     });
     const result: unknown = await response.json().catch(() => null);
@@ -83,6 +87,18 @@ export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(gl
     createTopic: (subjectId: string, name: string) =>
       request(`/api/subjects/${subjectId}/topics`, noContent, { method: "POST", body: { name } }),
     deleteTopic: (id: string) => request(`/api/topics/${id}`, noContent, { method: "DELETE" }),
+
+    listDocuments: (signal?: AbortSignal) => request("/api/documents", documentListSchema, { signal }),
+    getDocument: (id: string, signal?: AbortSignal) => request(`/api/documents/${id}`, documentDetailSchema, { signal }),
+    uploadDocument: (file: File) => {
+      const body = new FormData();
+      body.append("file", file);
+      return request("/api/documents", documentSchema, { method: "POST", body });
+    },
+    /** Address of the original file. Opening it needs the student to be signed in. */
+    documentFileUrl: (id: string) => `${baseUrl}/api/documents/${id}/file`,
+    createStudyGuide: (id: string) => request(`/api/documents/${id}/guide`, noContent, { method: "POST" }),
+    deleteDocument: (id: string) => request(`/api/documents/${id}`, noContent, { method: "DELETE" }),
 
     listDrawings: (signal?: AbortSignal) => request("/api/drawings", drawingListSchema, { signal }),
     getDrawing: (id: string, signal?: AbortSignal) => request(`/api/drawings/${id}`, drawingDetailSchema, { signal }),

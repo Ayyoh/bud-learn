@@ -6,6 +6,7 @@ const messages = (...sizes: number[]) =>
     id: String(index),
     role: index % 2 ? ("assistant" as const) : ("user" as const),
     content: "x".repeat(size),
+    sources: [],
     position: index + 1,
   }));
 const positions = (list: { position: number }[]) => list.map(({ position }) => position);
@@ -17,7 +18,7 @@ it("keeps a short history whole", () => {
 });
 
 it("drops the oldest messages first when over budget", () => {
-  expect(positions(recentHistory(messages(4000, 4000, 4000, 1000)))).toEqual([2, 3, 4]);
+  expect(positions(recentHistory(messages(4000, 4000, 4000, 1000)))).toEqual([3, 4]);
 });
 
 it("always sends the newest message, even if it is oversized", () => {

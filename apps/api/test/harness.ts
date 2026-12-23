@@ -1,10 +1,12 @@
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { inArray } from "drizzle-orm";
+import { type Embedder, EMBEDDING_DIMENSIONS } from "../src/ai/embedder.ts";
 import type { Models } from "../src/ai/models.ts";
 import { createApp } from "../src/app.ts";
 import { createDatabase } from "../src/infra/db/client.ts";
 import { user } from "../src/infra/db/schema.ts";
+import type { FileStorage } from "../src/infra/storage/storage.ts";
 import { createAuth } from "../src/modules/auth/auth.ts";
 import { testDatabaseUrl } from "./test-env.ts";
 
@@ -33,6 +35,20 @@ export const toolCall = (toolName: string, input: unknown): StreamPart[] => [
   { type: "finish", finishReason: { unified: "tool-calls", raw: undefined }, usage },
 ];
 
+/** Places texts that share words close together, which is enough to test searching. */
+const wordVector = (text: string) => {
+  const vector = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
+  for (const word of text.toLowerCase().match(/\p{L}{4,}/gu) ?? ["none"]) {
+    const slot = [...word].reduce((hash, letter) => (hash * 31 + letter.charCodeAt(0)) % EMBEDDING_DIMENSIONS, 7);
+    vector[slot] = (vector[slot] ?? 0) + 1;
+  }
+  return vector;
+};
+const embedder: Embedder = {
+  embedPassages: async (texts) => texts.map(wordVector),
+  embedQuery: async (text) => wordVector(text),
+};
+
 /** An app on the test database with scripted AI models. Test files run in parallel, so each uses its own emails. */
 export function createTestApp({ dailyLimit = 100 } = {}) {
   const database = createDatabase(testDatabaseUrl());
@@ -47,11 +63,32 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
       warnings: [],
     }),
   });
-  const models: Models = { tutor: { model: tutorModel }, summary: { model: summaryModel } };
+  const files = new Map<string, Uint8Array<ArrayBuffer>>();
+  const storage: FileStorage = {
+    put: async (key, content) => void files.set(key, content),
+    get: async (key) => files.get(key) ?? null,
+    delete: async (key) => void files.delete(key),
+  };
+  const visionScript = { text: "", finishReason: "stop" as "stop" | "length" };
+  const visionModel = new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [{ type: "text", text: visionScript.text }],
+      finishReason: { unified: visionScript.finishReason, raw: undefined },
+      usage,
+      warnings: [],
+    }),
+  });
+  const models: Models = {
+    tutor: { model: tutorModel },
+    summary: { model: summaryModel },
+    vision: { model: visionModel },
+  };
   const dependencies = {
     auth,
     db: database.db,
     models,
+    embedder,
+    storage,
     tutorDailyLimit: dailyLimit,
     isDatabaseReachable: database.isReachable,
   };
@@ -66,6 +103,14 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
     });
   }
 
+  async function signUpWithCookie(email: string) {
+    const response = await send("POST", "/api/auth/sign-up/email", { name: "Test", email, password: "long-password" });
+    const cookie = cookieFrom(response);
+    const as = (method: string, path: string, body?: unknown, signal?: AbortSignal) =>
+      send(method, path, body, { Cookie: cookie }, signal);
+    return { as, cookie };
+  }
+
   return {
     app,
     db: database.db,
@@ -74,16 +119,17 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
     script,
     tutorModel,
     summaryModel,
+    visionModel,
+    /** Choose what the vision model reads in the next image. */
+    visionScript,
+    /** Uploaded files by storage key. */
+    files,
     close: database.close,
     send,
     removeUsers: (...emails: string[]) => database.db.delete(user).where(inArray(user.email, emails)),
+    signUpWithCookie,
     /** Creates an account and returns a function that sends requests as that student. */
-    async signUp(email: string) {
-      const response = await send("POST", "/api/auth/sign-up/email", { name: "Test", email, password: "long-password" });
-      const cookie = cookieFrom(response);
-      return (method: string, path: string, body?: unknown, signal?: AbortSignal) =>
-        send(method, path, body, { Cookie: cookie }, signal);
-    },
+    signUp: async (email: string) => (await signUpWithCookie(email)).as,
   };
 }
 

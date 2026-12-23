@@ -1,4 +1,11 @@
-import type { ConversationDetail, SendMessage } from "@budlearn/contracts";
+import {
+  citedNumbers,
+  type ConversationDetail,
+  normalizeCitations,
+  type SendMessage,
+  type Source,
+  splitCitations,
+} from "@budlearn/contracts";
 import {
   consumeStream,
   createUIMessageStreamResponse,
@@ -11,11 +18,13 @@ import {
 import { z } from "zod";
 import { describeAiError } from "../../ai/errors.ts";
 import type { Models } from "../../ai/models.ts";
+import type { DocumentRepository } from "../documents/repository.ts";
+import type { DocumentService } from "../documents/service.ts";
 import type { ProfileRepository } from "../profile/repository.ts";
 import type { SubjectRepository } from "../subjects/repository.ts";
 import { messagesToSummarize, recentHistory } from "./history.ts";
-import { buildInstructions, SUMMARY_INSTRUCTIONS } from "./prompt.ts";
-import type { TutorRepository } from "./repository.ts";
+import { buildInstructions, formatSources, type OpenDocument, SUMMARY_INSTRUCTIONS } from "./prompt.ts";
+import type { StoredMessage, TutorRepository } from "./repository.ts";
 
 const MAX_OUTPUT_TOKENS = 1500;
 const SUMMARY_MAX_OUTPUT_TOKENS = 800;
@@ -24,13 +33,39 @@ interface TutorDependencies {
   conversations: TutorRepository;
   subjects: SubjectRepository;
   profiles: ProfileRepository;
+  documents: DocumentRepository;
+  documentService: DocumentService;
   models: Models;
   dailyLimit: number;
 }
 
 export type AnswerResult = { response: Response } | { problem: "not-found" | "daily-limit" };
 
-export function createTutorService({ conversations, subjects, profiles, models, dailyLimit }: TutorDependencies) {
+/** Passage numbers restart with every answer, so old ones would point at the wrong passage. */
+const withoutCitations = (text: string) =>
+  splitCitations(text)
+    .filter((part) => typeof part === "string")
+    .join("");
+
+/** A follow-up like "why?" means little alone, so the question before it is searched for too. */
+const searchTextFrom = (history: StoredMessage[]) =>
+  history
+    .filter(({ role }) => role === "user")
+    .slice(-2)
+    .map(({ content }) => content)
+    .join("\n");
+
+export function createTutorService(dependencies: TutorDependencies) {
+  const { conversations, subjects, profiles, documents, documentService, models, dailyLimit } = dependencies;
+
+  async function openDocument(userId: string, documentId: string, history: StoredMessage[]): Promise<OpenDocument | null> {
+    const [document, sources] = await Promise.all([
+      documents.find(userId, documentId),
+      documentService.findSources(userId, searchTextFrom(history), documentId),
+    ]);
+    return document && { name: document.name, guide: document.guide.content, sources };
+  }
+
   async function summarizeOlderMessages(userId: string, conversationId: string) {
     const conversation = await conversations.find(userId, conversationId);
     if (!conversation) return;
@@ -53,15 +88,25 @@ export function createTutorService({ conversations, subjects, profiles, models, 
     async getConversation(userId: string, id: string): Promise<ConversationDetail | null> {
       const found = await conversations.find(userId, id);
       if (!found) return null;
-      const { title, topic, updatedAt } = found;
+      const { title, topic, document, updatedAt } = found;
       const messages = await conversations.messages(id);
-      return { id, title, topic, updatedAt, messages: messages.map(({ id, role, content }) => ({ id, role, content })) };
+      return {
+        id,
+        title,
+        topic,
+        document,
+        updatedAt,
+        messages: messages.map(({ id, role, content, sources }) => ({ id, role, content, sources })),
+      };
     },
 
     /** Saves the question and streams the answer, which is saved when it ends or the student stops it. */
     async answer(userId: string, input: SendMessage, abortSignal: AbortSignal): Promise<AnswerResult> {
       const { conversationId } = input;
       if (input.topicId && !(await subjects.ownsTopic(userId, input.topicId))) return { problem: "not-found" };
+      if (input.documentId && (await documents.find(userId, input.documentId))?.status !== "ready") {
+        return { problem: "not-found" };
+      }
 
       const usageId = await conversations.reserveUsage(userId, dailyLimit);
       if (!usageId) return { problem: "daily-limit" };
@@ -73,11 +118,15 @@ export function createTutorService({ conversations, subjects, profiles, models, 
           await conversations.releaseUsage(usageId);
           return { problem: "not-found" };
         }
-        const [history, profile, existingSubjects] = await Promise.all([
+        const [history, profile, existingSubjects, searchableDocuments] = await Promise.all([
           conversations.messages(conversationId, conversation.summarizedThrough),
           profiles.get(userId),
           conversation.topic ? [] : subjects.list(userId),
+          conversation.document ? [] : documents.readyNames(userId),
         ]);
+        const opened = conversation.document && (await openDocument(userId, conversation.document.id, history));
+        /** Every passage the tutor was shown for this answer. */
+        const sources: Source[] = opened ? [...opened.sources] : [];
 
         const setConversationTopic = tool({
           description: "File this conversation under the subject and topic it is about.",
@@ -92,14 +141,45 @@ export function createTutorService({ conversations, subjects, profiles, models, 
           },
         });
 
+        const searchDocuments = tool({
+          description: "Search the text of the student's uploaded documents. Returns numbered passages to cite.",
+          inputSchema: z.object({
+            query: z.string().trim().min(1).max(300).describe("What to look for, as a full question or phrase"),
+          }),
+          execute: async ({ query }) => {
+            const found = await documentService.findSources(userId, query);
+            // Numbered here because the model may run two searches at once.
+            const numbered = found.map((source) => ({ ...source, number: sources.length + source.number }));
+            sources.push(...numbered);
+            return { passages: formatSources(numbered) };
+          },
+        });
+
+        const canSetTopic = !conversation.topic;
+        const canSearch = searchableDocuments.length > 0;
         const result = streamText({
           ...models.tutor,
-          instructions: buildInstructions({ profile, conversation, subjects: existingSubjects }),
-          messages: recentHistory(history).map(({ role, content }) => ({ role, content })),
-          ...(!conversation.topic && { tools: { setConversationTopic } }),
+          instructions: buildInstructions({
+            profile,
+            conversation,
+            subjects: existingSubjects,
+            openDocument: opened,
+            searchableDocuments,
+          }),
+          messages: recentHistory(history).map(({ role, content }) => ({
+            role,
+            content: role === "assistant" ? withoutCitations(content) : content,
+          })),
+          tools: { ...(canSetTopic && { setConversationTopic }), ...(canSearch && { searchDocuments }) },
           stopWhen: isStepCount(3),
-          // One use per reply: afterwards the model must answer in text.
-          prepareStep: ({ stepNumber }) => (stepNumber > 0 ? { toolChoice: "none" } : {}),
+          // Each tool is used at most once per reply; after that the model must answer in text.
+          prepareStep: ({ stepNumber, steps }) => {
+            if (stepNumber === 0) return {};
+            const searched = steps.some(({ toolCalls }) => toolCalls.some((call) => call?.toolName === "searchDocuments"));
+            return canSearch && !searched && stepNumber === 1
+              ? { activeTools: ["searchDocuments"] }
+              : { toolChoice: "none" };
+          },
           maxOutputTokens: MAX_OUTPUT_TOKENS,
           // The student gets a "Try again" button; silent retries would spend the free quota.
           maxRetries: 0,
@@ -116,15 +196,23 @@ export function createTutorService({ conversations, subjects, profiles, models, 
           stream: result.stream,
           sendReasoning: false,
           generateMessageId: () => crypto.randomUUID(),
+          messageMetadata: ({ part }) => (part.type === "finish" && sources.length > 0 ? { sources } : undefined),
           onError: describeAiError,
           onEnd: async ({ responseMessage, isAborted, isCancelled }) => {
-            const content = responseMessage.parts
-              .flatMap((part) => (part.type === "text" ? [part.text] : []))
-              .join("\n\n")
-              .trim();
+            const content = normalizeCitations(
+              responseMessage.parts
+                .flatMap((part) => (part.type === "text" ? [part.text] : []))
+                .join("\n\n")
+                .trim(),
+            );
+            const cited = citedNumbers(content);
             try {
               if (content) {
-                await conversations.saveAnswer(conversationId, { id: responseMessage.id, content });
+                await conversations.saveAnswer(conversationId, {
+                  id: responseMessage.id,
+                  content,
+                  sources: sources.filter(({ number }) => cited.has(number)),
+                });
               } else if (!isAborted && !isCancelled) {
                 await conversations.releaseUsage(usageId);
               }

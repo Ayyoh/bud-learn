@@ -1,8 +1,9 @@
 import type { StoredMessage } from "./repository.ts";
 
 // Groq's free plan allows 8,000 tokens a minute, including the reply. Roughly four characters make a token.
-export const HISTORY_MAX_CHARS = 10_000;
-const KEEP_AFTER_SUMMARY_CHARS = 5_000;
+// The rest of the room is for the instructions, document passages, and a second step after a search.
+export const HISTORY_MAX_CHARS = 6_000;
+const KEEP_AFTER_SUMMARY_CHARS = 3_000;
 const ALWAYS_KEEP = 2;
 
 /** Splits off the newest messages that fit; at least `minimum` are kept whatever their size. */

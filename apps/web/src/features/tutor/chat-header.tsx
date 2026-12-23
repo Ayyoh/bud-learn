@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { SquarePen, Trash2 } from "lucide-react";
+import { FileText, SquarePen, Trash2 } from "lucide-react";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
@@ -43,6 +43,16 @@ export function ChatHeader({ conversationId, disabled }: { conversationId: strin
           <span className="sr-only">Topic: </span>
           {conversation.topic.name}
         </p>
+      )}
+      {conversation.document && (
+        <Link
+          to="/documents/$id"
+          params={{ id: conversation.document.id }}
+          className="mt-2 inline-flex max-w-full items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <FileText aria-hidden className="size-3.5 shrink-0" />
+          <span className="truncate">{conversation.document.name}</span>
+        </Link>
       )}
       {remove.isError && (
         <p role="alert" className="mt-2 text-sm text-destructive">

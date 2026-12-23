@@ -1,8 +1,10 @@
 import { serve } from "@hono/node-server";
+import { createLocalEmbedder } from "./ai/embedder.ts";
 import { createModels } from "./ai/models.ts";
 import { createApp } from "./app.ts";
 import { loadEnv } from "./config/env.ts";
 import { createDatabase } from "./infra/db/client.ts";
+import { createS3Storage } from "./infra/storage/storage.ts";
 import { createAuth } from "./modules/auth/auth.ts";
 
 const env = loadEnv();
@@ -12,6 +14,8 @@ const app = createApp({
   auth,
   db: database.db,
   models: createModels(env),
+  embedder: createLocalEmbedder(),
+  storage: createS3Storage(env),
   tutorDailyLimit: env.TUTOR_DAILY_LIMIT,
   isDatabaseReachable: database.isReachable,
 });

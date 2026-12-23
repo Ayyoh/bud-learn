@@ -18,7 +18,7 @@ export function createTutorRoutes(
       if ("response" in result) return result.response;
       return result.problem === "daily-limit"
         ? errorResponse(c, 429, "rate_limited", "You've reached today's message limit. It frees up over the next 24 hours.")
-        : errorResponse(c, 404, "not_found", "That conversation or topic no longer exists.");
+        : errorResponse(c, 404, "not_found", "That conversation, topic or document is no longer available.");
     })
     .get("/conversations", signedIn, async (c) => c.json(await conversations.list(c.get("user").id)))
     .get("/conversations/:id", signedIn, async (c) =>

@@ -5,23 +5,31 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
+import { documentQuery } from "@/features/documents/queries";
 import { subjectsQuery } from "@/features/subjects/queries";
 import { Chat } from "@/features/tutor/chat";
 import { conversationQuery } from "@/features/tutor/queries";
 
 const idOrNothing = (value: unknown) => idSchema.safeParse(value).data;
 
+interface TutorSearch {
+  chat?: string | undefined;
+  topic?: string | undefined;
+  document?: string | undefined;
+}
+
 export const Route = createFileRoute("/_app/tutor")({
-  /** `chat` opens a conversation; `topic` files a new one. */
-  validateSearch: (search: Record<string, unknown>): { chat?: string | undefined; topic?: string | undefined } => ({
+  /** `chat` opens a conversation; `topic` and `document` say what a new one is about. */
+  validateSearch: (search: Record<string, unknown>): TutorSearch => ({
     chat: idOrNothing(search.chat),
     topic: idOrNothing(search.topic),
+    document: idOrNothing(search.document),
   }),
   component: TutorPage,
 });
 
 function TutorPage() {
-  const { chat, topic } = Route.useSearch();
+  const { chat, topic, document } = Route.useSearch();
   const navigate = Route.useNavigate();
 
   // A new chat gets its id up front, so putting it in the address doesn't interrupt the first reply.
@@ -39,8 +47,9 @@ function TutorPage() {
       id={draftId}
       initialMessages={[]}
       topicId={topic}
-      intro={<Intro topicId={topic} />}
-      onStart={() => void navigate({ search: { chat: draftId, topic }, replace: true })}
+      documentId={document}
+      intro={<Intro topicId={topic} documentId={document} />}
+      onStart={() => void navigate({ search: { chat: draftId, topic, document }, replace: true })}
     />
   );
 }
@@ -63,16 +72,23 @@ function SavedChat({ id }: { id: string }) {
   return <Loading label="Loading chat…" />;
 }
 
-function Intro({ topicId }: { topicId?: string | undefined }) {
+function Intro({ topicId, documentId = "" }: { topicId?: string | undefined; documentId?: string | undefined }) {
+  const { data: document } = useQuery({ ...documentQuery(documentId), enabled: !!documentId });
   const { data: subjects = [] } = useQuery({ ...subjectsQuery, enabled: !!topicId });
   const topic = subjects.flatMap(({ topics }) => topics).find(({ id }) => id === topicId);
   return (
     <div className="my-auto pb-8 text-center">
       <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
-        {topic ? `Let's study ${topic.name}` : "What are you learning?"}
+        {document
+          ? `Ask about ${document.name}`
+          : topic
+            ? `Let's study ${topic.name}`
+            : "What are you learning?"}
       </h1>
       <p className="mx-auto mt-2 max-w-md text-muted-foreground">
-        Ask a question, or share a problem you're stuck on. We'll work through it together.
+        {document
+          ? "Answers come from your document first, with the passages they're based on."
+          : "Ask a question, or share a problem you're stuck on. We'll work through it together."}
       </p>
     </div>
   );
