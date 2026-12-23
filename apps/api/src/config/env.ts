@@ -8,6 +8,7 @@ const envSchema = z.object({
   GROQ_API_KEY: z.string().min(1, "is missing; create one at https://console.groq.com"),
   TUTOR_MODEL: z.string().min(1).default("openai/gpt-oss-120b"),
   SUMMARY_MODEL: z.string().min(1).default("openai/gpt-oss-20b"),
+  AUTHOR_MODEL: z.string().min(1).default("openai/gpt-oss-120b"),
   VISION_MODEL: z.string().min(1).default("qwen/qwen3.8-27b"),
   TUTOR_DAILY_LIMIT: z.coerce.number().int().min(1).default(80),
   S3_ENDPOINT: z.url({ protocol: /^https?$/, error: "is missing; run `pnpm env:init`" }),

@@ -1,7 +1,19 @@
 import type { CurrentUser } from "@budlearn/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Calculator as CalculatorIcon, FileText, House, Library, LogOut, Menu, MessageCircle, Presentation, Settings } from "lucide-react";
+import {
+  Calculator as CalculatorIcon,
+  FileText,
+  House,
+  Layers,
+  Library,
+  ListChecks,
+  LogOut,
+  Menu,
+  MessageCircle,
+  Presentation,
+  Settings,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
@@ -19,6 +31,8 @@ const navigation = [
   { to: "/", label: "Home", icon: House },
   { to: "/tutor", label: "Tutor", icon: MessageCircle },
   { to: "/documents", label: "Documents", icon: FileText },
+  { to: "/quizzes", label: "Quizzes", icon: ListChecks },
+  { to: "/flashcards", label: "Flashcards", icon: Layers },
   { to: "/subjects", label: "Subjects", icon: Library },
 ] as const;
 

@@ -1,7 +1,7 @@
 import { ApiError } from "@budlearn/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, ExternalLink, MessageCircle, Trash2 } from "lucide-react";
+import { ArrowLeft, ExternalLink, Layers, ListChecks, MessageCircle, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Loading, LoadError } from "@/components/query-state";
@@ -60,10 +60,24 @@ function DocumentPage() {
       <h1 className="mt-3 text-2xl font-semibold tracking-tight wrap-anywhere">{document.name}</h1>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {document.status === "ready" && (
-          <Button ref={askButton} onClick={() => setAsking(true)}>
-            <MessageCircle aria-hidden />
-            Ask about this
-          </Button>
+          <>
+            <Button ref={askButton} onClick={() => setAsking(true)}>
+              <MessageCircle aria-hidden />
+              Ask about this
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/quizzes" search={{ document: id }}>
+                <ListChecks aria-hidden />
+                Quiz me
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link to="/flashcards" search={{ document: id }}>
+                <Layers aria-hidden />
+                Make flashcards
+              </Link>
+            </Button>
+          </>
         )}
         <Button asChild variant="outline">
           <a href={api.documentFileUrl(id)} target="_blank" rel="noreferrer">
@@ -73,7 +87,7 @@ function DocumentPage() {
         </Button>
         <ConfirmDelete
           title={`Delete ${document.name}?`}
-          description="The document, its study guide and your conversation about it will be removed for good."
+          description="The document, its study guide and your conversation about it will be removed for good. Quizzes and flashcards made from it stay."
           onConfirm={() => remove.mutate()}
         >
           <Button variant="ghost" size="icon" aria-label="Delete document" disabled={remove.isPending}>

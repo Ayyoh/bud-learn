@@ -1,4 +1,15 @@
-import { type BoardItem, learningLevels, type Source } from "@budlearn/contracts";
+import {
+  type BoardItem,
+  difficulties,
+  learningLevels,
+  NEW_CARD,
+  type Origin,
+  questionTypes,
+  type QuestionType,
+  reviewRatings,
+  type Source,
+  type StudySource,
+} from "@budlearn/contracts";
 import {
   bigint,
   bigserial,
@@ -8,12 +19,14 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  real,
   text,
   timestamp,
   uniqueIndex,
   uuid,
   vector,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -225,6 +238,141 @@ export const drawing = pgTable(
     ...timestamps,
   },
   (table) => [index("drawing_user_updated_idx").on(table.userId, table.updatedAt)],
+);
+
+/**
+ * A quiz or flashcard deck, and its place in the worker's queue: while status is "processing", availableAt says when
+ * a worker may take it. A worker that takes one moves availableAt ahead, so a crash can't lose the work.
+ */
+export const studySet = pgTable(
+  "study_set",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: ownerId(),
+    kind: text("kind", { enum: ["quiz", "deck"] }).notNull(),
+    title: text("title").notNull(),
+    /** What the student asked for, kept so a failed set can be tried again. */
+    source: jsonb("source").$type<StudySource>().notNull(),
+    focus: text("focus").notNull(),
+    /** How many questions or cards were asked for. */
+    count: integer("count").notNull(),
+    /** Quizzes only. */
+    difficulty: text("difficulty", { enum: difficulties }),
+    /** Quizzes only. */
+    questionTypes: jsonb("question_types").$type<QuestionType[]>(),
+    topicId: uuid("topic_id").references(() => topic.id, { onDelete: "set null" }),
+    documentId: uuid("document_id").references(() => document.id, { onDelete: "set null" }),
+    status: text("status", { enum: ["processing", "ready", "failed"] }).notNull().default("processing"),
+    error: text("error"),
+    coverage: text("coverage"),
+    attempts: integer("attempts").notNull().default(0),
+    availableAt: timestamp("available_at", { withTimezone: true }).notNull().defaultNow(),
+    ...timestamps,
+  },
+  (table) => [
+    index("study_set_user_kind_created_idx").on(table.userId, table.kind, table.createdAt),
+    index("study_set_queue_idx").on(table.availableAt).where(sql`${table.status} = 'processing'`),
+    index("study_set_topic_idx").on(table.topicId),
+    index("study_set_document_idx").on(table.documentId),
+  ],
+);
+
+const studySetId = () =>
+  uuid("set_id")
+    .notNull()
+    .references(() => studySet.id, { onDelete: "cascade" });
+
+export const quizQuestion = pgTable(
+  "quiz_question",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    setId: studySetId(),
+    position: integer("position").notNull(),
+    type: text("type", { enum: questionTypes }).notNull(),
+    /** The idea being tested, such as "Osmosis". Shows what a student keeps missing. */
+    concept: text("concept").notNull(),
+    prompt: text("prompt").notNull(),
+    options: jsonb("options").$type<string[]>().notNull(),
+    answer: text("answer").notNull(),
+    /** Other spellings and names that count as right. */
+    accepted: jsonb("accepted").$type<string[]>().notNull(),
+    explanation: text("explanation").notNull(),
+    origin: jsonb("origin").$type<Origin>(),
+  },
+  (table) => [uniqueIndex("quiz_question_set_position_idx").on(table.setId, table.position)],
+);
+
+/** Saved only once every answer is graded. */
+export const quizAttempt = pgTable(
+  "quiz_attempt",
+  {
+    id: uuid("id").primaryKey(),
+    setId: studySetId(),
+    userId: ownerId(),
+    /** Percent. */
+    score: integer("score").notNull(),
+    completedAt: timestamp("completed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("quiz_attempt_set_idx").on(table.setId, table.completedAt),
+    index("quiz_attempt_user_idx").on(table.userId, table.completedAt),
+  ],
+);
+
+export const quizAnswer = pgTable(
+  "quiz_answer",
+  {
+    attemptId: uuid("attempt_id")
+      .notNull()
+      .references(() => quizAttempt.id, { onDelete: "cascade" }),
+    questionId: uuid("question_id")
+      .notNull()
+      .references(() => quizQuestion.id, { onDelete: "cascade" }),
+    response: text("response").notNull(),
+    verdict: text("verdict", { enum: ["correct", "partial", "incorrect"] }).notNull(),
+    feedback: text("feedback").notNull().default(""),
+  },
+  (table) => [
+    primaryKey({ columns: [table.attemptId, table.questionId] }),
+    index("quiz_answer_question_idx").on(table.questionId),
+  ],
+);
+
+export const flashcard = pgTable(
+  "flashcard",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    setId: studySetId(),
+    position: integer("position").notNull(),
+    front: text("front").notNull(),
+    back: text("back").notNull(),
+    difficulty: text("difficulty", { enum: difficulties }).notNull(),
+    origin: jsonb("origin").$type<Origin>(),
+    dueAt: timestamp("due_at", { withTimezone: true }).notNull().defaultNow(),
+    intervalDays: integer("interval_days").notNull().default(NEW_CARD.intervalDays),
+    ease: real("ease").notNull().default(NEW_CARD.ease),
+    streak: integer("streak").notNull().default(NEW_CARD.streak),
+    reviewCount: integer("review_count").notNull().default(0),
+    missedCount: integer("missed_count").notNull().default(0),
+  },
+  (table) => [
+    uniqueIndex("flashcard_set_position_idx").on(table.setId, table.position),
+    index("flashcard_due_idx").on(table.setId, table.dueAt),
+  ],
+);
+
+/** Every time a student rated a card. */
+export const flashcardReview = pgTable(
+  "flashcard_review",
+  {
+    id: uuid("id").primaryKey(),
+    cardId: uuid("card_id")
+      .notNull()
+      .references(() => flashcard.id, { onDelete: "cascade" }),
+    rating: text("rating", { enum: reviewRatings }).notNull(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("flashcard_review_card_idx").on(table.cardId, table.reviewedAt)],
 );
 
 /** One row per tutor reply. Counts toward the daily limit and records real token use. */

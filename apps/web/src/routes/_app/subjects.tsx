@@ -62,7 +62,7 @@ function SubjectCard({ subject }: { subject: Subject }) {
         <h2 className="font-medium wrap-anywhere">{subject.name}</h2>
         <ConfirmDelete
           title={`Delete ${subject.name}?`}
-          description="Its topics go too. Chats about them stay, without a topic."
+          description="Its topics go too. Chats, quizzes and flashcards about them stay, without a topic."
           onConfirm={() => remove.mutate(() => api.deleteSubject(subject.id))}
         >
           <Button variant="ghost" size="icon" aria-label={`Delete ${subject.name}`} disabled={remove.isPending}>
@@ -79,9 +79,14 @@ function SubjectCard({ subject }: { subject: Subject }) {
                 Study
               </Link>
             </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link to="/quizzes" search={{ topic: topic.id }} aria-label={`Quiz me on ${topic.name}`}>
+                Quiz
+              </Link>
+            </Button>
             <ConfirmDelete
               title={`Delete ${topic.name}?`}
-              description="Chats about this topic stay, without a topic."
+              description="Chats, quizzes and flashcards about it stay, without a topic."
               onConfirm={() => remove.mutate(() => api.deleteTopic(topic.id))}
             >
               <Button variant="ghost" size="icon-sm" aria-label={`Delete ${topic.name}`} disabled={remove.isPending}>

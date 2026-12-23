@@ -1,20 +1,33 @@
 import {
   apiErrorSchema,
+  attemptDetailSchema,
   conversationDetailSchema,
   conversationListSchema,
+  createdSchema,
   currentUserSchema,
+  deckDetailSchema,
+  deckListSchema,
   documentDetailSchema,
   documentListSchema,
   documentSchema,
   drawingDetailSchema,
   drawingListSchema,
   drawingSchema,
+  flashcardListSchema,
+  flashcardSchema,
   learnerProfileSchema,
+  quizDetailSchema,
+  quizListSchema,
   subjectListSchema,
+  weakTopicListSchema,
   type ApiErrorCode,
+  type CreateDeck,
+  type CreateQuiz,
   type CurrentUser,
   type LearnerProfile,
+  type Review,
   type SaveDrawing,
+  type SubmitAttempt,
 } from "@budlearn/contracts";
 import { z } from "zod";
 
@@ -99,6 +112,30 @@ export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(gl
     documentFileUrl: (id: string) => `${baseUrl}/api/documents/${id}/file`,
     createStudyGuide: (id: string) => request(`/api/documents/${id}/guide`, noContent, { method: "POST" }),
     deleteDocument: (id: string) => request(`/api/documents/${id}`, noContent, { method: "DELETE" }),
+
+    listQuizzes: (signal?: AbortSignal) => request("/api/quizzes", quizListSchema, { signal }),
+    getQuiz: (id: string, signal?: AbortSignal) => request(`/api/quizzes/${id}`, quizDetailSchema, { signal }),
+    createQuiz: (quiz: CreateQuiz) => request("/api/quizzes", createdSchema, { method: "POST", body: quiz }),
+    /** Writes a quiz again after it failed. */
+    retryQuiz: (id: string) => request(`/api/quizzes/${id}/retry`, noContent, { method: "POST" }),
+    deleteQuiz: (id: string) => request(`/api/quizzes/${id}`, noContent, { method: "DELETE" }),
+    submitAttempt: (quizId: string, attempt: SubmitAttempt) =>
+      request(`/api/quizzes/${quizId}/attempts`, attemptDetailSchema, { method: "POST", body: attempt }),
+    getAttempt: (id: string, signal?: AbortSignal) => request(`/api/quiz-attempts/${id}`, attemptDetailSchema, { signal }),
+    listWeakTopics: (signal?: AbortSignal) => request("/api/weak-topics", weakTopicListSchema, { signal }),
+
+    listDecks: (signal?: AbortSignal) => request("/api/decks", deckListSchema, { signal }),
+    getDeck: (id: string, signal?: AbortSignal) => request(`/api/decks/${id}`, deckDetailSchema, { signal }),
+    createDeck: (deck: CreateDeck) => request("/api/decks", createdSchema, { method: "POST", body: deck }),
+    /** Writes a deck again after it failed. */
+    retryDeck: (id: string) => request(`/api/decks/${id}/retry`, noContent, { method: "POST" }),
+    deleteDeck: (id: string) => request(`/api/decks/${id}`, noContent, { method: "DELETE" }),
+    /** Cards waiting for review, from one deck or all of them. */
+    listDueFlashcards: (deckId?: string, signal?: AbortSignal) =>
+      request(`/api/due-flashcards${deckId ? `?deck=${deckId}` : ""}`, flashcardListSchema, { signal }),
+    reviewFlashcard: (id: string, review: Review) =>
+      request(`/api/flashcards/${id}/reviews`, flashcardSchema, { method: "POST", body: review }),
+    deleteFlashcard: (id: string) => request(`/api/flashcards/${id}`, noContent, { method: "DELETE" }),
 
     listDrawings: (signal?: AbortSignal) => request("/api/drawings", drawingListSchema, { signal }),
     getDrawing: (id: string, signal?: AbortSignal) => request(`/api/drawings/${id}`, drawingDetailSchema, { signal }),

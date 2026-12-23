@@ -55,9 +55,10 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
   const auth = createAuth({ db: database.db, secret, webOrigin: origin });
   const script: { reply: () => Promise<StreamResult> } = { reply: async () => streamOf(textReply("Hello!")) };
   const tutorModel = new MockLanguageModelV4({ doStream: () => script.reply() });
+  const summaryScript = { reply: () => "Notes: covered fractions." };
   const summaryModel = new MockLanguageModelV4({
     doGenerate: async () => ({
-      content: [{ type: "text", text: "Notes: covered fractions." }],
+      content: [{ type: "text", text: summaryScript.reply() }],
       finishReason: { unified: "stop", raw: undefined },
       usage,
       warnings: [],
@@ -78,8 +79,18 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
       warnings: [],
     }),
   });
+  const authorScript: { reply: () => unknown } = { reply: () => ({}) };
+  const authorModel = new MockLanguageModelV4({
+    doGenerate: async () => ({
+      content: [{ type: "text", text: JSON.stringify(authorScript.reply()) }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage,
+      warnings: [],
+    }),
+  });
   const models: Models = {
     tutor: { model: tutorModel },
+    author: { model: authorModel },
     summary: { model: summaryModel },
     vision: { model: visionModel },
   };
@@ -119,6 +130,11 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
     script,
     tutorModel,
     summaryModel,
+    /** Choose what the smaller model answers. */
+    summaryScript,
+    authorModel,
+    /** Choose what the quiz and flashcard model writes. */
+    authorScript,
     visionModel,
     /** Choose what the vision model reads in the next image. */
     visionScript,

@@ -8,7 +8,9 @@ export interface ConfiguredModel {
 
 export interface Models {
   tutor: ConfiguredModel;
-  /** Smaller model for background work, so it doesn't use up the tutor's quota. */
+  /** Writes quizzes and flashcards, where a wrong answer key does real harm. */
+  author: ConfiguredModel;
+  /** Smaller model for background work and grading, so they don't use up the tutor's quota. */
   summary: ConfiguredModel;
   /** Reads uploaded images. */
   vision: ConfiguredModel;
@@ -17,6 +19,7 @@ export interface Models {
 interface ModelSettings {
   GROQ_API_KEY: string;
   TUTOR_MODEL: string;
+  AUTHOR_MODEL: string;
   SUMMARY_MODEL: string;
   VISION_MODEL: string;
 }
@@ -33,6 +36,7 @@ export function createModels(settings: ModelSettings): Models {
   };
   return {
     tutor: configure(settings.TUTOR_MODEL),
+    author: configure(settings.AUTHOR_MODEL),
     summary: configure(settings.SUMMARY_MODEL),
     vision: configure(settings.VISION_MODEL),
   };

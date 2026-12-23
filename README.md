@@ -31,7 +31,7 @@ After pulling changes, run `pnpm install`, `pnpm env:init` (adds new settings, k
 ## Structure
 
 - `apps/web`: React website
-- `apps/api`: Hono API. `modules/` holds features, `ai/` holds the AI provider setup, `infra/` holds the database and file storage, and `app.ts` wires them together. `worker.ts` is a second process that reads documents.
+- `apps/api`: Hono API. `modules/` holds features, `ai/` holds the AI provider setup, `infra/` holds the database and file storage, and `app.ts` wires them together. `worker.ts` is a second process that reads documents and writes study guides, quizzes and flashcards.
 - `packages/contracts`: Zod schemas shared by the API and its clients
 - `packages/api-client`: typed API client, for the website now and mobile later
 
@@ -61,3 +61,17 @@ A document has one conversation, shown on its own page instead of in recent chat
 - Study guides cover roughly the first 110,000 characters, to stay within Groq's free plan. The page says when a guide is
   partial.
 - In production, run the worker next to the API with `pnpm --filter @budlearn/api start:worker`.
+
+## Quizzes and flashcards
+
+Both are written by the worker from a document, a topic or anything the student types, and filed under a subject and topic.
+`modules/study` holds what they share: the queue, the source material and the rules for the AI. Grading lives in
+`modules/quizzes` and card reviews in `modules/flashcards`.
+
+- Questions that can't be answered or graded fairly are dropped before the student sees them.
+- Multiple choice, true or false and matching names are graded without AI. Other written answers go to Groq together, in one
+  request per attempt.
+- "Topics to work on" is worked out from recorded answers: under 70% over the latest answers, once there are at least four.
+- Cards are scheduled with a version of SM-2, in `packages/contracts/src/schedule.ts`.
+- A long document is sampled: 11 passages from across it, or the closest to the student's focus. The page says so.
+- Writing uses `AUTHOR_MODEL`, by default the same model as the tutor, so both draw on the same 100 free requests a day.

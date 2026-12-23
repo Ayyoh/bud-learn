@@ -19,6 +19,12 @@ import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
 import { Route as AppDocumentsIndexRouteImport } from './routes/_app/documents.index'
 import { Route as AppDocumentsIdRouteImport } from './routes/_app/documents.$id'
+import { Route as AppFlashcardsIndexRouteImport } from './routes/_app/flashcards.index'
+import { Route as AppFlashcardsIdRouteImport } from './routes/_app/flashcards.$id'
+import { Route as AppFlashcardsReviewRouteImport } from './routes/_app/flashcards.review'
+import { Route as AppQuizzesIndexRouteImport } from './routes/_app/quizzes.index'
+import { Route as AppQuizzesIdRouteImport } from './routes/_app/quizzes.$id'
+import { Route as AppQuizzesResultsIdRouteImport } from './routes/_app/quizzes.results.$id'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -68,6 +74,36 @@ const AppDocumentsIdRoute = AppDocumentsIdRouteImport.update({
   path: '/documents/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppFlashcardsIndexRoute = AppFlashcardsIndexRouteImport.update({
+  id: '/flashcards/',
+  path: '/flashcards/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFlashcardsIdRoute = AppFlashcardsIdRouteImport.update({
+  id: '/flashcards/$id',
+  path: '/flashcards/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFlashcardsReviewRoute = AppFlashcardsReviewRouteImport.update({
+  id: '/flashcards/review',
+  path: '/flashcards/review',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizzesIndexRoute = AppQuizzesIndexRouteImport.update({
+  id: '/quizzes/',
+  path: '/quizzes/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizzesIdRoute = AppQuizzesIdRouteImport.update({
+  id: '/quizzes/$id',
+  path: '/quizzes/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizzesResultsIdRoute = AppQuizzesResultsIdRouteImport.update({
+  id: '/quizzes/results/$id',
+  path: '/quizzes/results/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -77,7 +113,13 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
   '/documents/$id': typeof AppDocumentsIdRoute
+  '/flashcards/$id': typeof AppFlashcardsIdRoute
+  '/flashcards/review': typeof AppFlashcardsReviewRoute
+  '/quizzes/$id': typeof AppQuizzesIdRoute
   '/documents/': typeof AppDocumentsIndexRoute
+  '/flashcards/': typeof AppFlashcardsIndexRoute
+  '/quizzes/': typeof AppQuizzesIndexRoute
+  '/quizzes/results/$id': typeof AppQuizzesResultsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
@@ -87,7 +129,13 @@ export interface FileRoutesByTo {
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
   '/documents/$id': typeof AppDocumentsIdRoute
+  '/flashcards/$id': typeof AppFlashcardsIdRoute
+  '/flashcards/review': typeof AppFlashcardsReviewRoute
+  '/quizzes/$id': typeof AppQuizzesIdRoute
   '/documents': typeof AppDocumentsIndexRoute
+  '/flashcards': typeof AppFlashcardsIndexRoute
+  '/quizzes': typeof AppQuizzesIndexRoute
+  '/quizzes/results/$id': typeof AppQuizzesResultsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -100,7 +148,13 @@ export interface FileRoutesById {
   '/_guest/sign-up': typeof GuestSignUpRoute
   '/_app/': typeof AppIndexRoute
   '/_app/documents/$id': typeof AppDocumentsIdRoute
+  '/_app/flashcards/$id': typeof AppFlashcardsIdRoute
+  '/_app/flashcards/review': typeof AppFlashcardsReviewRoute
+  '/_app/quizzes/$id': typeof AppQuizzesIdRoute
   '/_app/documents/': typeof AppDocumentsIndexRoute
+  '/_app/flashcards/': typeof AppFlashcardsIndexRoute
+  '/_app/quizzes/': typeof AppQuizzesIndexRoute
+  '/_app/quizzes/results/$id': typeof AppQuizzesResultsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -112,7 +166,13 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/documents/$id'
+    | '/flashcards/$id'
+    | '/flashcards/review'
+    | '/quizzes/$id'
     | '/documents/'
+    | '/flashcards/'
+    | '/quizzes/'
+    | '/quizzes/results/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -122,7 +182,13 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-up'
     | '/documents/$id'
+    | '/flashcards/$id'
+    | '/flashcards/review'
+    | '/quizzes/$id'
     | '/documents'
+    | '/flashcards'
+    | '/quizzes'
+    | '/quizzes/results/$id'
   id:
     | '__root__'
     | '/_app'
@@ -134,7 +200,13 @@ export interface FileRouteTypes {
     | '/_guest/sign-up'
     | '/_app/'
     | '/_app/documents/$id'
+    | '/_app/flashcards/$id'
+    | '/_app/flashcards/review'
+    | '/_app/quizzes/$id'
     | '/_app/documents/'
+    | '/_app/flashcards/'
+    | '/_app/quizzes/'
+    | '/_app/quizzes/results/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -214,6 +286,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppDocumentsIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/flashcards/': {
+      id: '/_app/flashcards/'
+      path: '/flashcards'
+      fullPath: '/flashcards/'
+      preLoaderRoute: typeof AppFlashcardsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flashcards/$id': {
+      id: '/_app/flashcards/$id'
+      path: '/flashcards/$id'
+      fullPath: '/flashcards/$id'
+      preLoaderRoute: typeof AppFlashcardsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flashcards/review': {
+      id: '/_app/flashcards/review'
+      path: '/flashcards/review'
+      fullPath: '/flashcards/review'
+      preLoaderRoute: typeof AppFlashcardsReviewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quizzes/': {
+      id: '/_app/quizzes/'
+      path: '/quizzes'
+      fullPath: '/quizzes/'
+      preLoaderRoute: typeof AppQuizzesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quizzes/$id': {
+      id: '/_app/quizzes/$id'
+      path: '/quizzes/$id'
+      fullPath: '/quizzes/$id'
+      preLoaderRoute: typeof AppQuizzesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quizzes/results/$id': {
+      id: '/_app/quizzes/results/$id'
+      path: '/quizzes/results/$id'
+      fullPath: '/quizzes/results/$id'
+      preLoaderRoute: typeof AppQuizzesResultsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -223,7 +337,13 @@ interface AppRouteChildren {
   AppTutorRoute: typeof AppTutorRoute
   AppIndexRoute: typeof AppIndexRoute
   AppDocumentsIdRoute: typeof AppDocumentsIdRoute
+  AppFlashcardsIdRoute: typeof AppFlashcardsIdRoute
+  AppFlashcardsReviewRoute: typeof AppFlashcardsReviewRoute
+  AppQuizzesIdRoute: typeof AppQuizzesIdRoute
   AppDocumentsIndexRoute: typeof AppDocumentsIndexRoute
+  AppFlashcardsIndexRoute: typeof AppFlashcardsIndexRoute
+  AppQuizzesIndexRoute: typeof AppQuizzesIndexRoute
+  AppQuizzesResultsIdRoute: typeof AppQuizzesResultsIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -232,7 +352,13 @@ const AppRouteChildren: AppRouteChildren = {
   AppTutorRoute: AppTutorRoute,
   AppIndexRoute: AppIndexRoute,
   AppDocumentsIdRoute: AppDocumentsIdRoute,
+  AppFlashcardsIdRoute: AppFlashcardsIdRoute,
+  AppFlashcardsReviewRoute: AppFlashcardsReviewRoute,
+  AppQuizzesIdRoute: AppQuizzesIdRoute,
   AppDocumentsIndexRoute: AppDocumentsIndexRoute,
+  AppFlashcardsIndexRoute: AppFlashcardsIndexRoute,
+  AppQuizzesIndexRoute: AppQuizzesIndexRoute,
+  AppQuizzesResultsIdRoute: AppQuizzesResultsIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

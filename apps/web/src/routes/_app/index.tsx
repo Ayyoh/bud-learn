@@ -1,9 +1,10 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { MessageCircle } from "lucide-react";
+import { Layers, MessageCircle } from "lucide-react";
 import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { currentUserQuery } from "@/features/auth/current-user";
+import { decksQuery } from "@/features/flashcards/queries";
 import { ConversationLinks } from "@/features/tutor/conversation-links";
 import { conversationsQuery } from "@/features/tutor/queries";
 
@@ -14,16 +15,28 @@ export const Route = createFileRoute("/_app/")({ component: Home });
 function Home() {
   const { data: user } = useSuspenseQuery(currentUserQuery);
   const { data: conversations, isError, refetch } = useQuery(conversationsQuery);
+  const { data: decks = [] } = useQuery(decksQuery);
+  const due = decks.reduce((total, { dueCount }) => total + dueCount, 0);
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">Hi, {user?.name}</h1>
       <p className="mt-2 mb-6 text-muted-foreground">Your buddy for smarter learning.</p>
-      <Button asChild size="lg">
-        <Link to="/tutor">
-          <MessageCircle aria-hidden />
-          Ask your tutor
-        </Link>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild size="lg">
+          <Link to="/tutor">
+            <MessageCircle aria-hidden />
+            Ask your tutor
+          </Link>
+        </Button>
+        {due > 0 && (
+          <Button asChild size="lg" variant="outline">
+            <Link to="/flashcards/review">
+              <Layers aria-hidden />
+              Review {due} {due === 1 ? "card" : "cards"}
+            </Link>
+          </Button>
+        )}
+      </div>
       <section className="mt-12">
         <h2 className="mb-3 font-medium">Pick up where you left off</h2>
         {conversations ? (

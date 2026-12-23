@@ -16,8 +16,16 @@ import { createDocumentRoutes } from "./modules/documents/routes.ts";
 import { createDocumentService } from "./modules/documents/service.ts";
 import { createDrawingRepository } from "./modules/drawings/repository.ts";
 import { createDrawingRoutes } from "./modules/drawings/routes.ts";
+import { createFlashcardRepository } from "./modules/flashcards/repository.ts";
+import { createFlashcardRoutes } from "./modules/flashcards/routes.ts";
 import { createProfileRepository } from "./modules/profile/repository.ts";
 import { createProfileRoutes } from "./modules/profile/routes.ts";
+import { createGrader } from "./modules/quizzes/grading.ts";
+import { createQuizRepository } from "./modules/quizzes/repository.ts";
+import { createQuizRoutes } from "./modules/quizzes/routes.ts";
+import { createQuizService } from "./modules/quizzes/service.ts";
+import { createStudyRepository } from "./modules/study/repository.ts";
+import { createStudyService } from "./modules/study/service.ts";
 import { createSubjectRepository } from "./modules/subjects/repository.ts";
 import { createSubjectRoutes } from "./modules/subjects/routes.ts";
 import { createTutorRepository } from "./modules/tutor/repository.ts";
@@ -48,6 +56,10 @@ export function createApp(dependencies: AppDependencies) {
   const conversations = createTutorRepository(db);
   const documents = createDocumentRepository(db);
   const documentService = createDocumentService({ documents, storage, embedder });
+  const sets = createStudyRepository(db);
+  const study = createStudyService({ sets, documents, subjects });
+  const quizzes = createQuizRepository(db);
+  const quizService = createQuizService({ quizzes, study, grade: createGrader(models.summary) });
   const tutor = createTutorService({
     conversations,
     subjects,
@@ -79,6 +91,8 @@ export function createApp(dependencies: AppDependencies) {
   app.route("/api", createSubjectRoutes(subjects, signedIn));
   app.route("/api", createDocumentRoutes(documentService, documents, signedIn));
   app.route("/api", createDrawingRoutes(createDrawingRepository(db), signedIn));
+  app.route("/api", createQuizRoutes(quizService, quizzes, sets, signedIn));
+  app.route("/api", createFlashcardRoutes(study, createFlashcardRepository(db), sets, signedIn));
   app.route("/api", createTutorRoutes(tutor, conversations, signedIn));
 
   app.notFound((c) => errorResponse(c, 404, "not_found", "That address doesn't exist."));
