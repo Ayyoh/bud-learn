@@ -3,11 +3,15 @@ import {
   conversationDetailSchema,
   conversationListSchema,
   currentUserSchema,
+  drawingDetailSchema,
+  drawingListSchema,
+  drawingSchema,
   learnerProfileSchema,
   subjectListSchema,
   type ApiErrorCode,
   type CurrentUser,
   type LearnerProfile,
+  type SaveDrawing,
 } from "@budlearn/contracts";
 import { z } from "zod";
 
@@ -79,6 +83,14 @@ export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(gl
     createTopic: (subjectId: string, name: string) =>
       request(`/api/subjects/${subjectId}/topics`, noContent, { method: "POST", body: { name } }),
     deleteTopic: (id: string) => request(`/api/topics/${id}`, noContent, { method: "DELETE" }),
+
+    listDrawings: (signal?: AbortSignal) => request("/api/drawings", drawingListSchema, { signal }),
+    getDrawing: (id: string, signal?: AbortSignal) => request(`/api/drawings/${id}`, drawingDetailSchema, { signal }),
+    saveDrawing: (id: string, drawing: SaveDrawing) =>
+      request(`/api/drawings/${id}`, drawingSchema, { method: "PUT", body: drawing }),
+    renameDrawing: (id: string, name: string) =>
+      request(`/api/drawings/${id}`, noContent, { method: "PATCH", body: { name } }),
+    deleteDrawing: (id: string) => request(`/api/drawings/${id}`, noContent, { method: "DELETE" }),
 
     listConversations: (signal?: AbortSignal) => request("/api/conversations", conversationListSchema, { signal }),
     getConversation: (id: string, signal?: AbortSignal) =>

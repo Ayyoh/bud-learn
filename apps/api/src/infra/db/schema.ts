@@ -1,10 +1,11 @@
-import { learningLevels } from "@budlearn/contracts";
+import { type BoardItem, learningLevels } from "@budlearn/contracts";
 import {
   bigint,
   bigserial,
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -151,6 +152,18 @@ export const message = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("message_conversation_position_idx").on(table.conversationId, table.position)],
+);
+
+export const drawing = pgTable(
+  "drawing",
+  {
+    id: uuid("id").primaryKey(),
+    userId: ownerId(),
+    name: text("name").notNull(),
+    items: jsonb("items").$type<BoardItem[]>().notNull(),
+    ...timestamps,
+  },
+  (table) => [index("drawing_user_updated_idx").on(table.userId, table.updatedAt)],
 );
 
 /** One row per tutor reply. Counts toward the daily limit and records real token use. */

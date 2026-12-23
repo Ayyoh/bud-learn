@@ -1,4 +1,5 @@
 export * from "./auth.ts";
+export * from "./drawings.ts";
 export * from "./error.ts";
 export * from "./health.ts";
 export * from "./ids.ts";

@@ -9,6 +9,8 @@ import type { Database } from "./infra/db/client.ts";
 import type { Auth } from "./modules/auth/auth.ts";
 import { requireUser } from "./modules/auth/require-user.ts";
 import { createAuthRoutes } from "./modules/auth/routes.ts";
+import { createDrawingRepository } from "./modules/drawings/repository.ts";
+import { createDrawingRoutes } from "./modules/drawings/routes.ts";
 import { createProfileRepository } from "./modules/profile/repository.ts";
 import { createProfileRoutes } from "./modules/profile/routes.ts";
 import { createSubjectRepository } from "./modules/subjects/repository.ts";
@@ -18,6 +20,7 @@ import { createTutorRoutes } from "./modules/tutor/routes.ts";
 import { createTutorService } from "./modules/tutor/service.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
+const MAX_DRAWING_BYTES = 5 * 1024 * 1024;
 
 export interface AppDependencies {
   auth: Auth;
@@ -36,13 +39,10 @@ export function createApp({ auth, db, models, tutorDailyLimit, isDatabaseReachab
   const tutor = createTutorService({ conversations, subjects, profiles, models, dailyLimit: tutorDailyLimit });
 
   app.use(secureHeaders());
-  app.use(
-    "/api/*",
-    bodyLimit({
-      maxSize: MAX_BODY_BYTES,
-      onError: (c) => errorResponse(c, 413, "payload_too_large", "That request is too large."),
-    }),
-  );
+  const limitBody = (maxSize: number) =>
+    bodyLimit({ maxSize, onError: (c) => errorResponse(c, 413, "payload_too_large", "That request is too large.") });
+  const [ordinaryLimit, drawingLimit] = [limitBody(MAX_BODY_BYTES), limitBody(MAX_DRAWING_BYTES)];
+  app.use("/api/*", (c, next) => (c.req.path.startsWith("/api/drawings/") ? drawingLimit : ordinaryLimit)(c, next));
 
   app.get("/api/health", async (c) => {
     const reachable = await isDatabaseReachable();
@@ -52,6 +52,7 @@ export function createApp({ auth, db, models, tutorDailyLimit, isDatabaseReachab
   app.route("/api", createAuthRoutes(auth));
   app.route("/api", createProfileRoutes(profiles, signedIn));
   app.route("/api", createSubjectRoutes(subjects, signedIn));
+  app.route("/api", createDrawingRoutes(createDrawingRepository(db), signedIn));
   app.route("/api", createTutorRoutes(tutor, conversations, signedIn));
 
   app.notFound((c) => errorResponse(c, 404, "not_found", "That address doesn't exist."));
