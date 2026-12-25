@@ -8,6 +8,69 @@
       "when": 1798019268761,
       "tag": "0000_organic_tarantula",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798021247644,
+      "tag": "0001_wild_spectrum",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798026438312,
+      "tag": "0002_slippery_imperial_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798027743627,
+      "tag": "0003_funny_typhoid_mary",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798031750220,
+      "tag": "0004_shocking_thunderbolts",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798035714773,
+      "tag": "0005_conscious_tattoo",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798041019699,
+      "tag": "0006_neat_doomsday",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798042286112,
+      "tag": "0007_calendar",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798042291227,
+      "tag": "0008_drop_study_plan",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798055130502,
+      "tag": "0009_list_position",
+      "breakpoints": true
     }
   ]
 }

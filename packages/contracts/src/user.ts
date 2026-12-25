@@ -7,4 +7,7 @@ export const currentUserSchema = z.object({
   createdAt: z.iso.datetime(),
 });
 
+/** How many accounts can be signed in at once in one browser. */
+export const MAX_ACCOUNTS = 5;
+
 export type CurrentUser = z.infer<typeof currentUserSchema>;

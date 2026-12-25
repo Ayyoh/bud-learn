@@ -92,3 +92,87 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+@layer components {
+  .markdown {
+    @apply leading-7 wrap-anywhere;
+
+    > * + * {
+      @apply mt-4;
+    }
+    h1,
+    h2,
+    h3,
+    h4 {
+      @apply mt-6 font-semibold;
+    }
+    ul {
+      @apply list-disc space-y-1 pl-6;
+    }
+    ol {
+      @apply list-decimal space-y-1 pl-6;
+    }
+    a {
+      @apply underline underline-offset-4;
+    }
+    blockquote {
+      @apply border-l-2 pl-4 text-muted-foreground;
+    }
+    code {
+      @apply rounded bg-muted px-1.5 py-0.5 font-mono text-sm;
+    }
+    pre {
+      @apply overflow-x-auto rounded-lg bg-muted p-4;
+    }
+    pre code {
+      @apply bg-transparent p-0;
+    }
+    th,
+    td {
+      @apply border px-3 py-1.5 text-left;
+    }
+    .katex-display {
+      @apply overflow-x-auto overflow-y-hidden py-1;
+    }
+  }
+}
+
+/* Fills a calendar day while it is held. The short wait keeps ordinary clicks from flashing. */
+@theme {
+  --animate-hold: hold 1.8s linear 0.2s both;
+  @keyframes hold {
+    from {
+      clip-path: inset(100% 0 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+
+/* Fills an item in a sortable list while it is held, until it lifts after 1 second. */
+@theme {
+  --animate-hold-across: hold-across 0.85s linear 0.15s both;
+  @keyframes hold-across {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+
+/* Marks an item in a sortable list as picked up. */
+@theme {
+  --animate-shake: shake 0.3s ease-in-out infinite;
+  @keyframes shake {
+    0%,
+    100% {
+      rotate: -0.6deg;
+    }
+    50% {
+      rotate: 0.6deg;
+    }
+  }
+}

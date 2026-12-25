@@ -8,29 +8,103 @@ You need Node 22.13+, pnpm 10 and Docker Desktop (running).
 
 ```sh
 pnpm install
-pnpm env:init     # creates .env with a generated secret
-pnpm db:up        # starts Postgres
+pnpm env:init     # creates .env with a generated secret; add your GROQ_API_KEY to it
+pnpm db:up        # starts Postgres and file storage
 pnpm db:migrate   # creates or updates tables
-pnpm dev          # website on http://localhost:5173, API on port 3000
+pnpm dev          # website on http://localhost:5173, API on port 3000, and the document worker
 ```
+
+After pulling changes, run `pnpm install`, `pnpm env:init` (adds new settings, keeps yours), `pnpm db:up` and
+`pnpm db:migrate` again.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `pnpm test` | Runs all tests. The API tests use a separate `budlearn_test` database, so Postgres must be running. |
+| `pnpm test` | Runs all tests. The API tests use a separate `budlearn_test` database, so the Docker services must be running. |
 | `pnpm typecheck` / `pnpm lint` | Checks types and code style |
 | `pnpm build` | Builds the website into `apps/web/dist` |
 | `pnpm db:generate` | Creates a migration after editing `apps/api/src/infra/db/schema.ts` |
-| `pnpm db:down` | Stops Postgres and keeps its data |
+| `pnpm db:studio` | Opens a database viewer at https://local.drizzle.studio while it runs. Use Chrome or Edge and allow local network access if asked. |
+| `pnpm db:down` | Stops Postgres and file storage, and keeps their data |
 
 ## Structure
 
 - `apps/web`: React website
-- `apps/api`: Hono API. `modules/` holds features, `infra/` holds the database, and `app.ts` wires them together.
+- `apps/api`: Hono API. `modules/` holds features, `ai/` holds the AI provider setup, `infra/` holds the database and file storage, and `app.ts` wires them together. `worker.ts` is a second process that reads documents and writes study guides, quizzes and flashcards.
 - `packages/contracts`: Zod schemas shared by the API and its clients
 - `packages/api-client`: typed API client, for the website now and mobile later
 
 The browser sends API requests to `/api` on the website's own address. Vite forwards them in development; a production
 web server needs the same rule. The API runs with `pnpm --filter @budlearn/api start` and reads its settings from
 environment variables.
+
+## The tutor
+
+Replies come from Groq. Its free plan allows 100 requests a day and 8,000 tokens a minute per model, so the tutor sends
+only recent messages plus a summary of older ones, and each student has a daily message limit. Models and the limit can be
+changed in `.env`; see `.env.example`. Automated tests use a scripted model and never call Groq.
+
+Studying a topic continues the latest chat about it, and starts one only when there is none.
+
+## Documents
+
+Uploads go to S3-compatible storage, and a job is queued in Postgres. The worker takes the job, extracts the text, splits
+it into passages and stores an embedding of each in pgvector. The tutor then searches those passages and cites them by
+page. Study guides are written by the worker too.
+
+A document has one conversation, shown on its own page instead of in recent chats, and deleted with the document.
+
+- Embeddings come from a small multilingual model that runs on this machine, because Groq has none. The first run
+  downloads about 120 MB into `.models/`. Changing the model means processing every document again.
+- Images (PNG, JPG) are sent to a vision model on Groq, which writes out their text, formulas and tables and describes
+  diagrams. Each image uses one of that model's 100 free requests a day. Very small or tall images can be misread.
+- Scanned PDFs have no text to read and are reported as such.
+- Study guides cover roughly the first 110,000 characters, to stay within Groq's free plan. The page says when a guide is
+  partial.
+- In production, run the worker next to the API with `pnpm --filter @budlearn/api start:worker`.
+
+## Quizzes and flashcards
+
+The worker writes them from a document, a topic or anything the student types, and files them under a subject and topic.
+Students can also write their own, which are saved ready to use without AI (`source.kind` is `own`).
+`modules/study` holds what they share: the queue, the source material and the rules for the AI. Grading lives in
+`modules/quizzes` and card reviews in `modules/flashcards`.
+
+- Questions that can't be answered or graded fairly are dropped before the student sees them.
+- Multiple choice, true or false and matching names are graded without AI. Other written answers go to Groq together, in one
+  request per attempt.
+- "Topics to work on" is worked out from recorded answers: under 70% over the latest answers, once there are at least four.
+- A deck can be reviewed in full at any time. Behind the scenes a version of SM-2 (`packages/contracts/src/schedule.ts`)
+  picks which cards to suggest on Home and puts the least known first. Reviewing a card early doesn't change its schedule
+  unless it was forgotten.
+- A long document is sampled: 11 passages from across it, or the closest to the student's focus. The page says so.
+- Writing uses `AUTHOR_MODEL`, by default the same model as the tutor, so both draw on the same 100 free requests a day.
+
+## Sorting lists
+
+- Documents, quizzes, decks and subjects can be sorted by holding one for 1 second and dragging it, or with Alt and the up
+  or down arrow. `components/sortable-list.tsx` does this for all four lists.
+- The order is saved per student as `list_position`. Anything added since the last sort has none and comes first.
+
+## Accounts and statistics
+
+- Up to five accounts can stay signed in on one browser, through Better Auth's multi-session plugin. Switching reloads
+  every open tab, so one account's data never shows under another's name.
+- "Sign out" in Settings ends only the current account's session. "Sign out of all accounts" ends every one.
+- The numbers on the Profile page come from `modules/statistics`, which counts the student's saved records on each visit.
+
+## Progress and planner
+
+- Progress is worked out in `modules/progress` from saved quiz answers, flashcard reviews and messages, never by AI. A
+  topic's mastery uses the latest answer to each question, with remembered flashcards counting half as much. It stays
+  empty until there are about four answers' worth of results.
+- The planner is a calendar of schedules, each with its own color. Holding a day for 2 seconds turns on drag mode, where
+  dragging picks the days for a new schedule. Students fill those days themselves (up to 31) or let AI do it (up to 14).
+- When AI plans, code first sets aside time for flashcards on the days they come due. AI then fills the remaining
+  minutes, and `modules/planner/writer.ts` drops anything that doesn't match a real topic, study day or the time left.
+- Updating an AI schedule replaces its unfinished steps, and keeps finished ones and any the student added or edited. The
+  planner offers an update after a new quiz or a missed step. It never uses AI quota without being asked.
+- Notes stick to a day. One with a time is a reminder, which pops up on any page while BudLearn is open, or on the next
+  visit if it was closed.
+- The tutor is given the same mastery scores and the next steps of the plan.
