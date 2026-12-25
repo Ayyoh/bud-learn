@@ -45,6 +45,8 @@ Replies come from Groq. Its free plan allows 100 requests a day and 8,000 tokens
 only recent messages plus a summary of older ones, and each student has a daily message limit. Models and the limit can be
 changed in `.env`; see `.env.example`. Automated tests use a scripted model and never call Groq.
 
+Studying a topic continues the latest chat about it, and starts one only when there is none.
+
 ## Documents
 
 Uploads go to S3-compatible storage, and a job is queued in Postgres. The worker takes the job, extracts the text, splits

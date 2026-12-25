@@ -78,6 +78,17 @@ export function createTutorRepository(db: Database) {
       return row?.id ?? null;
     },
 
+    /** The conversation that studying a topic continues: the latest one, leaving out those on a document's page. */
+    async findIdForTopic(userId: string, topicId: string): Promise<string | null> {
+      const [row] = await db
+        .select({ id: conversation.id })
+        .from(conversation)
+        .where(and(eq(conversation.userId, userId), eq(conversation.topicId, topicId), isNull(conversation.documentId)))
+        .orderBy(desc(conversation.updatedAt))
+        .limit(1);
+      return row?.id ?? null;
+    },
+
     /** Callers must have checked that the student owns the conversation. */
     async messages(conversationId: string, afterPosition = 0): Promise<StoredMessage[]> {
       return db

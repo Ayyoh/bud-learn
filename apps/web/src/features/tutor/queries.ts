@@ -13,3 +13,14 @@ export const conversationQuery = (id: string) =>
     queryFn: ({ signal }) => api.getConversation(id, signal),
     gcTime: 0,
   });
+
+/** Asked afresh on each visit, but never while the student is writing: the answer could take their draft away. */
+export const topicConversationQuery = (topicId: string) =>
+  queryOptions({
+    queryKey: ["topic-conversation", topicId],
+    queryFn: ({ signal }) => api.findTopicConversation(topicId, signal),
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });

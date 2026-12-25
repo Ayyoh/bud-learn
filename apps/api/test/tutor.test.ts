@@ -2,7 +2,7 @@ import { conversationDetailSchema, conversationListSchema, subjectListSchema } f
 import { APICallError } from "ai";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
-import { conversation, tutorUsage, user } from "../src/infra/db/schema.ts";
+import { conversation, document, tutorUsage, user } from "../src/infra/db/schema.ts";
 import { createTestApp, streamOf, textReply, toolCall } from "./harness.ts";
 
 const LIMIT = 5;
@@ -187,4 +187,28 @@ it("keeps one student's conversations and topics away from another", async () =>
   expect((await load(asAna, started.conversationId)).topic?.name).toBe("Cells");
   expect((await asAna("DELETE", path)).status).toBe(200);
   expect((await asAna("GET", path)).status).toBe(404);
+});
+
+it("finds the latest conversation about a topic, leaving out documents' own", async () => {
+  const [asAna, asBen] = [await signUp(ana), await signUp(ben)];
+  await asAna("POST", "/api/subjects", { name: "Biology" });
+  const subjects = async () => subjectListSchema.parse(await (await asAna("GET", "/api/subjects")).json());
+  await asAna("POST", `/api/subjects/${(await subjects())[0]?.id}/topics`, { name: "Cells" });
+  const topicId = (await subjects())[0]?.topics[0]?.id;
+  const find = async (as: Client) => (await as("GET", `/api/topics/${topicId}/conversation`)).json();
+  expect(await find(asAna)).toBeNull();
+
+  const [older, newer] = [question("What is a cell?"), question("What is a nucleus?")];
+  await ask(asAna, { ...older, topicId });
+  await ask(asAna, { ...newer, topicId });
+  expect(await find(asAna)).toEqual({ id: newer.conversationId });
+  await ask(asAna, question("Tell me more", older.conversationId));
+  expect(await find(asAna)).toEqual({ id: older.conversationId });
+  expect(await find(asBen)).toBeNull();
+
+  const [owner] = await db.select({ id: user.id }).from(user).where(eq(user.email, ana));
+  const documentId = crypto.randomUUID();
+  await db.insert(document).values({ id: documentId, userId: owner?.id ?? "", name: "Notes", format: "text", size: 1 });
+  await db.update(conversation).set({ documentId }).where(eq(conversation.id, older.conversationId));
+  expect(await find(asAna)).toEqual({ id: newer.conversationId });
 });

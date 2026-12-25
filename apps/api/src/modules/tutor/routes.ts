@@ -26,6 +26,10 @@ export function createTutorRoutes(
       const id = await conversations.findIdForDocument(userId, parseId(c));
       return c.json(id && (await tutor.getConversation(userId, id)));
     })
+    .get("/topics/:id/conversation", signedIn, async (c) => {
+      const id = await conversations.findIdForTopic(c.get("user").id, parseId(c));
+      return c.json(id && { id });
+    })
     .get("/conversations/:id", signedIn, async (c) =>
       c.json(orNotFound(await tutor.getConversation(c.get("user").id, parseId(c)))),
     )

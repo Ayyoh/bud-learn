@@ -1,13 +1,13 @@
 import { ApiError } from "@budlearn/api-client";
 import { idSchema } from "@budlearn/contracts";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Navigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Loading, LoadError } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { subjectsQuery } from "@/features/subjects/queries";
 import { Chat } from "@/features/tutor/chat";
-import { conversationQuery } from "@/features/tutor/queries";
+import { conversationQuery, topicConversationQuery } from "@/features/tutor/queries";
 
 const idOrNothing = (value: unknown) => idSchema.safeParse(value).data;
 
@@ -17,7 +17,7 @@ interface TutorSearch {
 }
 
 export const Route = createFileRoute("/_app/tutor")({
-  /** `chat` opens a conversation; `topic` files a new one. */
+  /** `chat` opens a conversation; `topic` continues the latest one about it, or files a new one. */
   validateSearch: (search: Record<string, unknown>): TutorSearch => ({
     chat: idOrNothing(search.chat),
     topic: idOrNothing(search.topic),
@@ -37,7 +37,15 @@ function TutorPage() {
     if (!chat) setDraftId(crypto.randomUUID());
   }
 
+  const finding = !chat && !!topic;
+  const existing = useQuery({ ...topicConversationQuery(topic ?? ""), enabled: finding });
+
   if (chat && chat !== draftId) return <SavedChat key={chat} id={chat} />;
+  if (finding) {
+    if (existing.isFetching) return <Loading label="Loading chat…" />;
+    if (existing.isError) return <LoadError message="Couldn't load this chat." onRetry={() => void existing.refetch()} />;
+    if (existing.data) return <Navigate to="/tutor" search={{ chat: existing.data.id }} replace />;
+  }
   return (
     <Chat
       key={draftId}
