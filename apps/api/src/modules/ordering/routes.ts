@@ -1,11 +1,10 @@
 import { saveOrderSchema, sortableListSchema } from "@budlearn/contracts";
-import { Hono, type MiddlewareHandler } from "hono";
 import { orNotFound, parseBody } from "../../http/parse.ts";
-import type { AuthenticatedEnv } from "../auth/require-user.ts";
+import { createRouter } from "../../http/router.ts";
 import type { OrderingRepository } from "./repository.ts";
 
-export function createOrderingRoutes(ordering: OrderingRepository, signedIn: MiddlewareHandler<AuthenticatedEnv>) {
-  return new Hono<AuthenticatedEnv>().put("/order/:list", signedIn, async (c) => {
+export function createOrderingRoutes(ordering: OrderingRepository) {
+  return createRouter().put("/order/:list", async (c) => {
     const list = sortableListSchema.safeParse(c.req.param("list")).data;
     orNotFound(list !== undefined);
     const { ids } = await parseBody(c, saveOrderSchema);

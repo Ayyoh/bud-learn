@@ -1,7 +1,9 @@
 import type { Conversation, SendMessage, TutorMessage } from "@budlearn/contracts";
 import { and, asc, count, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import type { Database } from "../../infra/db/client.ts";
+import { lockStudent } from "../../infra/db/locks.ts";
 import { conversation, document, message, subject, topic, tutorUsage } from "../../infra/db/schema.ts";
+import { toTopicRef } from "../subjects/index.ts";
 
 const LIST_LIMIT = 100;
 const TITLE_LENGTH = 60;
@@ -41,7 +43,7 @@ export function createTutorRepository(db: Database) {
     return {
       ...rest,
       updatedAt: updatedAt.toISOString(),
-      topic: topicId && topicName && subjectName ? { id: topicId, name: topicName, subjectName } : null,
+      topic: toTopicRef({ topicId, topicName, subjectName }),
       document: documentId && documentName ? { id: documentId, name: documentName } : null,
     };
   };
@@ -174,8 +176,7 @@ export function createTutorRepository(db: Database) {
     /** Claims one reply from the student's daily allowance, or returns null when it is used up. */
     async reserveUsage(userId: string, dailyLimit: number): Promise<string | null> {
       return db.transaction(async (tx) => {
-        // Serializes one student's requests so parallel sends can't slip past the limit.
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 0))`);
+        await lockStudent(tx, userId, "tutorUsage");
         const [used] = await tx
           .select({ total: count() })
           .from(tutorUsage)

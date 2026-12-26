@@ -1,8 +1,9 @@
 import { describeAiError } from "../../ai/errors.ts";
-import type { SubjectRepository } from "../subjects/repository.ts";
+import { UnusableOutputError } from "../../ai/structured.ts";
+import type { SubjectRepository } from "../subjects/index.ts";
 import { type MaterialReader, StudyMaterialError } from "./material.ts";
 import type { StudyJob, StudyKind, StudyRepository } from "./repository.ts";
-import { UnusableOutputError, type Writer } from "./writer.ts";
+import type { Writer } from "./writer.ts";
 
 /** Longer than writing one set can take, so a claim only runs out if the worker died. */
 const CLAIM_MS = 5 * 60 * 1000;

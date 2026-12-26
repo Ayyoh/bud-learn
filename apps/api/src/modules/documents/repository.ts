@@ -1,6 +1,7 @@
 import type { Document, DocumentDetail } from "@budlearn/contracts";
 import { and, asc, cosineDistance, count, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import type { Database } from "../../infra/db/client.ts";
+import { lockStudent } from "../../infra/db/locks.ts";
 import { document, documentChunk, documentJob } from "../../infra/db/schema.ts";
 import type { Chunk } from "./chunk.ts";
 import type { DocumentFormat } from "./format.ts";
@@ -73,7 +74,7 @@ export function createDocumentRepository(db: Database) {
     /** Saves the document and queues it for processing. False when the student already has `limit` documents. */
     async create(userId: string, values: NewDocument, limit: number): Promise<boolean> {
       return db.transaction(async (tx) => {
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 1))`);
+        await lockStudent(tx, userId, "documents");
         const [existing] = await tx.select({ total: count() }).from(document).where(eq(document.userId, userId));
         if ((existing?.total ?? 0) >= limit) return false;
         await tx.insert(document).values({ ...values, userId });

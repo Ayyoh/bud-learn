@@ -1,12 +1,12 @@
 import type { Difficulty, QuestionType, StudySet } from "@budlearn/contracts";
 import { and, asc, count, eq, lte, sql } from "drizzle-orm";
-import type { Database } from "../../infra/db/client.ts";
+import type { Database, Transaction } from "../../infra/db/client.ts";
+import { lockStudent } from "../../infra/db/locks.ts";
 import { document, studySet, subject, topic } from "../../infra/db/schema.ts";
+import { toTopicRef } from "../subjects/index.ts";
 
 export type StudyKind = typeof studySet.$inferSelect.kind;
 export type StudyJob = typeof studySet.$inferSelect;
-/** What a transaction and the database itself have in common. */
-export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export interface NewSet {
   kind: StudyKind;
@@ -51,11 +51,6 @@ interface SetRow {
   createdAt: Date;
 }
 
-export const toTopicRef = (row: Pick<SetRow, "topicId" | "topicName" | "subjectName">) =>
-  row.topicId && row.topicName && row.subjectName
-    ? { id: row.topicId, name: row.topicName, subjectName: row.subjectName }
-    : null;
-
 export const toStudySet = (row: SetRow): StudySet => ({
   id: row.id,
   title: row.title,
@@ -84,7 +79,7 @@ export function createStudyRepository(db: Database) {
       saveContents?: (tx: Transaction, id: string) => Promise<void>,
     ): Promise<string | null> {
       return db.transaction(async (tx) => {
-        await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${userId}, 2))`);
+        await lockStudent(tx, userId, "studySets");
         const [existing] = await tx
           .select({
             kept: sql<number>`count(*) filter (where ${studySet.kind} = ${set.kind})`.mapWith(Number),

@@ -1,7 +1,7 @@
 import { masteryLevel, type TopicProgress } from "@budlearn/contracts";
 import { z } from "zod";
 import type { ConfiguredModel } from "../../ai/models.ts";
-import { UnusableOutputError, writeStructured } from "../study/writer.ts";
+import { UnusableOutputError, writeStructured } from "../../ai/structured.ts";
 import { MIN_TASK_MINUTES, type StudyDay } from "./schedule.ts";
 
 const MAX_TOPICS = 30;

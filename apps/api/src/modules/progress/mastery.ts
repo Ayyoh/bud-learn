@@ -1,6 +1,5 @@
 import type { Progress, TopicProgress, TopicRef } from "@budlearn/contracts";
-import { verdictPoints } from "../quizzes/grading.ts";
-import { latestAnswersByTopic, missedConcepts, type RecordedAnswer } from "../quizzes/weak-topics.ts";
+import { latestAnswersByTopic, missedConcepts, type RecordedAnswer, verdictPoints } from "../quizzes/index.ts";
 
 /** Students judge their own flashcards, so a card says less than a graded answer. */
 const CARD_WEIGHT = 0.5;

@@ -1,10 +1,11 @@
-import type { Document, Source } from "@budlearn/contracts";
+import { type Document, DOCUMENT_EXTENSIONS, type Source } from "@budlearn/contracts";
 import type { Embedder } from "../../ai/embedder.ts";
+import { AppError } from "../../core/errors.ts";
 import type { FileStorage } from "../../infra/storage/storage.ts";
 import { cleanName, contentTypes, detectFormat } from "./format.ts";
 import type { DocumentRepository } from "./repository.ts";
 
-export const DOCUMENTS_PER_STUDENT = 100;
+const DOCUMENTS_PER_STUDENT = 100;
 const PASSAGES_PER_SEARCH = 5;
 
 export const storageKey = (userId: string, documentId: string) => `documents/${userId}/${documentId}`;
@@ -15,15 +16,15 @@ interface DocumentDependencies {
   embedder: Embedder;
 }
 
-export type UploadResult = { document: Document } | { problem: "unsupported" | "too-many" };
-
 export function createDocumentService({ documents, storage, embedder }: DocumentDependencies) {
   return {
-    async upload(userId: string, file: File): Promise<UploadResult> {
+    async upload(userId: string, file: File): Promise<Document> {
       const content = new Uint8Array(await file.arrayBuffer());
       const name = cleanName(file.name);
       const format = detectFormat(name, content);
-      if (!format) return { problem: "unsupported" };
+      if (!format) {
+        throw new AppError("bad_request", `This isn't a file BudLearn can read. Use ${DOCUMENT_EXTENSIONS.join(", ")}.`);
+      }
 
       const id = crypto.randomUUID();
       const key = storageKey(userId, id);
@@ -35,7 +36,10 @@ export function createDocumentService({ documents, storage, embedder }: Document
         if (!created) await storage.delete(key);
       }
       const document = created ? await documents.find(userId, id) : null;
-      return document ? { document } : { problem: "too-many" };
+      if (!document) {
+        throw new AppError("conflict", `You can keep ${DOCUMENTS_PER_STUDENT} documents. Delete one first.`);
+      }
+      return document;
     },
 
     async download(userId: string, id: string) {

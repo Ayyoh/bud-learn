@@ -1,8 +1,7 @@
 import { addDays, type Progress, PROGRESS_DAYS, type TopicProgress } from "@budlearn/contracts";
-import type { QuizRepository } from "../quizzes/repository.ts";
-import type { RecordedAnswer } from "../quizzes/weak-topics.ts";
-import type { SubjectRepository } from "../subjects/repository.ts";
-import { dayIn } from "./days.ts";
+import { dayIn } from "../../core/days.ts";
+import type { QuizRepository, RecordedAnswer } from "../quizzes/index.ts";
+import type { SubjectRepository } from "../subjects/index.ts";
 import { findMisunderstood, measureTopics } from "./mastery.ts";
 import type { ProgressRepository } from "./repository.ts";
 

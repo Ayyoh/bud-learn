@@ -1,5 +1,5 @@
 import type { OwnQuestion } from "@budlearn/contracts";
-import type { NewQuestion } from "./writer.ts";
+import type { NewQuestion } from "./repository.ts";
 
 const CONCEPT_MAX_LENGTH = 60;
 
