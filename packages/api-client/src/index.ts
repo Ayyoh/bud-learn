@@ -8,6 +8,7 @@ import { planner } from "./features/planner.ts";
 import { profile } from "./features/profile.ts";
 import { progress } from "./features/progress.ts";
 import { quizzes } from "./features/quizzes.ts";
+import { rewards } from "./features/rewards.ts";
 import { statistics } from "./features/statistics.ts";
 import { subjects } from "./features/subjects.ts";
 import { tutor } from "./features/tutor.ts";
@@ -21,6 +22,7 @@ export function createApiClient(options?: ApiClientOptions) {
   return {
     ...auth(http),
     ...profile(http),
+    ...rewards(http),
     ...statistics(http),
     ...progress(http),
     ...planner(http),

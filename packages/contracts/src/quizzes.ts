@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { idSchema } from "./ids.ts";
+import { timeZoneSchema } from "./progress.ts";
 import { difficultySchema, newOwnSetSchema, newStudySetSchema, originSchema, studySetSchema, topicRefSchema } from "./study.ts";
 
 export const questionTypes = ["multiple_choice", "true_false", "identification", "short_answer"] as const;
@@ -108,6 +109,7 @@ export const quizDetailSchema = quizSchema.extend({
 /** The id comes from the client, so sending the same attempt twice records it once. */
 export const submitAttemptSchema = z.object({
   id: idSchema,
+  timeZone: timeZoneSchema,
   answers: z
     .array(z.object({ questionId: idSchema, response: z.string().trim().max(RESPONSE_MAX_LENGTH) }))
     .max(Math.max(...QUIZ_SIZES, OWN_QUIZ_MAX_QUESTIONS)),

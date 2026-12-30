@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { idSchema } from "./ids.ts";
+import { timeZoneSchema } from "./progress.ts";
 import { reviewRatings } from "./schedule.ts";
 import { difficultySchema, newOwnSetSchema, newStudySetSchema, originSchema, studySetSchema } from "./study.ts";
 
@@ -53,7 +54,7 @@ export const flashcardListSchema = z.array(flashcardSchema);
 export const deckDetailSchema = deckSchema.extend({ cards: flashcardListSchema });
 
 /** The id comes from the client, so sending the same review twice records it once. */
-export const reviewSchema = z.object({ id: idSchema, rating: z.enum(reviewRatings) });
+export const reviewSchema = z.object({ id: idSchema, rating: z.enum(reviewRatings), timeZone: timeZoneSchema });
 
 export type CreateDeck = z.infer<typeof createDeckSchema>;
 export type CardInput = z.infer<typeof cardInputSchema>;

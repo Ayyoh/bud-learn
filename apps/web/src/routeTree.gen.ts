@@ -15,6 +15,7 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppPlannerRouteImport } from './routes/_app/planner'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as AppProgressRouteImport } from './routes/_app/progress'
+import { Route as AppRewardsRouteImport } from './routes/_app/rewards'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppTutorRouteImport } from './routes/_app/tutor'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
@@ -56,6 +57,11 @@ const AppProfileRoute = AppProfileRouteImport.update({
 const AppProgressRoute = AppProgressRouteImport.update({
   id: '/progress',
   path: '/progress',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRewardsRoute = AppRewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -134,6 +140,7 @@ export interface FileRoutesByFullPath {
   '/planner': typeof AppPlannerRoute
   '/profile': typeof AppProfileRoute
   '/progress': typeof AppProgressRoute
+  '/rewards': typeof AppRewardsRoute
   '/settings': typeof AppSettingsRoute
   '/tutor': typeof AppTutorRoute
   '/sign-in': typeof GuestSignInRoute
@@ -154,6 +161,7 @@ export interface FileRoutesByTo {
   '/planner': typeof AppPlannerRoute
   '/profile': typeof AppProfileRoute
   '/progress': typeof AppProgressRoute
+  '/rewards': typeof AppRewardsRoute
   '/settings': typeof AppSettingsRoute
   '/tutor': typeof AppTutorRoute
   '/sign-in': typeof GuestSignInRoute
@@ -176,6 +184,7 @@ export interface FileRoutesById {
   '/_app/planner': typeof AppPlannerRoute
   '/_app/profile': typeof AppProfileRoute
   '/_app/progress': typeof AppProgressRoute
+  '/_app/rewards': typeof AppRewardsRoute
   '/_app/settings': typeof AppSettingsRoute
   '/_app/tutor': typeof AppTutorRoute
   '/_guest/sign-in': typeof GuestSignInRoute
@@ -199,6 +208,7 @@ export interface FileRouteTypes {
     | '/planner'
     | '/profile'
     | '/progress'
+    | '/rewards'
     | '/settings'
     | '/tutor'
     | '/sign-in'
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/planner'
     | '/profile'
     | '/progress'
+    | '/rewards'
     | '/settings'
     | '/tutor'
     | '/sign-in'
@@ -240,6 +251,7 @@ export interface FileRouteTypes {
     | '/_app/planner'
     | '/_app/profile'
     | '/_app/progress'
+    | '/_app/rewards'
     | '/_app/settings'
     | '/_app/tutor'
     | '/_guest/sign-in'
@@ -304,6 +316,13 @@ declare module '@tanstack/react-router' {
       path: '/progress'
       fullPath: '/progress'
       preLoaderRoute: typeof AppProgressRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rewards': {
+      id: '/_app/rewards'
+      path: '/rewards'
+      fullPath: '/rewards'
+      preLoaderRoute: typeof AppRewardsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings': {
@@ -411,6 +430,7 @@ interface AppRouteChildren {
   AppPlannerRoute: typeof AppPlannerRoute
   AppProfileRoute: typeof AppProfileRoute
   AppProgressRoute: typeof AppProgressRoute
+  AppRewardsRoute: typeof AppRewardsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppTutorRoute: typeof AppTutorRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -430,6 +450,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPlannerRoute: AppPlannerRoute,
   AppProfileRoute: AppProfileRoute,
   AppProgressRoute: AppProgressRoute,
+  AppRewardsRoute: AppRewardsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppTutorRoute: AppTutorRoute,
   AppIndexRoute: AppIndexRoute,

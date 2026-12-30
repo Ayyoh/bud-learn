@@ -1,5 +1,6 @@
 import type { AttemptDetail, CreateOwnQuiz, CreateQuiz } from "@budlearn/contracts";
 import { type QueryClient, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCollectRewards } from "@/features/rewards";
 import { api } from "@/lib/api";
 import { pollWhile } from "@/lib/polling";
 import { saveDraft } from "./draft";
@@ -77,8 +78,10 @@ export function useDeleteQuiz(id: string, leave: () => Promise<void>) {
 /** Keeps a graded attempt at hand for its results page, and refreshes what it changed. */
 export function useKeepAttempt() {
   const queryClient = useQueryClient();
+  const collectRewards = useCollectRewards();
   return (attempt: AttemptDetail) => {
     queryClient.setQueryData(attemptQuery(attempt.id).queryKey, attempt);
     void refresh(queryClient);
+    collectRewards();
   };
 }

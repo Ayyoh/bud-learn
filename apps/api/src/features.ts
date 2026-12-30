@@ -8,6 +8,7 @@ import { createPlannerFeature } from "./modules/planner/index.ts";
 import { createProfileFeature } from "./modules/profile/index.ts";
 import { createProgressFeature } from "./modules/progress/index.ts";
 import { createQuizzesFeature } from "./modules/quizzes/index.ts";
+import { createRewardsFeature } from "./modules/rewards/index.ts";
 import { createStatisticsFeature } from "./modules/statistics/index.ts";
 import { createStudyFeature } from "./modules/study/index.ts";
 import { createSubjectsFeature } from "./modules/subjects/index.ts";
@@ -25,14 +26,15 @@ export function createFeatures(platform: Platform): Feature[] {
   const notes = createNotesFeature(platform);
   const ordering = createOrderingFeature(platform);
   const statistics = createStatisticsFeature(platform);
+  const rewards = createRewardsFeature(platform);
 
   const study = createStudyFeature(platform, { profile, subjects, documents });
-  const quizzes = createQuizzesFeature(platform, { study });
-  const flashcards = createFlashcardsFeature(platform, { study });
+  const quizzes = createQuizzesFeature(platform, { study, rewards });
+  const flashcards = createFlashcardsFeature(platform, { study, rewards });
   const studyWriting: Feature = { processors: [study.createProcessor({ quiz: quizzes.writer, deck: flashcards.writer })] };
 
   const progress = createProgressFeature(platform, { quizzes, subjects });
-  const planner = createPlannerFeature(platform, { progress, subjects, notes });
+  const planner = createPlannerFeature(platform, { progress, subjects, notes, rewards });
   const tutor = createTutorFeature(platform, { profile, subjects, documents, progress, planner });
 
   return [
@@ -43,6 +45,7 @@ export function createFeatures(platform: Platform): Feature[] {
     notes,
     ordering,
     statistics,
+    rewards,
     quizzes,
     flashcards,
     studyWriting,

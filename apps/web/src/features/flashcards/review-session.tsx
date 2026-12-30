@@ -3,8 +3,10 @@ import { useMutation } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { Markdown } from "@/components/markdown/markdown";
 import { Button } from "@/components/ui/button";
+import { useCollectRewards } from "@/features/rewards";
 import { OriginNote } from "@/features/study";
 import { api } from "@/lib/api";
+import { timeZone } from "@/lib/days";
 import { cn } from "@/lib/utils";
 
 const ratingLabels: Record<ReviewRating, string> = { again: "Forgot", hard: "Hard", good: "Good", easy: "Easy" };
@@ -28,10 +30,12 @@ export function ReviewSession({ cards, onDone }: { cards: Flashcard[]; onDone: (
   const [forgotten, setForgotten] = useState<ReadonlySet<string>>(new Set());
   const area = useRef<HTMLDivElement>(null);
   const turn = queue[0];
+  const collectRewards = useCollectRewards();
   const rate = useMutation({
     mutationFn: ({ turn, rating }: { turn: Turn; rating: ReviewRating }) =>
-      api.reviewFlashcard(turn.card.id, { id: turn.reviewId, rating }),
+      api.reviewFlashcard(turn.card.id, { id: turn.reviewId, rating, timeZone: timeZone() }),
     onSuccess: (updated, { turn, rating }) => {
+      collectRewards({ quiet: true });
       const missed = rating === "again" ? new Set(forgotten).add(turn.card.id) : forgotten;
       const rest = queue.slice(1);
       const next = rating === "again" ? [...rest, turnFor(updated)] : rest;

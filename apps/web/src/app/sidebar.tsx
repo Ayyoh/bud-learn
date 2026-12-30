@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Logo } from "@/components/logo";
 import { AccountMenu } from "@/features/auth";
+import { RewardSummary } from "@/features/rewards";
 import { ConversationLinks, conversationsQuery } from "@/features/tutor";
 import { cn } from "@/lib/utils";
 import { NavGroup } from "./nav-group";
@@ -40,6 +41,7 @@ export function Sidebar({ user, openTools, onToggleTool, onNavigate }: SidebarPr
       <div className="px-2 py-1">
         <Logo />
       </div>
+      <RewardSummary onNavigate={onNavigate} />
       <nav aria-label="Main" className="mt-6 flex flex-col gap-1">
         {navigation.map((item) =>
           "pages" in item ? (

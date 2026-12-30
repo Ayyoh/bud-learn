@@ -96,6 +96,18 @@ Website:
   `notes`, and `profile` shows `statistics`.
 - Deleting a subject or topic reloads everything, so a new feature that shows topics needs nothing extra.
 
+## Rewards
+
+- `modules/rewards` keeps XP, coins, streaks, quests and achievements. The amounts and limits are in
+  `packages/contracts/src/rewards.ts`.
+- Quizzes, flashcards and the planner call `rewards.award` inside the transaction that saves the work, so neither exists
+  without the other. A new feature that should earn XP does the same, and calls `useCollectRewards` on the website
+  afterwards to update the totals and celebrate.
+- Each question and card counts once a day, and a planner step once ever. `study_day` holds one row per student per day,
+  and levels and streaks are added up from it, so deleting a quiz or deck never takes rewards back.
+- A day starts and ends where the student is, so requests that earn rewards carry their time zone.
+- Only the reward colors (`--xp`, `--streak`, `--coin`) break the black, white and gray palette.
+
 ## The tutor
 
 Replies come from Groq. Its free plan allows 100 requests a day and 8,000 tokens a minute per model, so the tutor sends

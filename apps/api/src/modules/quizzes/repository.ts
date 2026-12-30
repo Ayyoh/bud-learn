@@ -86,10 +86,11 @@ export function createQuizRepository(db: Database) {
         .orderBy(asc(quizQuestion.position));
     },
 
-    /** Saving the same attempt again changes nothing. */
+    /** Saving the same attempt again changes nothing. `onSaved` is part of saving it, so both happen or neither does. */
     async saveAttempt(
       userId: string,
       attempt: { id: string; quizId: string; score: number; answers: GradedAnswer[] },
+      onSaved: (tx: Transaction) => Promise<void>,
     ): Promise<void> {
       const { id, quizId, score, answers } = attempt;
       await db.transaction(async (tx) => {
@@ -98,7 +99,9 @@ export function createQuizRepository(db: Database) {
           .values({ id, setId: quizId, userId, score })
           .onConflictDoNothing()
           .returning({ id: quizAttempt.id });
-        if (rows.length > 0) await tx.insert(quizAnswer).values(answers.map((answer) => ({ ...answer, attemptId: id })));
+        if (rows.length === 0) return;
+        await tx.insert(quizAnswer).values(answers.map((answer) => ({ ...answer, attemptId: id })));
+        await onSaved(tx);
       });
     },
 

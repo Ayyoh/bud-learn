@@ -1,6 +1,6 @@
 import { type Calendar, type PlanTask, type Schedule, SCHEDULE_COLORS, type TaskInput } from "@budlearn/contracts";
 import { and, asc, eq, exists, gte, isNull, lte, max, type SQL, sql } from "drizzle-orm";
-import type { Database } from "../../infra/db/client.ts";
+import type { Database, Transaction } from "../../infra/db/client.ts";
 import { flashcard, quizAttempt, studySchedule, studySet, studyTask, subject, topic, user } from "../../infra/db/schema.ts";
 import { toTopicRef } from "../subjects/index.ts";
 
@@ -182,13 +182,18 @@ export function createPlannerRepository(db: Database) {
       return rows.length > 0;
     },
 
-    async setDone(userId: string, id: string, done: boolean): Promise<boolean> {
-      const rows = await db
-        .update(studyTask)
-        .set({ completedAt: done ? new Date() : null })
-        .where(and(eq(studyTask.id, id), eq(studyTask.userId, userId)))
-        .returning({ id: studyTask.id });
-      return rows.length > 0;
+    /** `onSaved` is part of saving it, so both happen or neither does. */
+    async setDone(userId: string, id: string, done: boolean, onSaved: (tx: Transaction) => Promise<void>): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const rows = await tx
+          .update(studyTask)
+          .set({ completedAt: done ? new Date() : null })
+          .where(and(eq(studyTask.id, id), eq(studyTask.userId, userId)))
+          .returning({ id: studyTask.id });
+        if (rows.length === 0) return false;
+        await onSaved(tx);
+        return true;
+      });
     },
 
     async deleteTask(userId: string, id: string): Promise<boolean> {

@@ -1,4 +1,5 @@
 import type { Platform } from "../../core/feature.ts";
+import type { RewardsFeature } from "../rewards/index.ts";
 import type { StudyFeature } from "../study/index.ts";
 import { createGrader } from "./grading.ts";
 import { createQuizRepository } from "./repository.ts";
@@ -10,9 +11,14 @@ export { verdictPoints } from "./grading.ts";
 export type { QuizRepository } from "./repository.ts";
 export { latestAnswersByTopic, missedConcepts, type RecordedAnswer } from "./weak-topics.ts";
 
-export function createQuizzesFeature({ db, models }: Platform, { study }: { study: StudyFeature }) {
+export function createQuizzesFeature({ db, models }: Platform, { study, rewards }: { study: StudyFeature; rewards: RewardsFeature }) {
   const repository = createQuizRepository(db);
-  const service = createQuizService({ quizzes: repository, study: study.service, grade: createGrader(models.summary) });
+  const service = createQuizService({
+    quizzes: repository,
+    study: study.service,
+    rewards: rewards.service,
+    grade: createGrader(models.summary),
+  });
   return {
     repository,
     writer: createQuizWriter(models.author),

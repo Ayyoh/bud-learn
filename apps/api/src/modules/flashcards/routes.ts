@@ -37,7 +37,7 @@ export function createFlashcardRoutes(
     })
     .post("/flashcards/:id/reviews", async (c) => {
       const review = await parseBody(c, reviewSchema);
-      return c.json(orNotFound(await flashcards.review(c.get("user").id, parseId(c), review)));
+      return c.json(orNotFound(await service.review(c.get("user").id, parseId(c), review)));
     })
     .delete("/flashcards/:id", async (c) => {
       orNotFound(await flashcards.deleteCard(c.get("user").id, parseId(c)));

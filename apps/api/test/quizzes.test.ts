@@ -70,7 +70,7 @@ async function makeQuiz(as: Student, extra: Partial<CreateQuiz> = {}) {
   return getQuiz(as, id);
 }
 const submit = (as: Student, quizId: string, answers: object[], id: string = crypto.randomUUID()) =>
-  as("POST", `/api/quizzes/${quizId}/attempts`, { id, answers });
+  as("POST", `/api/quizzes/${quizId}/attempts`, { id, answers, timeZone: "UTC" });
 async function addDocument(email: string, contents: string[]) {
   const [owner] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
   if (!owner) throw new Error("No such student");

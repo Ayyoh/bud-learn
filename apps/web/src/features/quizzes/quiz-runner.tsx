@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
+import { timeZone } from "@/lib/days";
 import { errorMessage } from "@/lib/errors";
 import { type Draft, saveDraft } from "./draft";
 import { typeLabels } from "./labels";
@@ -30,6 +31,7 @@ export function QuizRunner({ quiz, draft, onDraft, onFinished }: QuizRunnerProps
     mutationFn: () =>
       api.submitAttempt(quiz.id, {
         id: draft.attemptId,
+        timeZone: timeZone(),
         answers: questions.map(({ id }) => ({ questionId: id, response: draft.responses[id] ?? "" })),
       }),
     onSuccess: (attempt) => {

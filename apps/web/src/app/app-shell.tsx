@@ -8,6 +8,7 @@ import { followOtherTabs } from "@/features/auth";
 import { Blackboard, useBoard } from "@/features/blackboard";
 import { Calculator, useCalculator } from "@/features/calculator";
 import { Reminders } from "@/features/planner";
+import { Celebrations } from "@/features/rewards";
 import { Sidebar } from "./sidebar";
 import { useOpenTools } from "./use-open-tools";
 
@@ -46,6 +47,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
       </header>
       <main className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-12">{children}</main>
       <Reminders />
+      <Celebrations />
       {openTools.includes("blackboard") && <Blackboard board={board} {...controls("blackboard")} />}
       {openTools.includes("calculator") && <Calculator calculator={calculator} {...controls("calculator")} />}
     </div>

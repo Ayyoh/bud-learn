@@ -82,7 +82,7 @@ async function takeQuiz(as: Student, topicId: string, questions: number, right: 
   });
   const quiz = (await (await as("GET", `/api/quizzes/${id}`)).json()) as { questions: { id: string }[] };
   const answers = quiz.questions.map((question, n) => ({ questionId: question.id, response: n < right ? "True" : "False" }));
-  await as("POST", `/api/quizzes/${id}/attempts`, { id: crypto.randomUUID(), answers });
+  await as("POST", `/api/quizzes/${id}/attempts`, { id: crypto.randomUUID(), answers, timeZone });
 }
 async function addDeck(as: Student, topicId: string | null, size: number) {
   const card = { front: "F", back: "B", difficulty: "easy" };
@@ -90,7 +90,7 @@ async function addDeck(as: Student, topicId: string | null, size: number) {
   return db.select({ id: flashcard.id }).from(flashcard).where(eq(flashcard.setId, id));
 }
 const rate = (as: Student, id: string | undefined, rating: string) =>
-  as("POST", `/api/flashcards/${id}/reviews`, { id: crypto.randomUUID(), rating });
+  as("POST", `/api/flashcards/${id}/reviews`, { id: crypto.randomUUID(), rating, timeZone });
 
 it("keeps calendars and progress private", async () => {
   const range = new URLSearchParams({ from: today(), to: today(), timeZone });
@@ -113,7 +113,7 @@ it("keeps calendars and progress private", async () => {
     ["POST", `/api/schedules/${scheduleId}/replan`, { timeZone }],
     ["DELETE", `/api/schedules/${scheduleId}`],
     ["PUT", `/api/study-tasks/${taskId}`, step()],
-    ["PATCH", `/api/study-tasks/${taskId}`, { done: true }],
+    ["PATCH", `/api/study-tasks/${taskId}`, { done: true, timeZone }],
     ["DELETE", `/api/study-tasks/${taskId}`],
     ["PUT", `/api/notes/${noteId}`, note],
     ["POST", `/api/notes/${noteId}/dismiss`],
@@ -179,7 +179,7 @@ it("lets AI plan only real topics, days and time, and keeps what is done or the 
     [inDays(1), "learn", "reading a graph", 5, "New topic for your goal", "Functions"],
   ]);
 
-  expect((await as("PATCH", `/api/study-tasks/${first.tasks[1]?.id}`, { done: true })).status).toBe(200);
+  expect((await as("PATCH", `/api/study-tasks/${first.tasks[1]?.id}`, { done: true, timeZone })).status).toBe(200);
   expect((await getProgress(as)).completedTasks).toBe(1);
   await as("POST", `/api/schedules/${id}/tasks`, step({ date: inDays(1), time: "09:00", minutes: 25 }));
   await as("PUT", `/api/study-tasks/${first.tasks[2]?.id}`, step({ date: inDays(2), focus: "my version" }));
