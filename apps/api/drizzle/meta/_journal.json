@@ -92,6 +92,20 @@
       "when": 1798650022119,
       "tag": "0012_last_snowbird",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798651228518,
+      "tag": "0013_furry_romulus",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798651243323,
+      "tag": "0014_narrow_red_wolf",
+      "breakpoints": true
     }
   ]
 }

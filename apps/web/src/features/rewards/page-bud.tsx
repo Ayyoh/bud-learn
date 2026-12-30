@@ -13,7 +13,7 @@ interface PageBudProps {
 export function PageBud({ holding, small = false }: PageBudProps) {
   const bud = useBud();
   if (!bud) return null;
-  const { level, mood, outfit, touch } = bud;
+  const { level, mood, outfits, touch } = bud;
   return (
     <span
       aria-hidden
@@ -23,7 +23,7 @@ export function PageBud({ holding, small = false }: PageBudProps) {
         small ? "-mt-4 mr-2 h-11" : "-mt-8 mr-3 h-16",
       )}
     >
-      <Bud level={level} mood={mood} outfit={outfit} holding={holding ?? null} className="h-full" />
+      <Bud level={level} mood={mood} outfits={outfits} holding={holding ?? null} className="h-full" />
     </span>
   );
 }
@@ -36,7 +36,7 @@ export function BudHug({ children: text }: { children: string }) {
   return (
     <>
       <span onPointerEnter={bud?.touch} className="relative isolate inline-block">
-        {bud && <Bud level={bud.level} mood={bud.mood} outfit={bud.outfit} hug="behind" className={cn(place, "-z-10")} />}
+        {bud && <Bud level={bud.level} mood={bud.mood} outfits={bud.outfits} hug="behind" className={cn(place, "-z-10")} />}
         {first}
         {bud && <Bud level={bud.level} mood={bud.mood} hug="front" className={cn(place, "pointer-events-none")} />}
       </span>

@@ -11,7 +11,7 @@ const CHEER_MS = 2500;
 /** The student's own Bud, or null until it has loaded. Cheers when something is earned, or when asked to. */
 export function useBud() {
   const { data: rewards } = useQuery(rewardsQuery);
-  const { outfit } = useLook();
+  const { outfits } = useLook();
   const [cheer, setCheer] = useState<{ touched: boolean } | null>(null);
   useEffect(() => onCelebrate(() => setCheer({ touched: false })), []);
   useEffect(() => {
@@ -24,7 +24,7 @@ export function useBud() {
   return {
     level: levelOf(rewards.xp).level,
     mood: cheer ? ("cheering" as const) : mood,
-    outfit,
+    outfits,
     message,
     touched: cheer?.touched ?? false,
     touch: () => setCheer({ touched: true }),

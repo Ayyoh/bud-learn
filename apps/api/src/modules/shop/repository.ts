@@ -12,7 +12,7 @@ export function createShopRepository(db: Database) {
     );
   async function look(userId: string, from: Reader = db): Promise<Look> {
     const [row] = await from
-      .select({ border: studentLook.border, banner: studentLook.banner, outfit: studentLook.outfit })
+      .select({ border: studentLook.border, banner: studentLook.banner, outfits: studentLook.outfits })
       .from(studentLook)
       .where(eq(studentLook.userId, userId));
     return row ?? PLAIN_LOOK;

@@ -24,7 +24,7 @@ export const banners = [
   { key: "party", name: "Party", price: 350 },
 ] as const;
 
-/** For Bud. */
+/** For Bud, who can wear any of them together. */
 export const outfits = [
   { key: "bow_tie", name: "Bow tie", price: 50 },
   { key: "glasses", name: "Glasses", price: 80 },
@@ -44,18 +44,17 @@ export type ItemKey = BorderKey | BannerKey | OutfitKey;
 
 const keysOf = <Key extends string>(items: readonly { key: Key }[]) => z.enum(items.map(({ key }) => key));
 
-/** What the student wears. Null is the plain look everyone starts with. */
+/** What the student and Bud wear. Null is the plain look everyone starts with. */
 export const lookSchema = z.object({
   border: keysOf<BorderKey>(borders).nullable(),
   banner: keysOf<BannerKey | typeof OWN_BANNER>([...banners, { key: OWN_BANNER }]).nullable(),
-  outfit: keysOf<OutfitKey>(outfits).nullable(),
+  outfits: z.array(keysOf<OutfitKey>(outfits)).max(outfits.length),
 });
 export type Look = z.infer<typeof lookSchema>;
-export type LookPart = keyof Look;
-export const PLAIN_LOOK: Look = { border: null, banner: null, outfit: null };
+export const PLAIN_LOOK: Look = { border: null, banner: null, outfits: [] };
 
 export interface ShopItem {
-  part: LookPart;
+  part: "border" | "banner" | "outfit";
   key: ItemKey;
   name: string;
   price: number;

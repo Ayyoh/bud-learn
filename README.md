@@ -115,7 +115,7 @@ Website:
 
 - `modules/shop` sells borders, banners and outfits for Bud. The items and prices are in `packages/contracts/src/shop.ts`,
   and `apps/web/src/features/look` draws them. A new item needs a line in the first and a drawing in the second; types
-  fail until both are there.
+  fail until both are there. Bud can wear all outfits at once: they are drawn in the order of that file, and hats stack.
 - Buying takes the coins and hands over the item in one transaction, under the student's lock, so coins never go below
   zero and nothing is paid for twice. Anything else that costs coins calls `rewards.spend` the same way.
 - `modules/pictures` keeps the student's own profile picture and banner in file storage. The server crops each to a small

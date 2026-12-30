@@ -1,4 +1,4 @@
-import { type ItemKey, type Look, OWN_BANNER, shopItems, type Wardrobe } from "@budlearn/contracts";
+import { type ItemKey, type Look, OWN_BANNER, type OutfitKey, shopItems, type Wardrobe } from "@budlearn/contracts";
 import { AppError, notFound } from "../../core/errors.ts";
 import type { Database } from "../../infra/db/client.ts";
 import type { RewardService } from "../rewards/index.ts";
@@ -22,18 +22,20 @@ export function createShopService({ db, shop, rewards }: ShopDependencies) {
       await db.transaction(async (tx) => {
         if (!(await shop.addItem(tx, userId, key))) return;
         await rewards.spend(tx, userId, item.price);
-        await shop.saveLook(userId, { [item.part]: key }, tx);
         await rewards.unlockReached(tx, userId);
+        const worn = item.part === "outfit" ? await shop.look(userId, tx) : null;
+        await shop.saveLook(userId, worn ? { outfits: [...worn.outfits, key as OutfitKey] } : { [item.part]: key }, tx);
       });
       return shop.wardrobe(userId);
     },
 
     async wear(userId: string, look: Look): Promise<Wardrobe> {
       const owned = new Set<string>(await shop.owned(userId));
-      if (Object.values(look).some((key) => key !== null && key !== OWN_BANNER && !owned.has(key))) {
+      const worn = [look.border, look.banner, ...look.outfits];
+      if (worn.some((key) => key !== null && key !== OWN_BANNER && !owned.has(key))) {
         throw new AppError("bad_request", "You can only wear what you own.");
       }
-      await shop.saveLook(userId, look);
+      await shop.saveLook(userId, { ...look, outfits: [...new Set(look.outfits)] });
       return shop.wardrobe(userId);
     },
 

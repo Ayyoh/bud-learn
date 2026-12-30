@@ -46,7 +46,7 @@ export function Celebrations() {
 function Celebration({ gains: { xp, coins, highlights }, onClose }: { gains: Gains; onClose: () => void }) {
   const [paused, setPaused] = useState(false);
   const { data: rewards } = useQuery({ ...rewardsQuery, enabled: false });
-  const { outfit } = useLook();
+  const { outfits } = useLook();
   const close = useEffectEvent(onClose);
   useEffect(() => {
     if (paused) return;
@@ -61,7 +61,7 @@ function Celebration({ gains: { xp, coins, highlights }, onClose }: { gains: Gai
     >
       {highlights.some(({ kind }) => kind !== "quest") && <Confetti />}
       <div className="flex items-center gap-3 rounded-xl border bg-popover p-4 pr-11 text-popover-foreground shadow-xl">
-        <Bud level={levelOf(rewards?.xp ?? 0).level} mood="cheering" outfit={outfit} className="h-18" />
+        <Bud level={levelOf(rewards?.xp ?? 0).level} mood="cheering" outfits={outfits} className="h-18" />
         <div className="min-w-0">
           {highlights.length > 0 && (
             <ul className="mb-2 space-y-1.5">

@@ -10,7 +10,7 @@ function growthMessage(level: number): string {
 export function BudGreeting() {
   const bud = useBud();
   if (!bud) return null;
-  const { level, mood, outfit, message, touched, touch } = bud;
+  const { level, mood, outfits, message, touched, touch } = bud;
   return (
     <div className="flex items-center gap-3">
       <button
@@ -19,7 +19,7 @@ export function BudGreeting() {
         onClick={touch}
         className="shrink-0 cursor-pointer rounded-xl pt-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <Bud level={level} mood={mood} outfit={outfit} className="h-28" />
+        <Bud level={level} mood={mood} outfits={outfits} className="h-28" />
       </button>
       <p
         role="status"

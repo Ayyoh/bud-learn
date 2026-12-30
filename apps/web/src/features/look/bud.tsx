@@ -66,12 +66,38 @@ const growth: { from: number; name: string; drawing: ReactNode }[] = [
 export const growthAt = (level: number) => growth.findLast(({ from }) => level >= from) ?? growth[0];
 export const nextGrowth = (level: number) => growth.find(({ from }) => level < from);
 
-/** Bud's head tops out at y = 70, its eyes are at 98 and its neck at 121. A hat lifts what grows on Bud's head to its top. */
-const outfits: Record<OutfitKey, { lift?: number; drawing: ReactNode }> = {
+interface Outfit {
+  drawing: ReactNode;
+  /** Only for hats. */
+  hat?: {
+    /** How far it lifts what grows on Bud's head. */
+    lift: number;
+    /** Where the next hat goes when they are stacked: how much higher, and how large. */
+    next: { up: number; scale: number };
+  };
+}
+
+/** Where hats sit on Bud's head. */
+const HEAD = 72;
+
+/**
+ * Bud's head tops out at y = 70, its eyes are at 98 and its neck at 121. Whatever is worn is drawn in this order, so later
+ * ones cover earlier ones, and hats are stacked from the first to the last.
+ */
+const outfits: Record<OutfitKey, Outfit> = {
+  scarf: {
+    drawing: (
+      <>
+        <path d="M25 116c18 12 52 12 70 0l2 10c-20 13-54 13-74 0z" fill="#e5484d" />
+        <path d="M76 126l12-3 5 21-13 3z" fill="#c93a40" />
+        <path d="M37 121l-1 10M52 125v10M68 125v10M83 121l1 9M79 139l13-3" stroke="#ffd9d9" strokeWidth="3" />
+      </>
+    ),
+  },
   bow_tie: {
     drawing: (
       <>
-        <path d="M60 124L43 115v18zM60 124l17-9v18z" fill="#e5484d" />
+        <path d="M60 124L43 115v18zM60 124l17-9v18z" fill="#e5484d" stroke="#8f1f27" strokeWidth="1.5" strokeLinejoin="round" />
         <circle cx="60" cy="124" r="4.5" fill="#b62f35" />
       </>
     ),
@@ -85,15 +111,6 @@ const outfits: Record<OutfitKey, { lift?: number; drawing: ReactNode }> = {
       </g>
     ),
   },
-  scarf: {
-    drawing: (
-      <>
-        <path d="M25 116c18 12 52 12 70 0l2 10c-20 13-54 13-74 0z" fill="#e5484d" />
-        <path d="M76 126l12-3 5 21-13 3z" fill="#c93a40" />
-        <path d="M37 121l-1 10M52 125v10M68 125v10M83 121l1 9M79 139l13-3" stroke="#ffd9d9" strokeWidth="3" />
-      </>
-    ),
-  },
   headphones: {
     drawing: (
       <>
@@ -104,7 +121,7 @@ const outfits: Record<OutfitKey, { lift?: number; drawing: ReactNode }> = {
     ),
   },
   cap: {
-    lift: 17,
+    hat: { lift: 17, next: { up: 20, scale: 1 } },
     drawing: (
       <>
         <path d="M37 66h46v13c-14 7-32 7-46 0z" fill="#2b2b38" />
@@ -115,7 +132,8 @@ const outfits: Record<OutfitKey, { lift?: number; drawing: ReactNode }> = {
     ),
   },
   wizard_hat: {
-    lift: 39,
+    // The next one goes around its tip.
+    hat: { lift: 39, next: { up: 33, scale: 0.45 } },
     drawing: (
       <>
         <path d="M34 76C46 62 52 44 60 30c8 14 14 32 26 46z" fill="#4c3fb0" />
@@ -126,7 +144,7 @@ const outfits: Record<OutfitKey, { lift?: number; drawing: ReactNode }> = {
     ),
   },
   crown: {
-    lift: 11,
+    hat: { lift: 11, next: { up: 14, scale: 0.8 } },
     drawing: (
       <>
         <path d="M36 77l-4-27 15 12 13-17 13 17 15-12-4 27c-15 5-33 5-48 0z" fill="#f7c33f" />
@@ -138,6 +156,26 @@ const outfits: Record<OutfitKey, { lift?: number; drawing: ReactNode }> = {
     ),
   },
 };
+
+/** Everything worn together, and where that leaves what grows on Bud's head. */
+function dress(worn: readonly OutfitKey[]) {
+  const keys = (Object.keys(outfits) as OutfitKey[]).filter((key) => worn.includes(key));
+  let [seat, scale, top] = [HEAD, 1, HEAD];
+  const clothes = keys.map((key) => {
+    const { hat, drawing } = outfits[key];
+    if (!hat) return <g key={key}>{drawing}</g>;
+    const place = `translate(60 ${seat}) scale(${scale}) translate(-60 ${-HEAD})`;
+    top = seat - hat.lift * scale;
+    seat -= hat.next.up * scale;
+    scale *= hat.next.scale;
+    return (
+      <g key={key} transform={place}>
+        {drawing}
+      </g>
+    );
+  });
+  return { keys, clothes, growthPlace: `translate(60 ${top}) scale(${keys.includes("wizard_hat") ? 0.7 : 1})` };
+}
 
 function Face({ mood }: { mood: Mood }) {
   if (mood === "sleepy") {
@@ -180,7 +218,7 @@ function Face({ mood }: { mood: Mood }) {
 interface BudProps {
   level: number;
   mood?: Mood;
-  outfit?: OutfitKey | null;
+  outfits?: readonly OutfitKey[];
   holding?: Holding | null;
   /**
    * Leans to the right with both arms around what is there. Takes two drawings in the same place, so one arm can go
@@ -200,8 +238,7 @@ const HUG_BEHIND = "M84 108Q104 92 126 104";
 const HUG_FRONT = "M82 124Q106 137 130 126";
 
 /** The student's companion. It grows with their level. */
-export function Bud({ level, mood = "awake", outfit = null, holding = null, hug, className }: BudProps) {
-  const worn = outfit && outfits[outfit];
+export function Bud({ level, mood = "awake", outfits: worn = [], holding = null, hug, className }: BudProps) {
   const cheering = mood === "cheering";
   const movement = cheering ? "motion-safe:animate-hop" : "origin-[60px_146px] motion-safe:animate-breathe";
   if (hug === "front") {
@@ -217,19 +254,20 @@ export function Bud({ level, mood = "awake", outfit = null, holding = null, hug,
       </svg>
     );
   }
+  const { keys, clothes, growthPlace } = dress(worn);
   const [leftArm, rightArm] = cheering ? arms.up : arms.down;
   return (
     <svg
       viewBox="0 0 120 152"
       aria-hidden
       data-mood={mood}
-      data-outfit={outfit ?? "none"}
+      data-outfits={keys.join(" ")}
       className={cn("shrink-0 overflow-visible", className)}
     >
       <ellipse cx="60" cy="146" rx="31" ry="4" fill="currentColor" opacity="0.12" />
       <g className={movement}>
         <g transform={hug && "rotate(4 60 146)"}>
-          <g transform={`translate(60 ${72 - (worn?.lift ?? 0)})${outfit === "wizard_hat" ? " scale(0.7)" : ""}`}>
+          <g transform={growthPlace}>
             <g transform={mood === "sleepy" ? "rotate(18)" : undefined}>{growthAt(level)?.drawing}</g>
           </g>
           {hug ? (
@@ -244,7 +282,7 @@ export function Bud({ level, mood = "awake", outfit = null, holding = null, hug,
           <circle cx="34" cy="108" r="5.5" fill="#f5a3a3" opacity="0.7" />
           <circle cx="86" cy="108" r="5.5" fill="#f5a3a3" opacity="0.7" />
           <Face mood={hug && mood !== "sleepy" ? "cheering" : mood} />
-          {worn?.drawing}
+          {clothes}
           {holding && <g transform={cheering ? "translate(112 74)" : "translate(108 116)"}>{holdings[holding]}</g>}
           {hug && (
             <path

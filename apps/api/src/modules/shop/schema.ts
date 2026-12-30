@@ -1,5 +1,5 @@
 import type { ItemKey, Look } from "@budlearn/contracts";
-import { pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
+import { jsonb, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core";
 import { ownerId } from "../../infra/db/owner.ts";
 
 export const ownedItem = pgTable(
@@ -17,5 +17,6 @@ export const studentLook = pgTable("student_look", {
   userId: ownerId().primaryKey(),
   border: text("border").$type<Look["border"]>(),
   banner: text("banner").$type<Look["banner"]>(),
-  outfit: text("outfit").$type<Look["outfit"]>(),
+  /** Bud can wear any number of them together. */
+  outfits: jsonb("outfits").$type<Look["outfits"]>().notNull().default([]),
 });

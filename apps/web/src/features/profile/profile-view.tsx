@@ -112,7 +112,7 @@ function Header({ card: { name, joinedAt, look, pictures, level: shownLevel }, o
         )}
       </div>
       {/* How Bud has grown would give a hidden level away. */}
-      <Bud level={progress?.level ?? 1} mood="happy" outfit={look.outfit} className="absolute right-4 bottom-3 h-28 sm:right-8 sm:h-36" />
+      <Bud level={progress?.level ?? 1} mood="happy" outfits={look.outfits} className="absolute right-4 bottom-3 h-28 sm:right-8 sm:h-36" />
     </header>
   );
 }

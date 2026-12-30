@@ -2,9 +2,9 @@ import {
   type BannerKey,
   type BorderKey,
   FREEZE_PRICE,
+  type ItemKey,
   levelOf,
   type Look,
-  type LookPart,
   MAX_FREEZES,
   OWN_BANNER,
   type OutfitKey,
@@ -27,11 +27,23 @@ import { timeZone } from "@/lib/days";
 import { cn } from "@/lib/utils";
 import { PurchaseDialog } from "./purchase-dialog";
 
-const sections: { part: LookPart; title: string; description: string }[] = [
-  { part: "outfit", title: "Outfits for Bud", description: "Bud wears them everywhere." },
+const sections: { part: ShopItem["part"]; title: string; description: string }[] = [
+  { part: "outfit", title: "Outfits for Bud", description: "Bud wears them everywhere, as many at once as you like." },
   { part: "border", title: "Avatar borders", description: "Drawn around your avatar." },
   { part: "banner", title: "Profile banners", description: "Across the top of your profile." },
 ];
+
+type Wearable = Pick<ShopItem, "part"> & { key: ItemKey | typeof OWN_BANNER };
+
+const wears = (look: Look, { part, key }: Wearable) =>
+  part === "outfit" ? look.outfits.some((outfit) => outfit === key) : look[part] === key;
+
+/** The look with this put on. Outfits go together, while a border or banner replaces the one before. */
+const putOn = (look: Look, { part, key }: Wearable): Look =>
+  part === "outfit" ? { ...look, outfits: [...look.outfits, key as OutfitKey] } : { ...look, [part]: key };
+
+const takeOff = (look: Look, { part, key }: Wearable): Look =>
+  part === "outfit" ? { ...look, outfits: look.outfits.filter((outfit) => outfit !== key) } : { ...look, [part]: null };
 
 export function ShopPage() {
   const rewards = useQuery(rewardsQuery);
@@ -70,15 +82,15 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
   const { freezes } = rewards.streak;
   const pictures = usePictures();
 
-  function wearButton(itemName: string, part: LookPart, key: Look[LookPart]) {
-    const worn = look[part] === key;
+  function wearButton(itemName: string, item: Wearable) {
+    const worn = wears(look, item);
     return (
       <Button
         size="sm"
         variant={worn ? "secondary" : "default"}
         aria-label={`${worn ? "Take off" : "Wear"} ${itemName}`}
         disabled={wear.isPending}
-        onClick={() => wear.mutate({ ...look, [part]: worn ? null : key })}
+        onClick={() => wear.mutate(worn ? takeOff(look, item) : putOn(look, item))}
       >
         {worn ? "Take off" : "Wear"}
       </Button>
@@ -128,11 +140,11 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
             {shopItems
               .filter((item) => item.part === part)
               .map((item) => {
-                const worn = look[part] === item.key;
+                const worn = wears(look, item);
                 return (
                   <Card key={item.key} name={item.name} worn={worn} picture={<Picture item={item} name={name} level={level} />}>
                     {owned.includes(item.key) ? (
-                      wearButton(item.name, part, item.key)
+                      wearButton(item.name, item)
                     ) : (
                       <PurchaseDialog
                         name={item.name}
@@ -140,7 +152,7 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
                         price={item.price}
                         coins={rewards.coins}
                         buy={async () => show(await api.buyItem(item.key))}
-                        preview={<Preview name={name} level={level} look={{ ...look, [part]: item.key }} />}
+                        preview={<Preview name={name} level={level} look={putOn(look, item)} />}
                       />
                     )}
                   </Card>
@@ -156,7 +168,7 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
                   <PictureButton kind="banner" variant="outline" size="sm">
                     {pictures.banner ? "Change" : "Upload, free"}
                   </PictureButton>
-                  {pictures.banner && wearButton("Your own picture", "banner", OWN_BANNER)}
+                  {pictures.banner && wearButton("Your own picture", { part: "banner", key: OWN_BANNER })}
                 </div>
               </Card>
             )}
@@ -197,7 +209,7 @@ function Preview({ name, level, look }: { name: string; level: number; look: Loo
         <Avatar name={name} border={look.border} picture={pictures.avatar} className="-mt-8 size-18 text-xl ring-4 ring-card" />
         <p className="min-w-0 flex-1 truncate pr-24 font-medium">{name}</p>
       </div>
-      <Bud level={level} mood="happy" outfit={look.outfit} className="absolute right-4 bottom-2 h-26" />
+      <Bud level={level} mood="happy" outfits={look.outfits} className="absolute right-4 bottom-2 h-26" />
     </div>
   );
 }
@@ -210,7 +222,7 @@ function Picture({ item: { part, key }, name, level }: { item: ShopItem; name: s
       {part === "border" ? (
         <Avatar name={name} border={key as BorderKey} picture={pictures.avatar} className="mb-4 size-20 text-2xl" />
       ) : (
-        <Bud level={level} mood="happy" outfit={key as OutfitKey} className="h-24" />
+        <Bud level={level} mood="happy" outfits={[key as OutfitKey]} className="h-24" />
       )}
     </div>
   );

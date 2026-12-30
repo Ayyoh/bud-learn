@@ -1,0 +1,1 @@
+ALTER TABLE "student_look" DROP COLUMN "outfit";

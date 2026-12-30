@@ -25,8 +25,8 @@ it("asks before spending, buys with one id however often it is tried, and change
   const user = userEvent.setup();
   const getRewards = vi.spyOn(api, "getRewards").mockResolvedValue(rewards(130));
   vi.spyOn(api, "getCurrentUser").mockResolvedValue({ id: "1", name: "Ana", email: "a@b.c", createdAt: "2026-01-01T00:00:00.000Z" });
-  vi.spyOn(api, "getWardrobe").mockResolvedValue({ owned: ["ink"], look: PLAIN_LOOK });
-  const bought: Wardrobe = { owned: ["ink", "glasses"], look: { ...PLAIN_LOOK, outfit: "glasses" } };
+  vi.spyOn(api, "getWardrobe").mockResolvedValue({ owned: ["ink", "crown"], look: PLAIN_LOOK });
+  const bought: Wardrobe = { owned: ["ink", "crown", "glasses"], look: { ...PLAIN_LOOK, outfits: ["glasses"] } };
   const buyItem = vi.spyOn(api, "buyItem").mockResolvedValue(bought);
   const buyFreeze = vi.spyOn(api, "buyFreeze").mockRejectedValueOnce(new ApiError(409, "conflict", "You need 5 more coins.")).mockResolvedValue(null as never);
   const saveLook = vi.spyOn(api, "saveLook").mockImplementation(async (look) => ({ ...bought, look }));
@@ -52,12 +52,14 @@ it("asks before spending, buys with one id however often it is tried, and change
   await user.click(screen.getByRole("button", { name: "Buy for 80 coins" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(buyItem.mock.calls[0]?.[0]).toBe("glasses");
-  expect(worn()?.querySelector('[data-outfit="glasses"]')).toBeTruthy();
+  expect(worn()?.querySelector('[data-outfits="glasses"]')).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "Wear Double ring" }));
   await waitFor(() => expect(worn()?.querySelector('[data-border="ink"]')).toBeTruthy());
+  await user.click(screen.getByRole("button", { name: "Wear Crown" }));
+  await waitFor(() => expect(worn()?.querySelector('[data-outfits="glasses crown"]')).toBeTruthy());
   await user.click(screen.getByRole("button", { name: "Take off Glasses" }));
-  await waitFor(() => expect(saveLook.mock.lastCall?.[0]).toEqual({ ...PLAIN_LOOK, border: "ink" }));
+  await waitFor(() => expect(saveLook.mock.lastCall?.[0]).toEqual({ ...PLAIN_LOOK, border: "ink", outfits: ["crown"] }));
 
   await user.click(screen.getByRole("button", { name: "Streak freeze, 100 coins" }));
   await user.click(screen.getByRole("button", { name: "Buy for 100 coins" }));

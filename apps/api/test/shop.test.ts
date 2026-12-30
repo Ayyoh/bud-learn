@@ -1,4 +1,4 @@
-import { addDays, banners, DEFAULT_PRIVACY, FREEZE_PRICE, MAX_FREEZES, PLAIN_LOOK, profileCardSchema, rewardsSchema, wardrobeSchema } from "@budlearn/contracts";
+import { addDays, banners, DEFAULT_PRIVACY, FREEZE_PRICE, MAX_FREEZES, outfits, PLAIN_LOOK, profileCardSchema, rewardsSchema, wardrobeSchema } from "@budlearn/contracts";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { dayIn } from "../src/core/days.ts";
@@ -174,4 +174,21 @@ it("unlocks achievements for collecting, for coins earned however they are spent
   expect(after.keys).not.toContain("all_outfits");
   expect(after.coins).toBe(2100 + 50 - banners.reduce((sum, { price }) => sum + price, 0));
   expect((await have()).coins).toBe(after.coins);
+});
+
+it("lets Bud wear every outfit at once, each of them once and only when owned", async () => {
+  const { as } = await join(ana, 5000);
+  const all = outfits.map(({ key }) => key);
+  const wear = (worn: string[]) => as("PUT", "/api/wardrobe/look", { ...PLAIN_LOOK, outfits: worn });
+  for (const item of all.slice(1)) await as("POST", "/api/wardrobe/items", { item });
+  expect((await getWardrobe(as)).look.outfits).toEqual(all.slice(1));
+  expect((await wear(all)).status).toBe(400);
+  await as("POST", "/api/wardrobe/items", { item: all[0] });
+  expect((await wear(all)).status).toBe(200);
+  expect((await getWardrobe(as)).look.outfits).toEqual(all);
+  // Buying again doesn't put it on twice, and neither does asking for it twice.
+  await as("POST", "/api/wardrobe/items", { item: all[0] });
+  expect((await getWardrobe(as)).look.outfits).toEqual(all);
+  await wear(["crown", "crown", "glasses"]);
+  expect((await getWardrobe(as)).look.outfits).toEqual(["crown", "glasses"]);
 });
