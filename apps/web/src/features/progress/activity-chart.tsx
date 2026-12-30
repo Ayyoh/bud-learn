@@ -1,6 +1,7 @@
 import type { Progress } from "@budlearn/contracts";
 import { type KeyboardEvent, useState } from "react";
-import { formatDay, plural } from "@/lib/days";
+import { formatDay } from "@/lib/days";
+import { plural } from "@/lib/text";
 import { cn } from "@/lib/utils";
 
 type Day = Progress["days"][number];

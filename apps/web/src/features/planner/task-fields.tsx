@@ -3,7 +3,7 @@ import { useId } from "react";
 import { FormField } from "@/components/form-field";
 import { NativeSelect } from "@/components/native-select";
 import { Label } from "@/components/ui/label";
-import { TopicSelect } from "@/features/study/topic-select";
+import { TopicSelect } from "@/features/subjects";
 
 export const activityNames: Record<PlanActivity, string> = {
   study: "Study",

@@ -1,4 +1,4 @@
-import type { Difficulty, QuestionType, Verdict } from "@budlearn/contracts";
+import type { QuestionType, Verdict } from "@budlearn/contracts";
 
 export const typeLabels: Record<QuestionType, string> = {
   multiple_choice: "Multiple choice",
@@ -6,7 +6,6 @@ export const typeLabels: Record<QuestionType, string> = {
   identification: "Identification",
   short_answer: "Short answer",
 };
-export const difficultyLabels: Record<Difficulty, string> = { easy: "Easy", medium: "Medium", hard: "Hard" };
 export const verdictLabels: Record<Verdict, string> = {
   correct: "Correct",
   partial: "Partly correct",

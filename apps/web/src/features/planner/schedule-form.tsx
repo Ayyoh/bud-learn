@@ -9,13 +9,14 @@ import {
 } from "@budlearn/contracts";
 import { Plus, X } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { Choices } from "@/components/choices";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Choices } from "@/features/study/choices";
 import { api } from "@/lib/api";
-import { plural, timeZone } from "@/lib/days";
+import { timeZone } from "@/lib/days";
+import { plural } from "@/lib/text";
 import { useCalendarChange } from "./queries";
 import { newTask, TaskFields } from "./task-fields";
 import type { DateRange } from "./use-date-drag";

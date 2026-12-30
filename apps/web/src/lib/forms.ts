@@ -30,8 +30,15 @@ export function useSavedForm<T extends object>(key: string, initial: () => T, is
   return { value, save, clear };
 }
 
-interface Problem {
+interface ValidationError {
   issues: readonly { path: readonly PropertyKey[]; message: string }[];
+}
+
+/** The first problem for each field, in form order. */
+export function fieldErrors(error: ValidationError): Record<string, string> {
+  const errors: Record<string, string> = {};
+  for (const issue of error.issues) errors[String(issue.path[0])] ??= issue.message;
+  return errors;
 }
 
 /** Shows the first thing wrong with a form next to the field it belongs to, and moves there. */
@@ -44,7 +51,7 @@ export function useFirstIssue() {
   }, [issue]);
   return {
     form,
-    show(problem: Problem | undefined) {
+    show(problem: ValidationError | undefined) {
       const first = problem?.issues[0];
       setIssue(first && { path: first.path.join("."), message: first.message });
     },

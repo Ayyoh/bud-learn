@@ -1,14 +1,13 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Layers, MessageCircle } from "lucide-react";
-import { Loading, LoadError } from "@/components/query-state";
+import { EmptyNote } from "@/components/empty-note";
+import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
-import { currentUserQuery } from "@/features/auth/current-user";
-import { decksQuery } from "@/features/flashcards/queries";
-import { calendarQuery } from "@/features/planner/queries";
-import { TaskList } from "@/features/planner/task-list";
-import { ConversationLinks } from "@/features/tutor/conversation-links";
-import { conversationsQuery } from "@/features/tutor/queries";
+import { currentUserQuery } from "@/features/auth";
+import { decksQuery } from "@/features/flashcards";
+import { calendarQuery, TaskList } from "@/features/planner";
+import { ConversationLinks, conversationsQuery } from "@/features/tutor";
 import { localToday } from "@/lib/days";
 
 const RECENT_COUNT = 5;
@@ -61,9 +60,7 @@ function Home() {
               <ConversationLinks conversations={conversations.slice(0, RECENT_COUNT)} />
             </div>
           ) : (
-            <p className="rounded-xl border border-dashed px-6 py-12 text-center text-sm text-muted-foreground">
-              Your chats with the tutor will appear here.
-            </p>
+            <EmptyNote>Your chats with the tutor will appear here.</EmptyNote>
           )
         ) : isError ? (
           <LoadError message="Couldn't load your chats." onRetry={() => void refetch()} />

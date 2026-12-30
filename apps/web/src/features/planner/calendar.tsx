@@ -1,8 +1,9 @@
 import { type Calendar as CalendarData, type Note, weekdayOf } from "@budlearn/contracts";
-import { formatDay, plural } from "@/lib/days";
+import { formatDay } from "@/lib/days";
+import { plural } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { scheduleColor } from "./colors";
-import { barsFor, monthOf, type Month, weeksOf } from "./month";
+import { barsFor, type Month, monthOf, weeksOf } from "./month";
 import { type DateRange, useDateDrag } from "./use-date-drag";
 
 const LANES_SHOWN = 2;

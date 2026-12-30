@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { Logo } from "@/components/logo";
-import { currentUserQuery } from "@/features/auth/current-user";
+import { currentUserQuery } from "@/features/auth";
 import { safeRedirectPath } from "@/lib/redirect";
 
 export const Route = createFileRoute("/_guest")({

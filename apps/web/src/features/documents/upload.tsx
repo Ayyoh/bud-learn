@@ -1,10 +1,10 @@
-import { ApiError } from "@budlearn/api-client";
 import { DOCUMENT_EXTENSIONS, DOCUMENT_MAX_BYTES } from "@budlearn/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { documentsQuery } from "./queries";
 
@@ -31,7 +31,7 @@ export function Upload() {
             await api.uploadDocument(file);
             await queryClient.invalidateQueries({ queryKey: documentsQuery.queryKey });
           } catch (error) {
-            problem = error instanceof ApiError ? error.message : "Couldn't upload it. Check your connection and try again.";
+            problem = errorMessage(error, "Couldn't upload it. Check your connection and try again.");
           }
         }
         if (problem) problems.push(`${file.name}: ${problem}`);

@@ -1,10 +1,10 @@
-import { ApiError } from "@budlearn/api-client";
 import { newNameSchema } from "@budlearn/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { errorMessage } from "@/lib/errors";
 import { subjectsQuery } from "./queries";
 
 interface AddFormProps {
@@ -39,7 +39,7 @@ export function AddForm({ label, placeholder = label, autoFocus, onAdd, onAdded 
   }
 
   const problem =
-    invalid ?? (add.error && (add.error instanceof ApiError ? add.error.message : "Couldn't add it. Try again."));
+    invalid ?? (add.error && errorMessage(add.error, "Couldn't add it. Try again."));
   return (
     <form noValidate onSubmit={handleSubmit}>
       <div className="flex gap-2">

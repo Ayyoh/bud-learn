@@ -3,7 +3,7 @@ import { useChat } from "@ai-sdk/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DefaultChatTransport, type UIMessage } from "ai";
 import { useEffect, useRef } from "react";
-import { subjectsQuery } from "@/features/subjects/queries";
+import { subjectsQuery } from "@/features/subjects";
 import { conversationsQuery } from "./queries";
 
 export type ChatMessage = UIMessage<{ sources?: Source[] }>;

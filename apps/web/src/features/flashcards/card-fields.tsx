@@ -3,7 +3,7 @@ import { useId } from "react";
 import { NativeSelect } from "@/components/native-select";
 import { TextAreaField } from "@/components/text-area-field";
 import { Label } from "@/components/ui/label";
-import { difficultyLabels } from "@/features/quizzes/labels";
+import { difficultyLabels } from "@/features/study";
 
 export const blankCard = (): CardInput => ({ front: "", back: "", difficulty: "medium" });
 

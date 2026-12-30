@@ -1,6 +1,6 @@
 import type { Calendar } from "@budlearn/contracts";
 import { keepPreviousData, type QueryClient, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
-import { subjectsQuery } from "@/features/subjects/queries";
+import { subjectsQuery } from "@/features/subjects";
 import { api } from "@/lib/api";
 import { timeZone } from "@/lib/days";
 

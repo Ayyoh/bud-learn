@@ -1,11 +1,10 @@
-import { ApiError } from "@budlearn/api-client";
 import { type CardInput, cardInputSchema } from "@budlearn/contracts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { useFirstIssue } from "@/features/study/own-form";
+import { errorMessage } from "@/lib/errors";
+import { useFirstIssue } from "@/lib/forms";
 import { blankCard, CardFields } from "./card-fields";
-import { decksQuery } from "./queries";
+import { useSaveCard } from "./queries";
 
 interface CardFormProps {
   label: string;
@@ -17,20 +16,13 @@ interface CardFormProps {
 
 /** Adds one card to a deck, or edits one. */
 export function CardForm({ label, initial = blankCard(), save, onSaved, onCancel }: CardFormProps) {
-  const queryClient = useQueryClient();
   const [card, setCard] = useState<CardInput>(() => ({
     front: initial.front,
     back: initial.back,
     difficulty: initial.difficulty,
   }));
   const issue = useFirstIssue();
-  const saving = useMutation({
-    mutationFn: save,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: decksQuery.queryKey });
-      onSaved();
-    },
-  });
+  const saving = useSaveCard(save, onSaved);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -51,7 +43,7 @@ export function CardForm({ label, initial = blankCard(), save, onSaved, onCancel
       <CardFields autoFocus card={card} onChange={setCard} errorFor={issue.at} />
       {saving.error && (
         <p role="alert" className="text-sm text-destructive">
-          {saving.error instanceof ApiError ? saving.error.message : "Couldn't save the card. Try again."}
+          {errorMessage(saving.error, "Couldn't save the card. Try again.")}
         </p>
       )}
       <div className="flex gap-2">

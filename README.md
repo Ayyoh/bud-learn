@@ -31,13 +31,18 @@ After pulling changes, run `pnpm install`, `pnpm env:init` (adds new settings, k
 ## Structure
 
 - `apps/web`: React website
+  - `features/`: one folder per feature, with its pages, forms and data
+  - `app/`: the frame around every page: the sidebar, and the tools that stay open between pages
+  - `components/`, `lib/`: what features share. Nothing here knows about a feature.
+  - `routes/`: one small file per address, which picks the page to show. Home and Settings bring several features
+    together, so they are written here.
 - `apps/api`: Hono API. `server.ts` answers requests. `worker.ts` is a second process for slow work, such as reading
   documents and writing quizzes. Both run the features listed in `features.ts`.
   - `modules/`: one folder per feature
   - `core/`: what features share: the `Feature` and `Platform` types, errors and dates
   - `http/`, `infra/`, `ai/`: web requests, the database, file storage and background work, and the AI provider
 - `packages/contracts`: Zod schemas shared by the API and its clients
-- `packages/api-client`: typed API client, for the website now and mobile later
+- `packages/api-client`: typed API client, for the website now and mobile later. One file per server module.
 
 The browser sends API requests to `/api` on the website's own address. Vite forwards them in development; a production
 web server needs the same rule. The API runs with `pnpm --filter @budlearn/api start` and reads its settings from
@@ -45,7 +50,9 @@ environment variables.
 
 ## Adding a feature
 
-1. Add the request and response shapes to `packages/contracts`, and the calls to `packages/api-client`.
+Server:
+
+1. Add the request and response shapes to `packages/contracts`.
 2. Create `apps/api/src/modules/<feature>/` with the files it needs:
 
    | File | Holds |
@@ -66,6 +73,28 @@ environment variables.
 - Limits that parallel requests could slip past use `lockStudent` from `infra/db/locks.ts`.
 - Live updates, such as for chat between friends, don't exist yet. When a feature needs them, the connection belongs in
   `infra/`, passed to features through `Platform` like file storage is.
+
+Website:
+
+1. Add the calls to `packages/api-client/src/features/<feature>.ts`, and list the file in its `index.ts`.
+2. Create `apps/web/src/features/<feature>/`:
+
+   | File | Holds |
+   |---|---|
+   | `queries.ts` | What it loads, and which lists refresh after a change that several places make |
+   | `<name>-page.tsx` | A page. Smaller parts and forms go in files beside it. |
+   | `index.ts` | What pages, the sidebar and other features may use |
+
+3. Add a file to `routes/_app/` for each address, and a line to `app/navigation.ts` to put it in the sidebar.
+
+`features/subjects` is a small example, and `features/quizzes` a full one.
+
+- Features use each other only through `@/features/<feature>`, and only in one direction: if two need each other, the
+  shared part belongs in `components/`, `lib/` or a feature below both, as `study` is for quizzes and flashcards.
+  `pnpm lint` checks the imports, but not the direction.
+- Most folders are named after their server module. The exceptions: `blackboard` saves `drawings`, `planner` includes
+  `notes`, and `profile` shows `statistics`.
+- Deleting a subject or topic reloads everything, so a new feature that shows topics needs nothing extra.
 
 ## The tutor
 

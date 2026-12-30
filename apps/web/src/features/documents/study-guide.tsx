@@ -1,7 +1,7 @@
 import type { DocumentDetail } from "@budlearn/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Markdown } from "@/components/markdown/markdown";
 import { Button } from "@/components/ui/button";
-import { Markdown } from "@/features/tutor/markdown";
 import { api } from "@/lib/api";
 import { documentQuery } from "./queries";
 
