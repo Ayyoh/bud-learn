@@ -6,9 +6,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { routeTree } from "@/routeTree.gen";
-import { budState } from "./bud-greeting";
+import { budState } from "./bud-state";
 import { gainsBetween } from "./gains";
-import { Celebrations, useCollectRewards } from "./index";
+import { celebrate } from "./celebrate";
+import { BudHug, Celebrations, PageBud, useCollectRewards } from "./index";
 import { rewardsQuery } from "./queries";
 
 const rewards = (extra: Partial<Rewards> = {}, done = false): Rewards => ({
@@ -137,4 +138,24 @@ it("gives Bud a mood that fits how studying is going", () => {
   expect(begun.message).toContain("12 XP");
   expect(state(2, week("done", "frozen", "missed")).message).toContain("A freeze saved your streak yesterday.");
   expect(state(3, week("done", "done", "done"), { todayXp: 20 }).mood).toBe("happy");
+});
+
+it("keeps a title readable while Bud hugs it, and stands by other titles", async () => {
+  vi.spyOn(api, "getRewards").mockResolvedValue(before);
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <h1>
+        <BudHug>What are you learning?</BudHug>
+      </h1>
+      <h2>
+        Quizzes
+        <PageBud holding="pencil" />
+      </h2>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(container.querySelectorAll("svg")).toHaveLength(3));
+  expect(screen.getByRole("heading", { level: 1, name: "What are you learning?" })).toBeTruthy();
+  expect(screen.getByRole("heading", { level: 2, name: "Quizzes" })).toBeTruthy();
+  act(() => celebrate({ xp: 10, coins: 0, highlights: [] }));
+  expect(container.querySelectorAll('[data-mood="cheering"]')).toHaveLength(2);
 });

@@ -5,6 +5,7 @@ import { ConfirmDelete } from "@/components/confirm-delete";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Unavailable } from "@/components/unavailable";
+import { PageBud } from "@/features/rewards";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { AddForm } from "./add-form";
@@ -46,7 +47,10 @@ export function SubjectPage({ id }: { id: string }) {
       <div className="mt-3 flex items-start justify-between gap-3">
         <h1 className="flex items-start gap-3 text-2xl font-semibold tracking-tight wrap-anywhere">
           <span aria-hidden className={cn("mt-2.5 size-3 shrink-0 rounded-full", subjectColors(subjects).get(id))} />
-          {subject.name}
+          <span>
+            {subject.name}
+            <PageBud small holding="book" />
+          </span>
         </h1>
         <ConfirmDelete
           title={`Delete ${subject.name}?`}

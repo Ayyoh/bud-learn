@@ -8,6 +8,7 @@ import { Markdown } from "@/components/markdown/markdown";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Unavailable } from "@/components/unavailable";
+import { PageBud } from "@/features/rewards";
 import { difficultyLabels, OriginNote, SetProgress } from "@/features/study";
 import { api } from "@/lib/api";
 import { isNotFound } from "@/lib/errors";
@@ -46,7 +47,10 @@ export function DeckPage({ id }: { id: string }) {
         </Link>
       </Button>
       <div className="mt-3 flex items-start justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{deck.title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
+          {deck.title}
+          <PageBud small holding="cards" />
+        </h1>
         <ConfirmDelete
           title="Delete this deck?"
           description="Its cards and your review history for them will be removed for good."

@@ -6,6 +6,7 @@ import { ConfirmDelete } from "@/components/confirm-delete";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Unavailable } from "@/components/unavailable";
+import { PageBud } from "@/features/rewards";
 import { api } from "@/lib/api";
 import { isNotFound } from "@/lib/errors";
 import { DocumentConversation } from "./conversation";
@@ -41,7 +42,10 @@ export function DocumentPage({ id }: { id: string }) {
           Documents
         </Link>
       </Button>
-      <h1 className="mt-3 text-2xl font-semibold tracking-tight wrap-anywhere">{document.name}</h1>
+      <h1 className="mt-3 text-2xl font-semibold tracking-tight wrap-anywhere">
+        {document.name}
+        <PageBud small holding="page" />
+      </h1>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {document.status === "ready" && (
           <>

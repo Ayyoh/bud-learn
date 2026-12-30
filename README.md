@@ -119,6 +119,8 @@ Website:
 - Buying takes the coins and hands over the item in one transaction, under the student's lock, so coins never go below
   zero and nothing is paid for twice. Anything else that costs coins calls `rewards.spend` the same way.
 - Bud grows with the student's level and has a mood that comes from their real streak.
+- Bud is on every page. A new page puts `<PageBud holding="…" />` inside its `h1`, and what Bud can hold is drawn in
+  `features/look/holdings.tsx`.
 - `modules/showcase` puts a student's profile together for whoever is looking: them, a friend or anyone else. What the
   student hides is left out on the server. Email, documents, chats and weak topics are never part of it.
 - `modules/profile` is something else: what the student tells the tutor about themselves.

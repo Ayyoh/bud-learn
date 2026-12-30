@@ -5,6 +5,7 @@ import { FileText } from "lucide-react";
 import { liftedRow, rowLink, rowList } from "@/components/list-row";
 import { LoadError, Loading } from "@/components/query-state";
 import { SortableList } from "@/components/sortable-list";
+import { PageBud } from "@/features/rewards";
 import { useListOrder } from "@/lib/use-list-order";
 import { documentsQuery } from "./queries";
 import { Upload } from "./upload";
@@ -14,7 +15,10 @@ export function DocumentsPage() {
   const order = useListOrder("documents", documentsQuery.queryKey);
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Documents</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Documents
+        <PageBud holding="page" />
+      </h1>
       <p className="mt-2 mb-8 text-muted-foreground">
         Upload your lessons and notes. The tutor can answer from them and show you where it looked.
       </p>

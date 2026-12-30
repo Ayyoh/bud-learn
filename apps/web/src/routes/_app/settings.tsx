@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { NameForm, SignOut } from "@/features/auth";
 import { LearningForm, PrivacyForm } from "@/features/profile";
+import { PageBud } from "@/features/rewards";
 import { ThemePicker } from "@/features/theme";
 
 export const Route = createFileRoute("/_app/settings")({ component: SettingsPage });
@@ -8,7 +9,10 @@ export const Route = createFileRoute("/_app/settings")({ component: SettingsPage
 function SettingsPage() {
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Settings
+        <PageBud holding="wrench" />
+      </h1>
       <section className="mt-10 max-w-md">
         <h2 className="mb-4 font-medium">Profile</h2>
         <NameForm />

@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
+import { PageBud } from "@/features/rewards";
 import { decksQuery, reviewCardsQuery, useRefreshDecks } from "./queries";
 import { ReviewSession, type SessionResult } from "./review-session";
 
@@ -32,7 +33,10 @@ export function ReviewPage({ deck }: { deck?: string | undefined }) {
           </Link>
         )}
       </Button>
-      <h1 className="mt-3 text-2xl font-semibold tracking-tight">Review</h1>
+      <h1 className="mt-3 text-2xl font-semibold tracking-tight">
+        Review
+        <PageBud small holding="cards" />
+      </h1>
       {result ? (
         <div role="status" className="py-12 text-center">
           <p className="font-medium">

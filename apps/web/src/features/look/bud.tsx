@@ -1,6 +1,7 @@
 import type { OutfitKey } from "@budlearn/contracts";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { type Holding, holdings } from "./holdings";
 
 /** Happy after studying, awake while there is something to do, sleepy after some days away, and cheering when something is earned. */
 export type Mood = "happy" | "awake" | "sleepy" | "cheering";
@@ -180,13 +181,43 @@ interface BudProps {
   level: number;
   mood?: Mood;
   outfit?: OutfitKey | null;
+  holding?: Holding | null;
+  /**
+   * Leans to the right with both arms around what is there. Takes two drawings in the same place, so one arm can go
+   * behind it and the other in front.
+   */
+  hug?: "behind" | "front";
   className?: string;
 }
 
+const arms = {
+  down: ["M27 112c-9 3-15 11-15 20 9 1 17-4 21-12z", "M93 112c9 3 15 11 15 20-9 1-17-4-21-12z"],
+  up: ["M27 108C16 104 10 94 10 84c9 1 18 8 22 17z", "M93 108c11-4 17-14 17-24-9 1-18 8-22 17z"],
+};
+/** Short, round arms around a word, thin enough to read it. The far one goes behind, and its hand comes over the top. */
+const HUG_ARM = "#7cc784";
+const HUG_BEHIND = "M84 108Q104 92 126 104";
+const HUG_FRONT = "M82 124Q106 137 130 126";
+
 /** The student's companion. It grows with their level. */
-export function Bud({ level, mood = "awake", outfit = null, className }: BudProps) {
+export function Bud({ level, mood = "awake", outfit = null, holding = null, hug, className }: BudProps) {
   const worn = outfit && outfits[outfit];
   const cheering = mood === "cheering";
+  const movement = cheering ? "motion-safe:animate-hop" : "origin-[60px_146px] motion-safe:animate-breathe";
+  if (hug === "front") {
+    return (
+      <svg viewBox="0 0 120 152" aria-hidden className={cn("shrink-0 overflow-visible", className)}>
+        <g className={movement}>
+          <g transform="rotate(4 60 146)" strokeLinecap="round" fill="none">
+            <path d={HUG_FRONT} className="stroke-background" strokeWidth="13" />
+            <path d={HUG_FRONT} stroke={HUG_ARM} strokeWidth="9" />
+            <ellipse cx="127" cy="107" rx="5" ry="6.5" fill={HUG_ARM} className="stroke-background" strokeWidth="2" />
+          </g>
+        </g>
+      </svg>
+    );
+  }
+  const [leftArm, rightArm] = cheering ? arms.up : arms.down;
   return (
     <svg
       viewBox="0 0 120 152"
@@ -196,20 +227,33 @@ export function Bud({ level, mood = "awake", outfit = null, className }: BudProp
       className={cn("shrink-0 overflow-visible", className)}
     >
       <ellipse cx="60" cy="146" rx="31" ry="4" fill="currentColor" opacity="0.12" />
-      <g className={cheering ? "motion-safe:animate-hop" : "origin-[60px_146px] motion-safe:animate-breathe"}>
-        <g transform={`translate(60 ${72 - (worn?.lift ?? 0)})${outfit === "wizard_hat" ? " scale(0.7)" : ""}`}>
-          <g transform={mood === "sleepy" ? "rotate(18)" : undefined}>{growthAt(level)?.drawing}</g>
+      <g className={movement}>
+        <g transform={hug && "rotate(4 60 146)"}>
+          <g transform={`translate(60 ${72 - (worn?.lift ?? 0)})${outfit === "wizard_hat" ? " scale(0.7)" : ""}`}>
+            <g transform={mood === "sleepy" ? "rotate(18)" : undefined}>{growthAt(level)?.drawing}</g>
+          </g>
+          {hug ? (
+            <path d={HUG_BEHIND} fill="none" stroke={HUG_ARM} strokeWidth="9" strokeLinecap="round" />
+          ) : (
+            [leftArm, rightArm].map((arm) => <path key={arm} d={arm} fill={LEAF} />)
+          )}
+          <ellipse cx="46" cy="143" rx="10" ry="5" fill={LEAF} />
+          <ellipse cx="74" cy="143" rx="10" ry="5" fill={LEAF} />
+          <path d="M60 70c25 0 38 18 38 40 0 20-14 34-38 34s-38-14-38-34c0-22 13-40 38-40z" fill="#a5dba4" />
+          <path d="M60 144c-13 0-22-6-22-16s10-13 22-13 22 3 22 13-9 16-22 16z" fill="#cdeec6" />
+          <circle cx="34" cy="108" r="5.5" fill="#f5a3a3" opacity="0.7" />
+          <circle cx="86" cy="108" r="5.5" fill="#f5a3a3" opacity="0.7" />
+          <Face mood={hug && mood !== "sleepy" ? "cheering" : mood} />
+          {worn?.drawing}
+          {holding && <g transform={cheering ? "translate(112 74)" : "translate(108 116)"}>{holdings[holding]}</g>}
+          {hug && (
+            <path
+              d="M112 66c-9-7-12-12-8-16 3-3 7-1 8 2 1-3 5-5 8-2 4 4 1 9-8 16z"
+              fill="#f0607e"
+              className="motion-safe:animate-pulse"
+            />
+          )}
         </g>
-        <path d={cheering ? "M27 108C16 104 10 94 10 84c9 1 18 8 22 17z" : "M27 112c-9 3-15 11-15 20 9 1 17-4 21-12z"} fill={LEAF} />
-        <path d={cheering ? "M93 108c11-4 17-14 17-24-9 1-18 8-22 17z" : "M93 112c9 3 15 11 15 20-9 1-17-4-21-12z"} fill={LEAF} />
-        <ellipse cx="46" cy="143" rx="10" ry="5" fill={LEAF} />
-        <ellipse cx="74" cy="143" rx="10" ry="5" fill={LEAF} />
-        <path d="M60 70c25 0 38 18 38 40 0 20-14 34-38 34s-38-14-38-34c0-22 13-40 38-40z" fill="#a5dba4" />
-        <path d="M60 144c-13 0-22-6-22-16s10-13 22-13 22 3 22 13-9 16-22 16z" fill="#cdeec6" />
-        <circle cx="34" cy="108" r="5.5" fill="#f5a3a3" opacity="0.7" />
-        <circle cx="86" cy="108" r="5.5" fill="#f5a3a3" opacity="0.7" />
-        <Face mood={mood} />
-        {worn?.drawing}
       </g>
       {mood === "sleepy" && (
         <g fill="currentColor" opacity="0.6" fontWeight="700" className="font-sans">

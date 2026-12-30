@@ -10,6 +10,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ShoppingBag } from "lucide-react";
+import { PageBud } from "./page-bud";
 import { LoadError, Loading } from "@/components/query-state";
 import { StatTiles } from "@/components/stat-tiles";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,10 @@ export function RewardsPage() {
   return (
     <>
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Rewards
+          <PageBud holding="trophy" />
+        </h1>
         <Button asChild variant="outline">
           <Link to="/shop">
             <ShoppingBag aria-hidden />
