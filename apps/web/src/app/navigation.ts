@@ -4,6 +4,7 @@ import {
   CalendarCheck,
   ChartNoAxesColumn,
   FileText,
+  History,
   House,
   Layers,
   Library,
@@ -28,6 +29,7 @@ export const navigation = [
   { to: "/subjects", label: "Subjects", icon: BookOpen },
   { to: "/planner", label: "Planner", icon: CalendarCheck },
   { to: "/progress", label: "Progress", icon: ChartNoAxesColumn },
+  { to: "/chats", label: "Recent chats", icon: History, arrow: true },
 ] as const;
 type Item = (typeof navigation)[number];
 export type Page = Extract<Item, { to: string }> | Extract<Item, { pages: unknown }>["pages"][number];

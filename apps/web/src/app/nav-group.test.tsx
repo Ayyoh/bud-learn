@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
@@ -57,4 +57,33 @@ it("opens the library's pages, and stays as the student left it", async () => {
   cleanup();
   open("/documents");
   expect((await library()).getAttribute("aria-expanded")).toBe("true");
+});
+
+it("keeps chats out of the sidebar, and lists every one with its date on their own page", async () => {
+  const at = (daysAgo: number) => {
+    const date = new Date();
+    date.setDate(date.getDate() - daysAgo);
+    date.setHours(12, 0, 0, 0);
+    return date.toISOString();
+  };
+  const old = "2024-03-05T12:00:00.000Z";
+  const chats = [at(0), at(1), ...Array<string>(60).fill(old)].map((updatedAt, index) => ({
+    id: `0b0e7a52-3c0c-4c55-9a0e-6d1f7f7f${String(index).padStart(4, "0")}`,
+    title: `Chat ${index}`,
+    topic: null,
+    document: null,
+    updatedAt,
+  }));
+  vi.spyOn(api, "listConversations").mockResolvedValue(chats);
+  const router = open("/subjects");
+  const sidebar = await screen.findByRole("navigation", { name: "Main" });
+  expect(screen.queryByText("Chat 0")).toBeNull();
+  await userEvent.click(within(sidebar).getByRole("link", { name: "Recent chats" }));
+  expect(router.state.location.pathname).toBe("/chats");
+  const links = await screen.findAllByRole("link", { name: /^Chat \d/ });
+  expect(links).toHaveLength(62);
+  expect(links[0]?.textContent).toContain("Today, ");
+  expect(links[1]?.textContent).toContain("Yesterday, ");
+  expect(links[2]?.textContent).toContain("2024");
+  expect(links[2]?.getAttribute("href")).toContain(chats[2]?.id);
 });
