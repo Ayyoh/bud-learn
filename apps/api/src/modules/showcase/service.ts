@@ -1,6 +1,7 @@
 import { type AchievementKey, ACTIVITY_WEEKS, addDays, type Audience, type Privacy, type ProfileCard } from "@budlearn/contracts";
 import { dayIn } from "../../core/days.ts";
 import { AppError, notFound } from "../../core/errors.ts";
+import type { BattleService } from "../battles/index.ts";
 import type { PictureService } from "../pictures/index.ts";
 import type { ProgressService } from "../progress/index.ts";
 import type { RewardService } from "../rewards/index.ts";
@@ -12,6 +13,7 @@ interface ShowcaseDependencies {
   showcases: ShowcaseRepository;
   rewards: RewardService;
   shop: ShopService;
+  battles: BattleService;
   pictures: PictureService;
   progress: ProgressService;
   statistics: StatisticsFeature["repository"];
@@ -21,7 +23,7 @@ interface ShowcaseDependencies {
 const maySee = (viewer: Audience, audience: Audience) =>
   viewer === "me" || audience === "everyone" || (viewer === "friends" && audience === "friends");
 
-export function createShowcaseService({ showcases, rewards, shop, pictures, progress, statistics }: ShowcaseDependencies) {
+export function createShowcaseService({ showcases, rewards, shop, battles, pictures, progress, statistics }: ShowcaseDependencies) {
   return {
     /**
      * A student's profile for someone who is them, a friend or anyone else. Hidden parts are left out here rather than on
@@ -29,7 +31,7 @@ export function createShowcaseService({ showcases, rewards, shop, pictures, prog
      */
     async card(ownerId: string, viewer: Audience, timeZone: string, now = new Date()): Promise<ProfileCard> {
       const since = addDays(dayIn(timeZone)(now), -7 * ACTIVITY_WEEKS);
-      const [owner, { privacy, pins }, look, ownPictures, earned, days, subjects, counts] = await Promise.all([
+      const [owner, { privacy, pins }, look, ownPictures, earned, days, subjects, counts, record] = await Promise.all([
         showcases.owner(ownerId),
         showcases.settings(ownerId),
         shop.look(ownerId),
@@ -38,6 +40,7 @@ export function createShowcaseService({ showcases, rewards, shop, pictures, prog
         rewards.earnedDays(ownerId, since),
         progress.subjects(ownerId),
         statistics.find(ownerId),
+        battles.record(ownerId),
       ]);
       if (!owner) throw notFound();
       const shown = <T>(part: keyof Privacy, value: T) => (maySee(viewer, privacy[part]) ? value : null);
@@ -62,6 +65,7 @@ export function createShowcaseService({ showcases, rewards, shop, pictures, prog
           rememberedPercent: flashcards.rememberedPercent,
           cardsKnown: flashcards.knownCount,
         }),
+        battles: shown("battles", record),
         coins: shown("coins", earned.coins),
       };
     },

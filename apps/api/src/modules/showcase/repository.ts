@@ -18,9 +18,9 @@ export function createShowcaseRepository(db: Database) {
     },
 
     async settings(userId: string): Promise<{ privacy: Privacy; pins: AchievementKey[] }> {
-      const { level, streak, achievements, subjects, results, coins, pins } = showcase;
+      const { level, streak, achievements, subjects, results, battles, coins, pins } = showcase;
       const [row] = await db
-        .select({ privacy: { level, streak, achievements, subjects, results, coins }, pins })
+        .select({ privacy: { level, streak, achievements, subjects, results, battles, coins }, pins })
         .from(showcase)
         .where(eq(showcase.userId, userId));
       return row ?? { privacy: DEFAULT_PRIVACY, pins: [] };

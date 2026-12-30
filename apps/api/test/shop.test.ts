@@ -109,7 +109,7 @@ it("shows each visitor only what the student shares with them", async () => {
   expect(own.achievements?.unlocked.map(({ key }) => key)).toEqual(["first_quiz"]);
   expect(own.results).toMatchObject({ quizzesTaken: 0, averageScore: null });
   expect(await getCard(as, "friends")).toEqual({ ...own, coins: null });
-  const hidden = { streak: null, achievements: null, subjects: null, results: null, coins: null };
+  const hidden = { streak: null, achievements: null, subjects: null, results: null, battles: null, coins: null };
   expect(await getCard(as, "everyone")).toEqual({ ...own, ...hidden });
 
   expect(await json(as("GET", "/api/profile-privacy"))).toEqual(DEFAULT_PRIVACY);

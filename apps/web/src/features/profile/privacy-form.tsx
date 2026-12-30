@@ -15,6 +15,7 @@ const parts: { key: keyof Privacy; label: string; hint: string }[] = [
   { key: "achievements", label: "Achievements", hint: "Those you pinned, and how many you have" },
   { key: "subjects", label: "Best subjects", hint: "How well you know them" },
   { key: "results", label: "Quizzes and flashcards", hint: "Your scores and totals" },
+  { key: "battles", label: "Battle record", hint: "Your wins and losses. Opponents always see your rank" },
   { key: "coins", label: "Coins", hint: "How many you have" },
 ];
 
@@ -24,6 +25,7 @@ const allFor = (audience: Audience): Privacy => ({
   achievements: audience,
   subjects: audience,
   results: audience,
+  battles: audience,
   coins: audience,
 });
 const presets: { label: string; audience: Audience }[] = [

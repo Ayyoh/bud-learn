@@ -22,6 +22,8 @@ import { Route as AppShopRouteImport } from './routes/_app/shop'
 import { Route as AppTutorRouteImport } from './routes/_app/tutor'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
+import { Route as AppBattlesIndexRouteImport } from './routes/_app/battles.index'
+import { Route as AppBattlesIdRouteImport } from './routes/_app/battles.$id'
 import { Route as AppDocumentsIndexRouteImport } from './routes/_app/documents.index'
 import { Route as AppDocumentsIdRouteImport } from './routes/_app/documents.$id'
 import { Route as AppFlashcardsIndexRouteImport } from './routes/_app/flashcards.index'
@@ -96,6 +98,16 @@ const GuestSignUpRoute = GuestSignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => GuestRoute,
 } as any)
+const AppBattlesIndexRoute = AppBattlesIndexRouteImport.update({
+  id: '/battles/',
+  path: '/battles/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBattlesIdRoute = AppBattlesIdRouteImport.update({
+  id: '/battles/$id',
+  path: '/battles/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDocumentsIndexRoute = AppDocumentsIndexRouteImport.update({
   id: '/documents/',
   path: '/documents/',
@@ -159,11 +171,13 @@ export interface FileRoutesByFullPath {
   '/tutor': typeof AppTutorRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/battles/$id': typeof AppBattlesIdRoute
   '/documents/$id': typeof AppDocumentsIdRoute
   '/flashcards/$id': typeof AppFlashcardsIdRoute
   '/flashcards/review': typeof AppFlashcardsReviewRoute
   '/quizzes/$id': typeof AppQuizzesIdRoute
   '/subjects/$id': typeof AppSubjectsIdRoute
+  '/battles/': typeof AppBattlesIndexRoute
   '/documents/': typeof AppDocumentsIndexRoute
   '/flashcards/': typeof AppFlashcardsIndexRoute
   '/quizzes/': typeof AppQuizzesIndexRoute
@@ -182,11 +196,13 @@ export interface FileRoutesByTo {
   '/tutor': typeof AppTutorRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/battles/$id': typeof AppBattlesIdRoute
   '/documents/$id': typeof AppDocumentsIdRoute
   '/flashcards/$id': typeof AppFlashcardsIdRoute
   '/flashcards/review': typeof AppFlashcardsReviewRoute
   '/quizzes/$id': typeof AppQuizzesIdRoute
   '/subjects/$id': typeof AppSubjectsIdRoute
+  '/battles': typeof AppBattlesIndexRoute
   '/documents': typeof AppDocumentsIndexRoute
   '/flashcards': typeof AppFlashcardsIndexRoute
   '/quizzes': typeof AppQuizzesIndexRoute
@@ -208,11 +224,13 @@ export interface FileRoutesById {
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_guest/sign-up': typeof GuestSignUpRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/battles/$id': typeof AppBattlesIdRoute
   '/_app/documents/$id': typeof AppDocumentsIdRoute
   '/_app/flashcards/$id': typeof AppFlashcardsIdRoute
   '/_app/flashcards/review': typeof AppFlashcardsReviewRoute
   '/_app/quizzes/$id': typeof AppQuizzesIdRoute
   '/_app/subjects/$id': typeof AppSubjectsIdRoute
+  '/_app/battles/': typeof AppBattlesIndexRoute
   '/_app/documents/': typeof AppDocumentsIndexRoute
   '/_app/flashcards/': typeof AppFlashcardsIndexRoute
   '/_app/quizzes/': typeof AppQuizzesIndexRoute
@@ -233,11 +251,13 @@ export interface FileRouteTypes {
     | '/tutor'
     | '/sign-in'
     | '/sign-up'
+    | '/battles/$id'
     | '/documents/$id'
     | '/flashcards/$id'
     | '/flashcards/review'
     | '/quizzes/$id'
     | '/subjects/$id'
+    | '/battles/'
     | '/documents/'
     | '/flashcards/'
     | '/quizzes/'
@@ -256,11 +276,13 @@ export interface FileRouteTypes {
     | '/tutor'
     | '/sign-in'
     | '/sign-up'
+    | '/battles/$id'
     | '/documents/$id'
     | '/flashcards/$id'
     | '/flashcards/review'
     | '/quizzes/$id'
     | '/subjects/$id'
+    | '/battles'
     | '/documents'
     | '/flashcards'
     | '/quizzes'
@@ -281,11 +303,13 @@ export interface FileRouteTypes {
     | '/_guest/sign-in'
     | '/_guest/sign-up'
     | '/_app/'
+    | '/_app/battles/$id'
     | '/_app/documents/$id'
     | '/_app/flashcards/$id'
     | '/_app/flashcards/review'
     | '/_app/quizzes/$id'
     | '/_app/subjects/$id'
+    | '/_app/battles/'
     | '/_app/documents/'
     | '/_app/flashcards/'
     | '/_app/quizzes/'
@@ -391,6 +415,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuestSignUpRouteImport
       parentRoute: typeof GuestRoute
     }
+    '/_app/battles/': {
+      id: '/_app/battles/'
+      path: '/battles'
+      fullPath: '/battles/'
+      preLoaderRoute: typeof AppBattlesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/battles/$id': {
+      id: '/_app/battles/$id'
+      path: '/battles/$id'
+      fullPath: '/battles/$id'
+      preLoaderRoute: typeof AppBattlesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/documents/': {
       id: '/_app/documents/'
       path: '/documents'
@@ -474,11 +512,13 @@ interface AppRouteChildren {
   AppShopRoute: typeof AppShopRoute
   AppTutorRoute: typeof AppTutorRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppBattlesIdRoute: typeof AppBattlesIdRoute
   AppDocumentsIdRoute: typeof AppDocumentsIdRoute
   AppFlashcardsIdRoute: typeof AppFlashcardsIdRoute
   AppFlashcardsReviewRoute: typeof AppFlashcardsReviewRoute
   AppQuizzesIdRoute: typeof AppQuizzesIdRoute
   AppSubjectsIdRoute: typeof AppSubjectsIdRoute
+  AppBattlesIndexRoute: typeof AppBattlesIndexRoute
   AppDocumentsIndexRoute: typeof AppDocumentsIndexRoute
   AppFlashcardsIndexRoute: typeof AppFlashcardsIndexRoute
   AppQuizzesIndexRoute: typeof AppQuizzesIndexRoute
@@ -496,11 +536,13 @@ const AppRouteChildren: AppRouteChildren = {
   AppShopRoute: AppShopRoute,
   AppTutorRoute: AppTutorRoute,
   AppIndexRoute: AppIndexRoute,
+  AppBattlesIdRoute: AppBattlesIdRoute,
   AppDocumentsIdRoute: AppDocumentsIdRoute,
   AppFlashcardsIdRoute: AppFlashcardsIdRoute,
   AppFlashcardsReviewRoute: AppFlashcardsReviewRoute,
   AppQuizzesIdRoute: AppQuizzesIdRoute,
   AppSubjectsIdRoute: AppSubjectsIdRoute,
+  AppBattlesIndexRoute: AppBattlesIndexRoute,
   AppDocumentsIndexRoute: AppDocumentsIndexRoute,
   AppFlashcardsIndexRoute: AppFlashcardsIndexRoute,
   AppQuizzesIndexRoute: AppQuizzesIndexRoute,

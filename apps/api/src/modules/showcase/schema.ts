@@ -12,6 +12,7 @@ export const showcase = pgTable("showcase", {
   achievements: audience("achievements"),
   subjects: audience("subjects"),
   results: audience("results"),
+  battles: audience("battles"),
   coins: audience("coins"),
   pins: jsonb("pins").$type<AchievementKey[]>().notNull().default([]),
 });

@@ -16,6 +16,7 @@ export * from "./rewards.ts";
 export * from "./schedule.ts";
 export * from "./pictures.ts";
 export * from "./shop.ts";
+export * from "./battles.ts";
 export * from "./showcase.ts";
 export * from "./statistics.ts";
 export * from "./study.ts";

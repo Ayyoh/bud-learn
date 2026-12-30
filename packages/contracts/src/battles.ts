@@ -1,0 +1,166 @@
+import { z } from "zod";
+import { idSchema } from "./ids.ts";
+import { picturesSchema } from "./pictures.ts";
+import { timeZoneSchema } from "./progress.ts";
+import { lookSchema } from "./shop.ts";
+
+// Quiz battles between two students, and the ranks they are played for.
+
+export const battleSubjects = [
+  { key: "math", name: "Math" },
+  { key: "science", name: "Science" },
+  { key: "history", name: "History" },
+  { key: "geography", name: "Geography" },
+  { key: "english", name: "English" },
+  { key: "technology", name: "Technology" },
+] as const;
+export type BattleSubject = (typeof battleSubjects)[number]["key"];
+export const battleSubjectSchema = z.enum(battleSubjects.map(({ key }) => key));
+
+export const BATTLE_QUESTIONS = 7;
+export const QUESTION_SECONDS = 20;
+/** A right answer brings 100 points, and up to this many more for being fast. */
+export const SPEED_POINTS = 50;
+export const RIGHT_POINTS = 100;
+
+/** The most MMR one battle can move. */
+export const MAX_MMR_CHANGE = 20;
+/** Battles against the same friend that count for MMR in 24 hours. */
+export const RATED_FRIEND_BATTLES = 5;
+
+export const RANK_SIZE = 100;
+/** Lowest first, each RANK_SIZE above the one before. MMR goes on without a limit in the last. */
+export const ranks = [
+  { key: "novice", name: "Novice" },
+  { key: "apprentice", name: "Apprentice" },
+  { key: "explorer", name: "Explorer" },
+  { key: "thinker", name: "Thinker" },
+  { key: "adept", name: "Adept" },
+  { key: "expert", name: "Expert" },
+  { key: "master", name: "Master" },
+  { key: "virtuoso", name: "Virtuoso" },
+  { key: "sage", name: "Sage" },
+  { key: "luminary", name: "Luminary" },
+] as const;
+export type Rank = (typeof ranks)[number];
+export type RankKey = Rank["key"];
+
+export function rankOf(mmr: number) {
+  const index = Math.min(ranks.length - 1, Math.floor(Math.max(0, mmr) / RANK_SIZE));
+  const next: Rank | null = ranks[index + 1] ?? null;
+  return { index, rank: ranks[index] ?? ranks[0], next, from: index * RANK_SIZE };
+}
+
+const total = z.number().int();
+export const battleOutcomeSchema = z.enum(["win", "loss", "draw"]);
+export type BattleOutcome = z.infer<typeof battleOutcomeSchema>;
+
+export const searchBattleSchema = z.object({
+  subject: battleSubjectSchema,
+  /** Waits for a friend with a code rather than for anyone. */
+  friend: z.boolean(),
+  timeZone: timeZoneSchema,
+});
+export type SearchBattle = z.infer<typeof searchBattleSchema>;
+export const battleSearchSchema = z.object({
+  /** Set once someone was found. */
+  battleId: idSchema.nullable(),
+  code: z.string().nullable(),
+});
+export type BattleSearch = z.infer<typeof battleSearchSchema>;
+
+export const BATTLE_CODE_LENGTH = 6;
+export const joinBattleSchema = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .length(BATTLE_CODE_LENGTH, `A battle code has ${BATTLE_CODE_LENGTH} letters and numbers.`),
+  timeZone: timeZoneSchema,
+});
+export type JoinBattle = z.infer<typeof joinBattleSchema>;
+export const battleRefSchema = z.object({ battleId: idSchema.nullable() });
+
+export const answerBattleSchema = z.object({ position: total.min(0), response: z.string().max(300) });
+export type AnswerBattle = z.infer<typeof answerBattleSchema>;
+
+const battlePlayerSchema = z.object({
+  name: z.string(),
+  look: lookSchema,
+  pictures: picturesSchema,
+  /** Before this battle. */
+  mmr: total,
+  points: total,
+  /** Whether each finished question was right, in order. */
+  marks: z.array(z.boolean()),
+});
+export type BattlePlayer = z.infer<typeof battlePlayerSchema>;
+
+export const battleSchema = z.object({
+  id: idSchema,
+  subject: battleSubjectSchema,
+  friend: z.boolean(),
+  /** Whether it changes MMR. */
+  rated: z.boolean(),
+  /** The server's time, which all others here go by. */
+  now: z.iso.datetime(),
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  me: battlePlayerSchema,
+  /** Null when their account is gone. */
+  opponent: battlePlayerSchema.nullable(),
+  question: z
+    .object({
+      position: total,
+      prompt: z.string(),
+      options: z.array(z.string()),
+      closesAt: z.iso.datetime(),
+    })
+    .nullable(),
+  /** The student's own finished questions, with what they can learn from them. */
+  answers: z.array(
+    z.object({
+      prompt: z.string(),
+      options: z.array(z.string()),
+      /** Null when time ran out. */
+      response: z.string().nullable(),
+      correctAnswer: z.string(),
+      correct: z.boolean(),
+      explanation: z.string(),
+      points: total,
+    }),
+  ),
+  result: z
+    .object({
+      outcome: battleOutcomeSchema,
+      mmrChange: total,
+      /** Someone gave up or left before the end. */
+      cutShort: z.boolean(),
+    })
+    .nullable(),
+});
+export type Battle = z.infer<typeof battleSchema>;
+
+export const battleRecordSchema = z.object({ mmr: total, best: total, wins: total, losses: total, draws: total });
+export type BattleRecord = z.infer<typeof battleRecordSchema>;
+
+export const battleOverviewSchema = z.object({
+  record: battleRecordSchema,
+  /** One that is still going on. */
+  activeId: idSchema.nullable(),
+  /** Newest first. */
+  recent: z.array(
+    z.object({
+      id: idSchema,
+      subject: battleSubjectSchema,
+      friend: z.boolean(),
+      rated: z.boolean(),
+      outcome: battleOutcomeSchema,
+      points: total,
+      mmrChange: total,
+      opponent: z.object({ name: z.string(), points: total }).nullable(),
+      finishedAt: z.iso.datetime(),
+    }),
+  ),
+});
+export type BattleOverview = z.infer<typeof battleOverviewSchema>;

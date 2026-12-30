@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { battleRecordSchema } from "./battles.ts";
 import { daySchema } from "./progress.ts";
 import { picturesSchema } from "./pictures.ts";
 import { type AchievementKey, achievements } from "./rewards.ts";
@@ -16,6 +17,7 @@ export const privacySchema = z.object({
   achievements: audienceSchema,
   subjects: audienceSchema,
   results: audienceSchema,
+  battles: audienceSchema,
   coins: audienceSchema,
 });
 export type Privacy = z.infer<typeof privacySchema>;
@@ -25,6 +27,7 @@ export const DEFAULT_PRIVACY: Privacy = {
   achievements: "friends",
   subjects: "friends",
   results: "friends",
+  battles: "friends",
   coins: "me",
 };
 
@@ -77,6 +80,7 @@ export const profileCardSchema = z.object({
       cardsKnown: total,
     })
     .nullable(),
+  battles: battleRecordSchema.nullable(),
   coins: total.nullable(),
 });
 export type ProfileCard = z.infer<typeof profileCardSchema>;

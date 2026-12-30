@@ -1,4 +1,5 @@
 import { auth } from "./features/auth.ts";
+import { battles } from "./features/battles.ts";
 import { documents } from "./features/documents.ts";
 import { drawings } from "./features/drawings.ts";
 import { flashcards } from "./features/flashcards.ts";
@@ -28,6 +29,7 @@ export function createApiClient(options?: ApiClientOptions) {
     ...rewards(http),
     ...pictures(http),
     ...shop(http),
+    ...battles(http),
     ...showcase(http),
     ...statistics(http),
     ...progress(http),

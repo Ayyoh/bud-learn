@@ -1,9 +1,9 @@
-import { levelOf, type ProfileCard } from "@budlearn/contracts";
-import { Camera, Coins, Flame, GraduationCap, ListChecks, type LucideIcon, Sparkles, Trophy } from "lucide-react";
+import { levelOf, type ProfileCard, rankOf } from "@budlearn/contracts";
+import { Camera, Coins, Flame, GraduationCap, ListChecks, type LucideIcon, Sparkles, Swords, Trophy } from "lucide-react";
 import { EmptyNote } from "@/components/empty-note";
 import { ScoreBar } from "@/components/score-bar";
 import { StatTiles } from "@/components/stat-tiles";
-import { Avatar, Banner, Bud } from "@/features/look";
+import { Avatar, Banner, Bud, RankEmblem } from "@/features/look";
 import { PictureButton } from "@/features/pictures";
 import { Meter } from "@/features/rewards";
 import { plural } from "@/lib/text";
@@ -63,7 +63,7 @@ export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) 
   );
 }
 
-function Header({ card: { name, joinedAt, look, pictures, level: shownLevel }, own }: { card: ProfileCard; own: boolean }) {
+function Header({ card: { name, joinedAt, look, pictures, level: shownLevel, battles }, own }: { card: ProfileCard; own: boolean }) {
   const progress = shownLevel && levelOf(shownLevel.xp);
   return (
     <header className="relative overflow-hidden rounded-2xl border bg-card">
@@ -98,6 +98,15 @@ function Header({ card: { name, joinedAt, look, pictures, level: shownLevel }, o
           <p className="text-sm text-muted-foreground">
             Joined {new Date(joinedAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
           </p>
+          {battles && (
+            <p className="mt-2 flex items-center gap-2 text-sm">
+              <RankEmblem mmr={battles.mmr} className="size-9" />
+              <span>
+                <span className="font-medium">{rankOf(battles.mmr).rank.name}</span>{" "}
+                <span className="text-muted-foreground tabular-nums">{battles.mmr.toLocaleString()} MMR</span>
+              </span>
+            </p>
+          )}
         </div>
         {progress && (
           <div className="mt-4 max-w-sm pr-28 sm:pr-0">
@@ -124,13 +133,14 @@ interface Highlight {
   className?: string;
 }
 
-function Highlights({ card: { level, streak, subjects, results, coins } }: { card: ProfileCard }) {
+function Highlights({ card: { level, streak, subjects, results, battles, coins } }: { card: ProfileCard }) {
   const best = subjects?.[0];
   const highlights: (Highlight | null)[] = [
     streak && { label: "Current streak", value: plural(streak.current, "day"), icon: Flame, className: "text-streak" },
     streak && { label: "Longest streak", value: plural(streak.best, "day"), icon: Trophy, className: "text-coin" },
     best ? { label: "Best subject", value: best.name, icon: GraduationCap, className: "text-xp" } : null,
     results && { label: "Quizzes finished", value: results.quizzesTaken.toLocaleString(), icon: ListChecks },
+    battles && { label: "Battles won", value: battles.wins.toLocaleString(), icon: Swords },
     level && { label: "Total XP", value: level.xp.toLocaleString(), icon: Sparkles, className: "text-xp" },
     coins === null ? null : { label: "Coins", value: coins.toLocaleString(), icon: Coins, className: "text-coin" },
   ];

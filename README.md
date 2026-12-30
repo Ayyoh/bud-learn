@@ -129,6 +129,18 @@ Website:
   student hides is left out on the server. Email, documents, chats and weak topics are never part of it.
 - `modules/profile` is something else: what the student tells the tutor about themselves.
 
+## Battles and ranks
+
+- `modules/battles` runs one-on-one quiz battles. The rules and ranks are in `packages/contracts/src/battles.ts`, and
+  `features/look/rank-emblem.tsx` draws the ranks. Only battles change MMR; XP and levels are separate.
+- Both players get the same questions, each at their own pace. The server starts every question's clock and keeps the right
+  answer to itself until the question is closed.
+- Pages ask how the battle stands every second. That also shows the student is still there: `settle` in `service.ts` ends a
+  battle when its time is up or someone has left, whenever either player or the Battles page asks.
+- Finding an opponent takes one request at a time, so nobody ends up in two battles.
+- Questions come from a bank everyone shares. It starts with those in `starter.ts`. When a subject is played, the worker adds
+  some: one model writes them, another judges every choice, and only those with exactly one right choice are kept.
+
 ## The tutor
 
 Replies come from Groq. Its free plan allows 100 requests a day and 8,000 tokens a minute per model, so the tutor sends

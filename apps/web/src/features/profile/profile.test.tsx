@@ -25,9 +25,10 @@ const own: ProfileCard = {
   },
   subjects: [{ name: "Biology", score: 91 }],
   results: { quizzesTaken: 12, averageScore: 84, bestScore: 100, cardsReviewed: 40, rememberedPercent: 75, cardsKnown: 30 },
+  battles: { mmr: 240, best: 260, wins: 9, losses: 4, draws: 0 },
   coins: 65,
 };
-const stranger: ProfileCard = { ...own, streak: null, achievements: null, subjects: null, results: null, coins: null };
+const stranger: ProfileCard = { ...own, streak: null, achievements: null, subjects: null, results: null, battles: null, coins: null };
 const statistics: Statistics = {
   subjects: [],
   quizzes: { count: 4, attemptCount: 12, averageScore: 84, bestScore: 100, recent: [] },
@@ -77,6 +78,7 @@ it("shows the profile, pins achievements, and shows it as someone else sees it",
   const highlights = await screen.findByLabelText("Highlights");
   expect(highlights.textContent).toContain("Biology");
   expect(highlights.textContent).toContain("9 days");
+  expect(screen.getByText("Explorer").parentElement?.textContent).toBe("Explorer 240 MMR");
   expect(screen.getByText("50 of 300 XP")).toBeTruthy();
   expect(await screen.findByRole("heading", { name: "Your library" })).toBeTruthy();
   const calendar = screen.getByRole("group", { name: /Days studied/ });
@@ -97,6 +99,7 @@ it("shows the profile, pins achievements, and shows it as someone else sees it",
   await user.click(screen.getByRole("link", { name: "Anyone else" }));
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Achievements" })).toBeNull());
   expect(screen.getByLabelText("Highlights").textContent).toBe("Total XP350");
+  expect(screen.queryByText("Explorer")).toBeNull();
   for (const name of ["Activity", "Strongest subjects", "Quizzes and flashcards", "Your library"]) {
     expect(screen.queryByRole("heading", { name })).toBeNull();
   }

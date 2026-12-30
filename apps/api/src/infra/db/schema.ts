@@ -1,6 +1,7 @@
 // Every table, gathered from the features that own them. Migrations are made from this file.
 
 export * from "../../modules/auth/schema.ts";
+export * from "../../modules/battles/schema.ts";
 export * from "../../modules/documents/schema.ts";
 export * from "../../modules/drawings/schema.ts";
 export * from "../../modules/flashcards/schema.ts";
