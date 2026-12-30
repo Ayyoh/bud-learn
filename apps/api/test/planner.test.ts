@@ -16,7 +16,7 @@ import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import { flashcard, studyTask } from "../src/infra/db/schema.ts";
 import { pickColor } from "../src/modules/planner/repository.ts";
 import { planStudyDays } from "../src/modules/planner/schedule.ts";
-import { dayIn } from "../src/modules/progress/days.ts";
+import { dayIn } from "../src/core/days.ts";
 import { findMisunderstood, measureTopics } from "../src/modules/progress/mastery.ts";
 import type { RecordedAnswer } from "../src/modules/quizzes/weak-topics.ts";
 import { createTestApp } from "./harness.ts";

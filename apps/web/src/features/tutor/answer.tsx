@@ -1,8 +1,8 @@
 import { citedNumbers, normalizeCitations, type Source } from "@budlearn/contracts";
 import { useCallback, useId, useMemo, useState } from "react";
+import { Markdown } from "@/components/markdown/markdown";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { Markdown } from "./markdown";
 
 /** These formats are stored as Markdown, so their passages can hold formulas and tables. */
 const isMarkdown = (name: string) => /\.(png|jpe?g|md)$/i.test(name);

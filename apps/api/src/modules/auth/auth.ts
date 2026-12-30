@@ -48,4 +48,3 @@ export function createAuth({ db, secret, webOrigin }: AuthOptions) {
 }
 
 export type Auth = ReturnType<typeof createAuth>;
-export type AuthUser = Auth["$Infer"]["Session"]["user"];

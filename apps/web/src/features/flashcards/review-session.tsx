@@ -1,9 +1,9 @@
 import { type Flashcard, type ReviewRating, reviewRatings } from "@budlearn/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { Markdown } from "@/components/markdown/markdown";
 import { Button } from "@/components/ui/button";
-import { OriginNote } from "@/features/study/origin-note";
-import { Markdown } from "@/features/tutor/markdown";
+import { OriginNote } from "@/features/study";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 

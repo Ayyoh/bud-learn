@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from "react";
+import { Choices } from "@/components/choices";
 import { FixedWindow } from "@/components/fixed-window";
-import { Choices } from "./choices";
 
 interface CreateWindowProps {
   title: string;

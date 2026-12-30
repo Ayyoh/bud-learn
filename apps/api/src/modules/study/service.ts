@@ -1,10 +1,12 @@
 import type { NewStudySet, StudySource } from "@budlearn/contracts";
-import type { DocumentRepository } from "../documents/repository.ts";
-import type { SubjectRepository } from "../subjects/repository.ts";
-import type { NewSet, StudyRepository, Transaction } from "./repository.ts";
+import { AppError, notFound } from "../../core/errors.ts";
+import type { Transaction } from "../../infra/db/client.ts";
+import type { DocumentRepository } from "../documents/index.ts";
+import type { SubjectRepository } from "../subjects/index.ts";
+import type { NewSet, StudyKind, StudyRepository } from "./repository.ts";
 
-export const SETS_PER_STUDENT = 100;
-export const SETS_AT_ONCE = 3;
+const SETS_PER_STUDENT = 100;
+const SETS_AT_ONCE = 3;
 
 interface StudyDependencies {
   sets: StudyRepository;
@@ -12,7 +14,10 @@ interface StudyDependencies {
   subjects: SubjectRepository;
 }
 
-export type CreateResult = { id: string } | { problem: "not-found" | "too-many" | "busy" };
+/** What a student has too many of. */
+const plural: Record<StudyKind, string> = { quiz: "quizzes", deck: "flashcard decks" };
+const tooMany = (kind: StudyKind) =>
+  new AppError("conflict", `You can keep ${SETS_PER_STUDENT} ${plural[kind]}. Delete one first.`);
 
 type AiSet = Omit<NewSet, "title" | "topicId" | "source"> & { source: StudySource };
 type OwnSet = Omit<NewSet, "source" | "focus" | "topicId"> & { topicId: string | null };
@@ -36,12 +41,13 @@ export function createStudyService({ sets, documents, subjects }: StudyDependenc
   }
 
   return {
-    async create(userId: string, set: AiSet): Promise<CreateResult> {
+    async create(userId: string, set: AiSet): Promise<{ id: string }> {
       const title = await titleFor(userId, set);
-      if (!title) return { problem: "not-found" };
+      if (!title) throw notFound();
       const id = await sets.create(userId, { ...set, title }, LIMITS);
       if (id) return { id };
-      return { problem: (await sets.countProcessing(userId)) >= SETS_AT_ONCE ? "busy" : "too-many" };
+      if ((await sets.countProcessing(userId)) < SETS_AT_ONCE) throw tooMany(set.kind);
+      throw new AppError("rate_limited", `${SETS_AT_ONCE} are already being written. Wait for one to finish.`);
     },
 
     /** Saves a quiz or deck the student wrote, ready to use. */
@@ -49,10 +55,11 @@ export function createStudyService({ sets, documents, subjects }: StudyDependenc
       userId: string,
       set: OwnSet,
       saveContents: (tx: Transaction, id: string) => Promise<void>,
-    ): Promise<CreateResult> {
-      if (set.topicId && !(await subjects.ownsTopic(userId, set.topicId))) return { problem: "not-found" };
+    ): Promise<{ id: string }> {
+      if (set.topicId && !(await subjects.ownsTopic(userId, set.topicId))) throw notFound();
       const id = await sets.create(userId, { ...set, source: { kind: "own" }, focus: "" }, LIMITS, saveContents);
-      return id ? { id } : { problem: "too-many" };
+      if (!id) throw tooMany(set.kind);
+      return { id };
     },
   };
 }

@@ -1,13 +1,21 @@
 import type { AttemptDetail, Quiz, QuizDetail } from "@budlearn/contracts";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
-import type { Database } from "../../infra/db/client.ts";
+import type { Database, Transaction } from "../../infra/db/client.ts";
 import { document, quizAnswer, quizAttempt, quizQuestion, studySet, subject, topic } from "../../infra/db/schema.ts";
-import { setColumns, toStudySet, toTopicRef } from "../study/repository.ts";
+import { setColumns, toStudySet } from "../study/index.ts";
+import { toTopicRef } from "../subjects/index.ts";
 import type { GradedAnswer } from "./grading.ts";
 import type { RecordedAnswer } from "./weak-topics.ts";
 
 /** Plenty to judge recent progress from. */
 const RECENT_ANSWERS = 1000;
+
+export type NewQuestion = Omit<typeof quizQuestion.$inferInsert, "setId" | "position">;
+
+/** Part of saving the quiz itself, so there is never a quiz without its questions. */
+export async function insertQuestions(tx: Transaction, setId: string, questions: NewQuestion[]): Promise<void> {
+  await tx.insert(quizQuestion).values(questions.map((question, position) => ({ ...question, position, setId })));
+}
 
 export function createQuizRepository(db: Database) {
   const isQuiz = (userId: string, id?: string) =>

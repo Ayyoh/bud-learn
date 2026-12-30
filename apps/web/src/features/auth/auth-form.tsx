@@ -4,7 +4,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { fieldErrors } from "@/lib/field-errors";
+import { fieldErrors } from "@/lib/forms";
 import { startOver } from "./accounts";
 import { authClient } from "./auth-client";
 import { currentUserQuery } from "./current-user";

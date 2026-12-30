@@ -1,13 +1,13 @@
 import { OPTION_LIMITS, questionTypes } from "@budlearn/contracts";
 import { Plus, X } from "lucide-react";
 import { useId } from "react";
+import { Choices } from "@/components/choices";
 import { FormField } from "@/components/form-field";
 import { NativeSelect } from "@/components/native-select";
 import { TextAreaField } from "@/components/text-area-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Choices } from "@/features/study/choices";
 import { typeLabels } from "./labels";
 import { type DraftQuestion, withoutOption } from "./own-question";
 

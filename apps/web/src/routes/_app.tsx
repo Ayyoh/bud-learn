@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-router";
-import { AppShell } from "@/components/app-shell";
-import { currentUserQuery } from "@/features/auth/current-user";
+import { AppShell } from "@/app/app-shell";
+import { currentUserQuery } from "@/features/auth";
 
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ context, location }) => {

@@ -1,15 +1,9 @@
 import { difficulties } from "@budlearn/contracts";
 import { z } from "zod";
 import type { ConfiguredModel } from "../../ai/models.ts";
-import { flashcard } from "../../infra/db/schema.ts";
-import {
-  filingFields,
-  passageField,
-  UnusableOutputError,
-  type Writer,
-  WRITING_RULES,
-  writeStructured,
-} from "../study/writer.ts";
+import { UnusableOutputError, writeStructured } from "../../ai/structured.ts";
+import { filingFields, passageField, type Writer, WRITING_RULES } from "../study/index.ts";
+import { insertCards, type NewCard } from "./repository.ts";
 
 /** A short document may not hold as many facts as were asked for, so fewer cards are fine. */
 const MIN_CARDS = 3;
@@ -36,7 +30,7 @@ Write up to ${job.count} cards, most important ideas first. Write fewer rather t
 ${WRITING_RULES}`;
     const output = await writeStructured(model, deckOutput, instructions, material.prompt);
 
-    const cards = new Map<string, Omit<typeof flashcard.$inferInsert, "setId" | "position">>();
+    const cards = new Map<string, NewCard>();
     for (const { front, back, difficulty, passage } of output.cards) {
       const [question, answer] = [front.trim(), back.trim()];
       const key = question.toLowerCase();
@@ -48,9 +42,7 @@ ${WRITING_RULES}`;
     return {
       subject: output.subject,
       topic: output.topic,
-      save: async (tx) => {
-        await tx.insert(flashcard).values(kept.map((card, position) => ({ ...card, position, setId: job.id })));
-      },
+      save: (tx) => insertCards(tx, job.id, kept),
     };
   };
 }

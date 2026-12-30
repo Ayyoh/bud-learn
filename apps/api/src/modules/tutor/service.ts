@@ -18,12 +18,12 @@ import {
 import { z } from "zod";
 import { describeAiError } from "../../ai/errors.ts";
 import type { Models } from "../../ai/models.ts";
-import type { DocumentRepository } from "../documents/repository.ts";
-import type { DocumentService } from "../documents/service.ts";
-import type { PlannerService } from "../planner/service.ts";
-import type { ProfileRepository } from "../profile/repository.ts";
-import type { ProgressService } from "../progress/service.ts";
-import type { SubjectRepository } from "../subjects/repository.ts";
+import { AppError, notFound } from "../../core/errors.ts";
+import type { DocumentRepository, DocumentService } from "../documents/index.ts";
+import type { PlannerService } from "../planner/index.ts";
+import type { ProfileRepository } from "../profile/index.ts";
+import type { ProgressService } from "../progress/index.ts";
+import type { SubjectRepository } from "../subjects/index.ts";
 import { messagesToSummarize, recentHistory } from "./history.ts";
 import { buildInstructions, formatSources, type OpenDocument, SUMMARY_INSTRUCTIONS } from "./prompt.ts";
 import type { StoredMessage, TutorRepository } from "./repository.ts";
@@ -44,7 +44,7 @@ interface TutorDependencies {
   dailyLimit: number;
 }
 
-export type AnswerResult = { response: Response } | { problem: "not-found" | "daily-limit" };
+const unavailable = () => notFound("That conversation, topic or document is no longer available.");
 
 /** Passage numbers restart with every answer, so old ones would point at the wrong passage. */
 const withoutCitations = (text: string) =>
@@ -106,23 +106,22 @@ export function createTutorService(dependencies: TutorDependencies) {
     },
 
     /** Saves the question and streams the answer, which is saved when it ends or the student stops it. */
-    async answer(userId: string, input: SendMessage, abortSignal: AbortSignal): Promise<AnswerResult> {
+    async answer(userId: string, input: SendMessage, abortSignal: AbortSignal): Promise<Response> {
       const { conversationId } = input;
-      if (input.topicId && !(await subjects.ownsTopic(userId, input.topicId))) return { problem: "not-found" };
+      if (input.topicId && !(await subjects.ownsTopic(userId, input.topicId))) throw unavailable();
       if (input.documentId && (await documents.find(userId, input.documentId))?.status !== "ready") {
-        return { problem: "not-found" };
+        throw unavailable();
       }
 
       const usageId = await conversations.reserveUsage(userId, dailyLimit);
-      if (!usageId) return { problem: "daily-limit" };
+      if (!usageId) {
+        throw new AppError("rate_limited", "You've reached today's message limit. It frees up over the next 24 hours.");
+      }
 
       try {
         const saved = await conversations.saveQuestion(userId, input);
         const conversation = saved ? await conversations.find(userId, conversationId) : null;
-        if (!conversation) {
-          await conversations.releaseUsage(usageId);
-          return { problem: "not-found" };
-        }
+        if (!conversation) throw unavailable();
         const [history, profile, existingSubjects, searchableDocuments, topicProgress, nextTasks] = await Promise.all([
           conversations.messages(conversationId, conversation.summarizedThrough),
           profiles.get(userId),
@@ -235,7 +234,7 @@ export function createTutorService(dependencies: TutorDependencies) {
             );
           },
         });
-        return { response: createUIMessageStreamResponse({ stream, consumeSseStream: consumeStream }) };
+        return createUIMessageStreamResponse({ stream, consumeSseStream: consumeStream });
       } catch (error) {
         await conversations.releaseUsage(usageId);
         throw error;

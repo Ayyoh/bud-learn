@@ -1,4 +1,3 @@
-import { ApiError } from "@budlearn/api-client";
 import {
   type CreateQuiz,
   difficulties,
@@ -8,35 +7,26 @@ import {
   questionTypes,
   type QuestionType,
 } from "@budlearn/contracts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Choices } from "@/features/study/choices";
-import type { StudySearch } from "@/features/study/search";
-import { StudyForm } from "@/features/study/study-form";
-import { api } from "@/lib/api";
-import { difficultyLabels, typeLabels } from "./labels";
-import { quizzesQuery } from "./queries";
+import { Choices } from "@/components/choices";
+import { difficultyLabels, StudyForm, type StudySearch } from "@/features/study";
+import { errorMessage } from "@/lib/errors";
+import { typeLabels } from "./labels";
+import { useCreateQuiz } from "./queries";
 
 export function QuizForm({ initial, onCreated }: { initial: StudySearch; onCreated: (id: string) => void }) {
-  const queryClient = useQueryClient();
   const [types, setTypes] = useState<QuestionType[]>(["multiple_choice", "true_false", "identification"]);
   const [difficulty, setDifficulty] = useState<Difficulty>("medium");
   const [count, setCount] = useState<CreateQuiz["count"]>(10);
   const [noTypes, setNoTypes] = useState(false);
-  const create = useMutation({
-    mutationFn: api.createQuiz,
-    onSuccess: async ({ id }) => {
-      await queryClient.invalidateQueries({ queryKey: quizzesQuery.queryKey, exact: true });
-      onCreated(id);
-    },
-  });
+  const create = useCreateQuiz(onCreated);
 
   function handleSubmit(set: NewStudySet) {
     setNoTypes(types.length === 0);
     if (types.length > 0) create.mutate({ ...set, types, difficulty, count });
   }
 
-  const failure = create.error && (create.error instanceof ApiError ? create.error.message : "Couldn't start the quiz. Try again.");
+  const failure = create.error && errorMessage(create.error, "Couldn't start the quiz. Try again.");
   return (
     <StudyForm
       initial={initial}

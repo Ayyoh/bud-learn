@@ -24,20 +24,77 @@ After pulling changes, run `pnpm install`, `pnpm env:init` (adds new settings, k
 | `pnpm test` | Runs all tests. The API tests use a separate `budlearn_test` database, so the Docker services must be running. |
 | `pnpm typecheck` / `pnpm lint` | Checks types and code style |
 | `pnpm build` | Builds the website into `apps/web/dist` |
-| `pnpm db:generate` | Creates a migration after editing `apps/api/src/infra/db/schema.ts` |
+| `pnpm db:generate` | Creates a migration after editing a feature's `schema.ts` |
 | `pnpm db:studio` | Opens a database viewer at https://local.drizzle.studio while it runs. Use Chrome or Edge and allow local network access if asked. |
 | `pnpm db:down` | Stops Postgres and file storage, and keeps their data |
 
 ## Structure
 
 - `apps/web`: React website
-- `apps/api`: Hono API. `modules/` holds features, `ai/` holds the AI provider setup, `infra/` holds the database and file storage, and `app.ts` wires them together. `worker.ts` is a second process that reads documents and writes study guides, quizzes and flashcards.
+  - `features/`: one folder per feature, with its pages, forms and data
+  - `app/`: the frame around every page: the sidebar, and the tools that stay open between pages
+  - `components/`, `lib/`: what features share. Nothing here knows about a feature.
+  - `routes/`: one small file per address, which picks the page to show. Home and Settings bring several features
+    together, so they are written here.
+- `apps/api`: Hono API. `server.ts` answers requests. `worker.ts` is a second process for slow work, such as reading
+  documents and writing quizzes. Both run the features listed in `features.ts`.
+  - `modules/`: one folder per feature
+  - `core/`: what features share: the `Feature` and `Platform` types, errors and dates
+  - `http/`, `infra/`, `ai/`: web requests, the database, file storage and background work, and the AI provider
 - `packages/contracts`: Zod schemas shared by the API and its clients
-- `packages/api-client`: typed API client, for the website now and mobile later
+- `packages/api-client`: typed API client, for the website now and mobile later. One file per server module.
 
 The browser sends API requests to `/api` on the website's own address. Vite forwards them in development; a production
 web server needs the same rule. The API runs with `pnpm --filter @budlearn/api start` and reads its settings from
 environment variables.
+
+## Adding a feature
+
+Server:
+
+1. Add the request and response shapes to `packages/contracts`.
+2. Create `apps/api/src/modules/<feature>/` with the files it needs:
+
+   | File | Holds |
+   |---|---|
+   | `schema.ts` | Its tables. Add it to `infra/db/schema.ts`, then run `pnpm db:generate` and `pnpm db:migrate`. |
+   | `repository.ts` | Every database query. Each takes the student's id, so nobody reaches someone else's data. |
+   | `service.ts` | The rules. When something isn't allowed it throws an `AppError` with a message for the student. |
+   | `routes.ts` | Reads the request, calls the service, returns the result |
+   | `index.ts` | `create<Feature>Feature`, and whatever other features may use |
+
+3. Add one line to `features.ts`, passing in the features it builds on.
+
+`modules/notes` is a small example, and `modules/quizzes` a full one.
+
+- Routes need a signed-in student unless they are listed as `publicRoutes`. Work for the worker goes in `processors`.
+- Features use each other only through `index.ts`. Queries may join another feature's tables, but only its owner should
+  write to them; sorting lists is the one exception. `pnpm lint` checks the imports.
+- Limits that parallel requests could slip past use `lockStudent` from `infra/db/locks.ts`.
+- Live updates, such as for chat between friends, don't exist yet. When a feature needs them, the connection belongs in
+  `infra/`, passed to features through `Platform` like file storage is.
+
+Website:
+
+1. Add the calls to `packages/api-client/src/features/<feature>.ts`, and list the file in its `index.ts`.
+2. Create `apps/web/src/features/<feature>/`:
+
+   | File | Holds |
+   |---|---|
+   | `queries.ts` | What it loads, and which lists refresh after a change that several places make |
+   | `<name>-page.tsx` | A page. Smaller parts and forms go in files beside it. |
+   | `index.ts` | What pages, the sidebar and other features may use |
+
+3. Add a file to `routes/_app/` for each address, and a line to `app/navigation.ts` to put it in the sidebar.
+
+`features/subjects` is a small example, and `features/quizzes` a full one.
+
+- Features use each other only through `@/features/<feature>`, and only in one direction: if two need each other, the
+  shared part belongs in `components/`, `lib/` or a feature below both, as `study` is for quizzes and flashcards.
+  `pnpm lint` checks the imports, but not the direction.
+- Most folders are named after their server module. The exceptions: `blackboard` saves `drawings`, `planner` includes
+  `notes`, and `profile` shows `statistics`.
+- Deleting a subject or topic reloads everything, so a new feature that shows topics needs nothing extra.
 
 ## The tutor
 

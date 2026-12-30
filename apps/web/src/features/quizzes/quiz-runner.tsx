@@ -1,13 +1,13 @@
-import { ApiError } from "@budlearn/api-client";
 import { type AttemptDetail, type QuizDetail, type QuizQuestion, RESPONSE_MAX_LENGTH } from "@budlearn/contracts";
 import { useMutation } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Markdown } from "@/components/markdown/markdown";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Markdown } from "@/features/tutor/markdown";
 import { api } from "@/lib/api";
+import { errorMessage } from "@/lib/errors";
 import { type Draft, saveDraft } from "./draft";
 import { typeLabels } from "./labels";
 
@@ -112,7 +112,7 @@ export function QuizRunner({ quiz, draft, onDraft, onFinished }: QuizRunnerProps
         )}
         {submit.error && (
           <p className="text-destructive">
-            {submit.error instanceof ApiError ? submit.error.message : "Couldn't send your answers. Try again."} Your answers
+            {errorMessage(submit.error, "Couldn't send your answers. Try again.")} Your answers
             are still here.
           </p>
         )}

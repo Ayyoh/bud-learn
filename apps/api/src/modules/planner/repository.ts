@@ -2,7 +2,7 @@ import { type Calendar, type PlanTask, type Schedule, SCHEDULE_COLORS, type Task
 import { and, asc, eq, exists, gte, isNull, lte, max, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../../infra/db/client.ts";
 import { flashcard, quizAttempt, studySchedule, studySet, studyTask, subject, topic, user } from "../../infra/db/schema.ts";
-import { toTopicRef } from "../study/repository.ts";
+import { toTopicRef } from "../subjects/index.ts";
 
 export type NewTask = TaskInput & { reason: string; byAi: boolean };
 export interface AiRequest {

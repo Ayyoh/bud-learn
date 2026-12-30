@@ -9,9 +9,9 @@ import {
   type Review,
 } from "@budlearn/contracts";
 import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
-import type { Database } from "../../infra/db/client.ts";
+import type { Database, Transaction } from "../../infra/db/client.ts";
 import { document, flashcard, flashcardReview, studySet, subject, topic } from "../../infra/db/schema.ts";
-import { setColumns, toStudySet } from "../study/repository.ts";
+import { setColumns, toStudySet } from "../study/index.ts";
 
 /** One sitting across every deck. Anything left stays due. */
 const CARDS_PER_SESSION = 30;
@@ -37,6 +37,13 @@ const toFlashcard = (row: Row): Flashcard => ({
   missedCount: row.missedCount,
   oftenMissed: row.missedCount >= OFTEN_MISSED.times && row.missedCount / row.reviewCount >= OFTEN_MISSED.share,
 });
+
+export type NewCard = Omit<typeof flashcard.$inferInsert, "setId" | "position">;
+
+/** Part of saving the deck itself, so there is never a deck without its cards. */
+export async function insertCards(tx: Transaction, setId: string, cards: NewCard[]): Promise<void> {
+  await tx.insert(flashcard).values(cards.map((card, position) => ({ ...card, position, setId })));
+}
 
 export function createFlashcardRepository(db: Database) {
   const isDeck = (userId: string, id?: string) =>

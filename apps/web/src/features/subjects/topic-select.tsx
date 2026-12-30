@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
 import { NativeSelect } from "@/components/native-select";
 import { Label } from "@/components/ui/label";
-import { subjectsQuery } from "@/features/subjects/queries";
+import { subjectsQuery } from "./queries";
 
 /** Files something under one of the student's topics, or none. */
 export function TopicSelect({ value, onChange }: { value: string | null; onChange: (topicId: string | null) => void }) {

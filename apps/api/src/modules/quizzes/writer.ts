@@ -1,16 +1,10 @@
-import { type Difficulty, type Origin, questionTypes, type QuestionType } from "@budlearn/contracts";
+import { type Difficulty, questionTypes, type QuestionType } from "@budlearn/contracts";
 import { z } from "zod";
 import type { ConfiguredModel } from "../../ai/models.ts";
-import { quizQuestion } from "../../infra/db/schema.ts";
-import {
-  filingFields,
-  passageField,
-  UnusableOutputError,
-  type Writer,
-  WRITING_RULES,
-  writeStructured,
-} from "../study/writer.ts";
+import { UnusableOutputError, writeStructured } from "../../ai/structured.ts";
+import { filingFields, passageField, type Writer, WRITING_RULES } from "../study/index.ts";
 import { normalizeAnswer } from "./grading.ts";
+import { insertQuestions, type NewQuestion } from "./repository.ts";
 
 /** Fewer usable questions than this share of what was asked for isn't worth showing. */
 const MIN_USABLE = 0.6;
@@ -100,8 +94,6 @@ function checkQuestion(draft: DraftQuestion) {
   }
 }
 
-export type NewQuestion = NonNullable<ReturnType<typeof checkQuestion>> & { origin: Origin };
-
 export function createQuizWriter(model: ConfiguredModel): Writer {
   return async (job, material) => {
     const types = job.questionTypes ?? ["multiple_choice"];
@@ -131,9 +123,7 @@ ${WRITING_RULES}
     return {
       subject: output.subject,
       topic: output.topic,
-      save: async (tx) => {
-        await tx.insert(quizQuestion).values(kept.map((question, position) => ({ ...question, position, setId: job.id })));
-      },
+      save: (tx) => insertQuestions(tx, job.id, kept),
     };
   };
 }

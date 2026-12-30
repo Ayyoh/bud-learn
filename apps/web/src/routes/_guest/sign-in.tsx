@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { AuthForm } from "@/features/auth/auth-form";
+import { AuthForm } from "@/features/auth";
 
 export const Route = createFileRoute("/_guest/sign-in")({ component: SignIn });
 

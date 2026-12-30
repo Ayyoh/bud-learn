@@ -1,29 +1,19 @@
-import { ApiError } from "@budlearn/api-client";
 import { type CreateDeck, DECK_SIZES } from "@budlearn/contracts";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Choices } from "@/features/study/choices";
-import type { StudySearch } from "@/features/study/search";
-import { StudyForm } from "@/features/study/study-form";
-import { api } from "@/lib/api";
-import { decksQuery } from "./queries";
+import { Choices } from "@/components/choices";
+import { StudyForm, type StudySearch } from "@/features/study";
+import { errorMessage } from "@/lib/errors";
+import { useCreateDeck } from "./queries";
 
 export function DeckForm({ initial, onCreated }: { initial: StudySearch; onCreated: (id: string) => void }) {
-  const queryClient = useQueryClient();
   const [count, setCount] = useState<CreateDeck["count"]>(10);
-  const create = useMutation({
-    mutationFn: api.createDeck,
-    onSuccess: async ({ id }) => {
-      await queryClient.invalidateQueries({ queryKey: decksQuery.queryKey, exact: true });
-      onCreated(id);
-    },
-  });
+  const create = useCreateDeck(onCreated);
   return (
     <StudyForm
       initial={initial}
       submitLabel={create.isPending ? "Starting…" : "Create flashcards"}
       pending={create.isPending}
-      problem={create.error && (create.error instanceof ApiError ? create.error.message : "Couldn't start the flashcards. Try again.")}
+      problem={create.error && errorMessage(create.error, "Couldn't start the flashcards. Try again.")}
       onSubmit={(set) => create.mutate({ ...set, count })}
     >
       <Choices

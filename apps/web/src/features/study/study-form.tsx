@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { FormField } from "@/components/form-field";
 import { NativeSelect } from "@/components/native-select";
-import { Loading, LoadError } from "@/components/query-state";
+import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { documentsQuery } from "@/features/documents/queries";
-import { subjectsQuery } from "@/features/subjects/queries";
+import { documentsQuery } from "@/features/documents";
+import { subjectsQuery } from "@/features/subjects";
 import type { StudySearch } from "./search";
 
 const CUSTOM = "custom";

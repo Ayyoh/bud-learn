@@ -1,8 +1,8 @@
 import type { Origin, Subject } from "@budlearn/contracts";
 import type { Embedder } from "../../ai/embedder.ts";
-import type { DocumentRepository, Passage } from "../documents/repository.ts";
-import type { ProfileRepository } from "../profile/repository.ts";
-import type { SubjectRepository } from "../subjects/repository.ts";
+import type { DocumentRepository, Passage } from "../documents/index.ts";
+import type { ProfileRepository } from "../profile/index.ts";
+import type { SubjectRepository } from "../subjects/index.ts";
 import type { StudyJob } from "./repository.ts";
 
 // Groq's free plan allows 8,000 tokens a minute, shared by what is sent and what comes back.

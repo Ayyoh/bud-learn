@@ -11,7 +11,7 @@ import {
   studySet,
   studyTask,
 } from "../../infra/db/schema.ts";
-import { isOftenMissed } from "../flashcards/repository.ts";
+import { isOftenMissed } from "../flashcards/index.ts";
 import type { ReviewedCards } from "./mastery.ts";
 
 const MAX_MISSED_CARDS = 5;

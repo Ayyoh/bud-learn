@@ -1,16 +1,15 @@
-import { ApiError } from "@budlearn/api-client";
 import { type CardInput, createOwnDeckSchema, DECK_MAX_CARDS } from "@budlearn/contracts";
-import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Plus, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { currentUserQuery } from "@/features/auth/current-user";
-import { ignoreEnter, useFirstIssue, useSavedForm } from "@/features/study/own-form";
-import { TopicSelect } from "@/features/study/topic-select";
-import { api } from "@/lib/api";
+import { currentUserQuery } from "@/features/auth";
+import { TopicSelect } from "@/features/subjects";
+import { errorMessage } from "@/lib/errors";
+import { ignoreEnter, useFirstIssue, useSavedForm } from "@/lib/forms";
 import { blankCard, CardFields } from "./card-fields";
-import { decksQuery } from "./queries";
+import { useCreateOwnDeck } from "./queries";
 
 interface DraftDeck {
   title: string;
@@ -22,19 +21,11 @@ const newCard = () => ({ ...blankCard(), key: crypto.randomUUID() });
 const newDeck = (): DraftDeck => ({ title: "", topicId: null, cards: [newCard()] });
 
 export function OwnDeckForm({ onCreated }: { onCreated: (id: string) => void }) {
-  const queryClient = useQueryClient();
   const { data: user } = useSuspenseQuery(currentUserQuery);
   const { value: deck, save, clear } = useSavedForm(`budlearn-new-deck-${user?.id}`, newDeck, (saved) => Array.isArray(saved.cards));
   const [added, setAdded] = useState<string>();
   const issue = useFirstIssue();
-  const create = useMutation({
-    mutationFn: api.createOwnDeck,
-    onSuccess: async ({ id }) => {
-      clear();
-      await queryClient.invalidateQueries({ queryKey: decksQuery.queryKey, exact: true });
-      onCreated(id);
-    },
-  });
+  const create = useCreateOwnDeck(clear, onCreated);
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -52,7 +43,7 @@ export function OwnDeckForm({ onCreated }: { onCreated: (id: string) => void }) 
 
   const problem =
     issue.at("cards") ??
-    (create.error && (create.error instanceof ApiError ? create.error.message : "Couldn't save the deck. Try again."));
+    (create.error && errorMessage(create.error, "Couldn't save the deck. Try again."));
   return (
     <form ref={issue.form} noValidate onSubmit={handleSubmit} onKeyDown={ignoreEnter} className="space-y-5">
       <div className="space-y-5">
