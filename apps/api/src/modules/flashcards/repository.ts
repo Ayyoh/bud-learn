@@ -92,9 +92,15 @@ export function createFlashcardRepository(db: Database) {
     /**
      * Records the rating and works out when the card is worth seeing again. Sending the same review again changes nothing.
      * Remembering a card that isn't due yet is extra practice: it counts, but says little about long-term memory, so
-     * going over a deck many times in one day doesn't push its cards months away.
+     * going over a deck many times in one day doesn't push its cards months away. `onRecorded` is part of saving the review.
      */
-    async review(userId: string, cardId: string, { id, rating }: Review, now = new Date()): Promise<Flashcard | null> {
+    async review(
+      userId: string,
+      cardId: string,
+      { id, rating }: Omit<Review, "timeZone">,
+      onRecorded: (tx: Transaction) => Promise<void>,
+      now = new Date(),
+    ): Promise<Flashcard | null> {
       return db.transaction(async (tx) => {
         const [card] = await tx
           .select()
@@ -119,7 +125,9 @@ export function createFlashcardRepository(db: Database) {
           })
           .where(eq(flashcard.id, cardId))
           .returning();
-        return updated ? toFlashcard(updated) : null;
+        if (!updated) return null;
+        await onRecorded(tx);
+        return toFlashcard(updated);
       });
     },
 

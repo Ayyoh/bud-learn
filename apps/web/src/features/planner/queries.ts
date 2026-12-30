@@ -1,5 +1,6 @@
 import type { Calendar } from "@budlearn/contracts";
 import { keepPreviousData, type QueryClient, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCollectRewards } from "@/features/rewards";
 import { subjectsQuery } from "@/features/subjects";
 import { api } from "@/lib/api";
 import { timeZone } from "@/lib/days";
@@ -35,6 +36,7 @@ export function useCalendarChange<Input, Result>(change: (input: Input) => Promi
 /** Shows the tick at once, and takes it back if it can't be saved. */
 export function useTickTask() {
   const queryClient = useQueryClient();
+  const collectRewards = useCollectRewards();
   const show = (id: string, done: boolean) =>
     queryClient.setQueriesData<Calendar>(
       { queryKey: CALENDAR },
@@ -42,12 +44,15 @@ export function useTickTask() {
         calendar && { ...calendar, tasks: calendar.tasks.map((task) => (task.id === id ? { ...task, done } : task)) },
     );
   return useMutation({
-    mutationFn: ({ id, done }: { id: string; done: boolean }) => api.setTaskDone(id, done),
+    mutationFn: ({ id, done }: { id: string; done: boolean }) => api.setTaskDone(id, done, timeZone()),
     onMutate: async ({ id, done }) => {
       await queryClient.cancelQueries({ queryKey: CALENDAR });
       show(id, done);
     },
     onError: (_error, { id, done }) => show(id, !done),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: CALENDAR }),
+    onSuccess: (_result, { done }) => {
+      if (done) collectRewards();
+      return queryClient.invalidateQueries({ queryKey: CALENDAR });
+    },
   });
 }

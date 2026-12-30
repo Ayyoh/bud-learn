@@ -15,7 +15,7 @@ export const planner = ({ request }: Http) => ({
     request(`/api/schedules/${scheduleId}/tasks`, createdSchema, { method: "POST", body: task }),
   editTask: (id: string, task: TaskInput) =>
     request(`/api/study-tasks/${id}`, createdSchema, { method: "PUT", body: task }),
-  setTaskDone: (id: string, done: boolean) =>
-    request(`/api/study-tasks/${id}`, noContent, { method: "PATCH", body: { done } }),
+  setTaskDone: (id: string, done: boolean, timeZone: string) =>
+    request(`/api/study-tasks/${id}`, noContent, { method: "PATCH", body: { done, timeZone } }),
   deleteTask: (id: string) => request(`/api/study-tasks/${id}`, noContent, { method: "DELETE" }),
 });

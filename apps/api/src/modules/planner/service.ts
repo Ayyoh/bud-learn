@@ -1,9 +1,10 @@
-import { type CreateSchedule, daysBetween, SCHEDULE_MAX_TASKS, type TaskInput, type TopicProgress } from "@budlearn/contracts";
+import { type CreateSchedule, daysBetween, SCHEDULE_MAX_TASKS, type TaskInput, type TopicProgress, XP } from "@budlearn/contracts";
 import { describeAiError } from "../../ai/errors.ts";
 import type { ConfiguredModel } from "../../ai/models.ts";
 import { dayIn } from "../../core/days.ts";
 import { AppError, notFound } from "../../core/errors.ts";
 import type { ProgressService } from "../progress/index.ts";
+import type { RewardService } from "../rewards/index.ts";
 import type { SubjectRepository } from "../subjects/index.ts";
 import type { AiRequest, NewTask, PlannerRepository } from "./repository.ts";
 import { MIN_TASK_MINUTES, planStudyDays, type StudyDay } from "./schedule.ts";
@@ -13,6 +14,7 @@ interface PlannerDependencies {
   plans: PlannerRepository;
   progress: ProgressService;
   subjects: SubjectRepository;
+  rewards: RewardService;
   model: ConfiguredModel;
 }
 
@@ -34,7 +36,7 @@ function reasonFor(topic: PlannedTask["topic"]): string {
   return topic.answered + topic.cardsReviewed > 0 ? "Not enough results yet to tell how well you know it" : "Not tested yet";
 }
 
-export function createPlannerService({ plans, progress, subjects, model }: PlannerDependencies) {
+export function createPlannerService({ plans, progress, subjects, rewards, model }: PlannerDependencies) {
   async function writeTasks(userId: string, goal: string, days: StudyDay[], topics: TopicProgress[]) {
     const free = days.filter(({ freeMinutes }) => freeMinutes >= MIN_TASK_MINUTES);
     const written =
@@ -137,6 +139,14 @@ export function createPlannerService({ plans, progress, subjects, model }: Plann
       if (!(await ownsTopics(userId, [task]))) throw unknownTopic();
       if (!(await plans.editTask(userId, id, task))) throw notFound();
       return { id };
+    },
+
+    /** Unticking a step keeps what it earned, and ticking it again earns nothing more. */
+    async setDone(userId: string, id: string, done: boolean, timeZone: string): Promise<void> {
+      const found = await plans.setDone(userId, id, done, async (tx) => {
+        if (done) await rewards.award(tx, userId, timeZone, [{ kind: "task", id, xp: XP.task, counts: "tasks" }]);
+      });
+      if (!found) throw notFound();
     },
   };
 }

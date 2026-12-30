@@ -44,7 +44,7 @@ it("counts only what the student has really done", async () => {
   const deck = await createSet(asAna, "/api/decks/own", { title: "Deck", topicId: null, cards: [card, card, card] });
   const cards = await db.select({ id: flashcard.id }).from(flashcard).where(eq(flashcard.setId, deck));
   const rate = (index: number, rating: string) =>
-    asAna("POST", `/api/flashcards/${cards[index]?.id}/reviews`, { id: crypto.randomUUID(), rating });
+    asAna("POST", `/api/flashcards/${cards[index]?.id}/reviews`, { id: crypto.randomUUID(), rating, timeZone: "UTC" });
   await rate(0, "good");
   await rate(1, "again");
   await rate(1, "good");

@@ -58,8 +58,8 @@ export function createPlannerRoutes(
       c.json(await planner.editTask(c.get("user").id, parseId(c), await parseBody(c, taskInputSchema))),
     )
     .patch("/study-tasks/:id", async (c) => {
-      const { done } = await parseBody(c, updateTaskSchema);
-      orNotFound(await plans.setDone(c.get("user").id, parseId(c), done));
+      const { done, timeZone } = await parseBody(c, updateTaskSchema);
+      await planner.setDone(c.get("user").id, parseId(c), done, timeZone);
       return c.json(null);
     })
     .delete("/study-tasks/:id", async (c) => {

@@ -103,7 +103,7 @@ export const calendarSchema = z.object({
   notes: noteListSchema,
 });
 
-export const updateTaskSchema = z.object({ done: z.boolean() });
+export const updateTaskSchema = z.object({ done: z.boolean(), timeZone: timeZoneSchema });
 export const replanSchema = z.object({ timeZone: timeZoneSchema });
 
 export type PlanActivity = (typeof planActivities)[number];

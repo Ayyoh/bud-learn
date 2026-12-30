@@ -39,7 +39,7 @@ async function makeDeck(as: Student) {
 const getDeck = async (as: Student, id: string) => deckDetailSchema.parse(await (await as("GET", `/api/decks/${id}`)).json());
 const due = async (as: Student) => flashcardListSchema.parse(await (await as("GET", "/api/due-flashcards")).json());
 const rate = async (as: Student, { id }: Flashcard, rating: string, reviewId: string = crypto.randomUUID()) =>
-  flashcardSchema.parse(await (await as("POST", `/api/flashcards/${id}/reviews`, { id: reviewId, rating })).json());
+  flashcardSchema.parse(await (await as("POST", `/api/flashcards/${id}/reviews`, { id: reviewId, rating, timeZone: "UTC" })).json());
 
 it("requires sign-in", async () => {
   const id = crypto.randomUUID();
@@ -138,7 +138,7 @@ it("keeps each student's cards private", async () => {
   expect((await asBen("GET", `/api/decks/${deck.id}`)).status).toBe(404);
   expect((await asBen("DELETE", `/api/decks/${deck.id}`)).status).toBe(404);
   expect((await asBen("DELETE", cardPath)).status).toBe(404);
-  expect((await asBen("POST", `${cardPath}/reviews`, { id: crypto.randomUUID(), rating: "good" })).status).toBe(404);
+  expect((await asBen("POST", `${cardPath}/reviews`, { id: crypto.randomUUID(), rating: "good", timeZone: "UTC" })).status).toBe(404);
 
   expect((await asAna("DELETE", cardPath)).status).toBe(200);
   expect((await getDeck(asAna, deck.id)).cardCount).toBe(2);

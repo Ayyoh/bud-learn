@@ -12,6 +12,7 @@ export * from "./planner.ts";
 export * from "./profile.ts";
 export * from "./progress.ts";
 export * from "./quizzes.ts";
+export * from "./rewards.ts";
 export * from "./schedule.ts";
 export * from "./statistics.ts";
 export * from "./study.ts";

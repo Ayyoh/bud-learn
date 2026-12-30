@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { currentUserQuery } from "@/features/auth";
 import { decksQuery } from "@/features/flashcards";
 import { calendarQuery, TaskList } from "@/features/planner";
+import { TodayRewards } from "@/features/rewards";
 import { ConversationLinks, conversationsQuery } from "@/features/tutor";
 import { localToday } from "@/lib/days";
 
@@ -41,6 +42,7 @@ function Home() {
           </Button>
         )}
       </div>
+      <TodayRewards />
       {calendar && calendar.tasks.length > 0 && (
         <section className="mt-12">
           <div className="mb-3 flex items-baseline justify-between gap-3">
