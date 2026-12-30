@@ -68,7 +68,7 @@ it("celebrates once when work is saved twice in a row, and says nothing about a 
   const load = vi.spyOn(api, "getRewards").mockResolvedValue(rewards({ xp: 92 }));
   const queryClient = new QueryClient();
   queryClient.setQueryData(rewardsQuery.queryKey, before);
-  let collect: ReturnType<typeof useCollectRewards> = () => {};
+  let collect: ReturnType<typeof useCollectRewards> = async () => {};
   function Page() {
     collect = useCollectRewards();
     return <Celebrations />;

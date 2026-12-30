@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { Coins } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import {
@@ -12,7 +12,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { rewardsQuery } from "@/features/rewards";
+import { useCollectRewards } from "@/features/rewards";
 import { errorMessage } from "@/lib/errors";
 import { plural } from "@/lib/text";
 
@@ -29,13 +29,14 @@ interface PurchaseDialogProps {
 
 /** The price as a button, which asks before any coins are spent. */
 export function PurchaseDialog({ name, description, price, coins, buy, preview }: PurchaseDialogProps) {
-  const queryClient = useQueryClient();
+  const collectRewards = useCollectRewards();
   const [open, setOpen] = useState(false);
   const [id, setId] = useState("");
   const purchase = useMutation({
     mutationFn: async () => {
       await buy(id);
-      await queryClient.invalidateQueries({ queryKey: rewardsQuery.queryKey });
+      // Buying can unlock an achievement.
+      await collectRewards();
     },
     onSuccess: () => setOpen(false),
   });

@@ -1,4 +1,4 @@
-import { addDays, DEFAULT_PRIVACY, FREEZE_PRICE, MAX_FREEZES, PLAIN_LOOK, profileCardSchema, rewardsSchema, wardrobeSchema } from "@budlearn/contracts";
+import { addDays, banners, DEFAULT_PRIVACY, FREEZE_PRICE, MAX_FREEZES, PLAIN_LOOK, profileCardSchema, rewardsSchema, wardrobeSchema } from "@budlearn/contracts";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { dayIn } from "../src/core/days.ts";
@@ -44,7 +44,8 @@ it("sells an item once, puts it on, and never lets coins go below zero", async (
   const { owned, look } = await getWardrobe(as);
   expect(owned).toHaveLength(1);
   expect(look).toEqual({ ...PLAIN_LOOK, border: owned[0] });
-  expect((await getRewards(as)).coins).toBe(10);
+  // What was left, and 25 for the first thing bought.
+  expect((await getRewards(as)).coins).toBe(35);
 
   const wear = (border: string | null) => as("PUT", "/api/wardrobe/look", { ...PLAIN_LOOK, border });
   expect((await wear("aurora")).status).toBe(400);
@@ -149,4 +150,28 @@ it("ranks subjects only once there is enough to go on", () => {
     { name: "Math", score: 88 },
     { name: "Biology", score: 70 },
   ]);
+});
+
+it("unlocks achievements for collecting, for coins earned however they are spent, and for XP", async () => {
+  const { as, id } = await join(ana, 2000);
+  await db.update(wallet).set({ earned: 9930 }).where(eq(wallet.userId, id));
+  await db.insert(studyDay).values([{ userId: id, date: today(), xp: 2500 }]);
+  const have = async () => {
+    const { achievements, coins } = await getRewards(as);
+    return { coins, keys: achievements.flatMap(({ key, unlockedAt }) => (unlockedAt ? [key] : [])) };
+  };
+  // Three achievements bring 75 coins, which is what the fourth one still needed.
+  const before = await have();
+  expect(before.keys.sort()).toEqual(["coins_1000", "coins_10000", "level_5", "xp_2500"]);
+  expect(before.coins).toBe(2100);
+
+  for (const { key } of banners.slice(1)) await as("POST", "/api/wardrobe/items", { item: key });
+  expect((await have()).keys).toContain("items_1");
+  expect((await have()).keys).not.toContain("all_banners");
+  await as("POST", "/api/wardrobe/items", { item: "notebook" });
+  const after = await have();
+  expect(after.keys).toContain("all_banners");
+  expect(after.keys).not.toContain("all_outfits");
+  expect(after.coins).toBe(2100 + 50 - banners.reduce((sum, { price }) => sum + price, 0));
+  expect((await have()).coins).toBe(after.coins);
 });

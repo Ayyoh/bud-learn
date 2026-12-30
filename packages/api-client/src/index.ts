@@ -9,6 +9,7 @@ import { profile } from "./features/profile.ts";
 import { progress } from "./features/progress.ts";
 import { quizzes } from "./features/quizzes.ts";
 import { rewards } from "./features/rewards.ts";
+import { pictures } from "./features/pictures.ts";
 import { shop } from "./features/shop.ts";
 import { showcase } from "./features/showcase.ts";
 import { statistics } from "./features/statistics.ts";
@@ -25,6 +26,7 @@ export function createApiClient(options?: ApiClientOptions) {
     ...auth(http),
     ...profile(http),
     ...rewards(http),
+    ...pictures(http),
     ...shop(http),
     ...showcase(http),
     ...statistics(http),

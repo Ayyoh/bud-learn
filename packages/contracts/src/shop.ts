@@ -38,6 +38,8 @@ export const outfits = [
 export type BorderKey = (typeof borders)[number]["key"];
 export type BannerKey = (typeof banners)[number]["key"];
 export type OutfitKey = (typeof outfits)[number]["key"];
+/** The banner is the student's own picture. */
+export const OWN_BANNER = "own";
 export type ItemKey = BorderKey | BannerKey | OutfitKey;
 
 const keysOf = <Key extends string>(items: readonly { key: Key }[]) => z.enum(items.map(({ key }) => key));
@@ -45,7 +47,7 @@ const keysOf = <Key extends string>(items: readonly { key: Key }[]) => z.enum(it
 /** What the student wears. Null is the plain look everyone starts with. */
 export const lookSchema = z.object({
   border: keysOf<BorderKey>(borders).nullable(),
-  banner: keysOf<BannerKey>(banners).nullable(),
+  banner: keysOf<BannerKey | typeof OWN_BANNER>([...banners, { key: OWN_BANNER }]).nullable(),
   outfit: keysOf<OutfitKey>(outfits).nullable(),
 });
 export type Look = z.infer<typeof lookSchema>;

@@ -6,6 +6,7 @@ import {
   type Look,
   type LookPart,
   MAX_FREEZES,
+  OWN_BANNER,
   type OutfitKey,
   type Rewards,
   type ShopItem,
@@ -18,7 +19,8 @@ import type { ReactNode } from "react";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { currentUserQuery } from "@/features/auth";
-import { Avatar, Banner, Bud, wardrobeQuery } from "@/features/look";
+import { Avatar, Banner, Bud, usePictures, wardrobeQuery } from "@/features/look";
+import { PictureButton } from "@/features/pictures";
 import { rewardsQuery } from "@/features/rewards";
 import { api } from "@/lib/api";
 import { timeZone } from "@/lib/days";
@@ -66,6 +68,22 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
   const show = (wardrobe: Wardrobe) => queryClient.setQueryData(wardrobeQuery.queryKey, wardrobe);
   const wear = useMutation({ mutationFn: api.saveLook, onSuccess: show });
   const { freezes } = rewards.streak;
+  const pictures = usePictures();
+
+  function wearButton(itemName: string, part: LookPart, key: Look[LookPart]) {
+    const worn = look[part] === key;
+    return (
+      <Button
+        size="sm"
+        variant={worn ? "secondary" : "default"}
+        aria-label={`${worn ? "Take off" : "Wear"} ${itemName}`}
+        disabled={wear.isPending}
+        onClick={() => wear.mutate({ ...look, [part]: worn ? null : key })}
+      >
+        {worn ? "Take off" : "Wear"}
+      </Button>
+    );
+  }
 
   return (
     <>
@@ -112,37 +130,36 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
               .map((item) => {
                 const worn = look[part] === item.key;
                 return (
-                  <li
-                    key={item.key}
-                    className={cn("flex flex-col overflow-hidden rounded-xl border bg-card", worn && "border-foreground")}
-                  >
-                    <Picture item={item} name={name} level={level} />
-                    <div className="flex flex-1 flex-col justify-between gap-2.5 p-3 [&>button]:w-full">
-                      <h3 className="text-sm font-medium">{item.name}</h3>
-                      {owned.includes(item.key) ? (
-                        <Button
-                          size="sm"
-                          variant={worn ? "secondary" : "default"}
-                          aria-label={`${worn ? "Take off" : "Wear"} ${item.name}`}
-                          disabled={wear.isPending}
-                          onClick={() => wear.mutate({ ...look, [part]: worn ? null : item.key })}
-                        >
-                          {worn ? "Take off" : "Wear"}
-                        </Button>
-                      ) : (
-                        <PurchaseDialog
-                          name={item.name}
-                          description="It's yours to keep."
-                          price={item.price}
-                          coins={rewards.coins}
-                          buy={async () => show(await api.buyItem(item.key))}
-                          preview={<Preview name={name} level={level} look={{ ...look, [part]: item.key }} />}
-                        />
-                      )}
-                    </div>
-                  </li>
+                  <Card key={item.key} name={item.name} worn={worn} picture={<Picture item={item} name={name} level={level} />}>
+                    {owned.includes(item.key) ? (
+                      wearButton(item.name, part, item.key)
+                    ) : (
+                      <PurchaseDialog
+                        name={item.name}
+                        description="It's yours to keep."
+                        price={item.price}
+                        coins={rewards.coins}
+                        buy={async () => show(await api.buyItem(item.key))}
+                        preview={<Preview name={name} level={level} look={{ ...look, [part]: item.key }} />}
+                      />
+                    )}
+                  </Card>
                 );
               })}
+            {part === "banner" && (
+              <Card
+                name="Your own picture"
+                worn={look.banner === OWN_BANNER && pictures.banner !== null}
+                picture={<Banner banner={OWN_BANNER} picture={pictures.banner} className="h-24" />}
+              >
+                <div className="flex gap-2 [&>button]:flex-1">
+                  <PictureButton kind="banner" variant="outline" size="sm">
+                    {pictures.banner ? "Change" : "Upload, free"}
+                  </PictureButton>
+                  {pictures.banner && wearButton("Your own picture", "banner", OWN_BANNER)}
+                </div>
+              </Card>
+            )}
           </ul>
         </section>
       ))}
@@ -150,13 +167,34 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
   );
 }
 
+interface CardProps {
+  name: string;
+  worn: boolean;
+  picture: ReactNode;
+  /** What can be done with it. */
+  children: ReactNode;
+}
+
+function Card({ name, worn, picture, children }: CardProps) {
+  return (
+    <li className={cn("flex flex-col overflow-hidden rounded-xl border bg-card", worn && "border-foreground")}>
+      {picture}
+      <div className="flex flex-1 flex-col justify-between gap-2.5 p-3 [&>button]:w-full">
+        <h3 className="text-sm font-medium">{name}</h3>
+        {children}
+      </div>
+    </li>
+  );
+}
+
 /** The student's look, all together. */
 function Preview({ name, level, look }: { name: string; level: number; look: Look }) {
+  const pictures = usePictures();
   return (
     <div data-testid="look" className="relative overflow-hidden rounded-xl border bg-card">
-      <Banner banner={look.banner} className="h-28" />
+      <Banner banner={look.banner} picture={pictures.banner} className="h-28" />
       <div className="flex items-end gap-3 px-4 pb-4">
-        <Avatar name={name} border={look.border} className="-mt-8 size-18 text-xl ring-4 ring-card" />
+        <Avatar name={name} border={look.border} picture={pictures.avatar} className="-mt-8 size-18 text-xl ring-4 ring-card" />
         <p className="min-w-0 flex-1 truncate pr-24 font-medium">{name}</p>
       </div>
       <Bud level={level} mood="happy" outfit={look.outfit} className="absolute right-4 bottom-2 h-26" />
@@ -165,11 +203,12 @@ function Preview({ name, level, look }: { name: string; level: number; look: Loo
 }
 
 function Picture({ item: { part, key }, name, level }: { item: ShopItem; name: string; level: number }): ReactNode {
+  const pictures = usePictures();
   if (part === "banner") return <Banner banner={key as BannerKey} className="h-24" />;
   return (
     <div className="flex h-36 items-end justify-center bg-muted/50 pb-3">
       {part === "border" ? (
-        <Avatar name={name} border={key as BorderKey} className="mb-4 size-20 text-2xl" />
+        <Avatar name={name} border={key as BorderKey} picture={pictures.avatar} className="mb-4 size-20 text-2xl" />
       ) : (
         <Bud level={level} mood="happy" outfit={key as OutfitKey} className="h-24" />
       )}

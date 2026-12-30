@@ -1,9 +1,10 @@
 import { levelOf, type ProfileCard } from "@budlearn/contracts";
-import { Coins, Flame, GraduationCap, ListChecks, type LucideIcon, Sparkles, Trophy } from "lucide-react";
+import { Camera, Coins, Flame, GraduationCap, ListChecks, type LucideIcon, Sparkles, Trophy } from "lucide-react";
 import { EmptyNote } from "@/components/empty-note";
 import { ScoreBar } from "@/components/score-bar";
 import { StatTiles } from "@/components/stat-tiles";
 import { Avatar, Banner, Bud } from "@/features/look";
+import { PictureButton } from "@/features/pictures";
 import { Meter } from "@/features/rewards";
 import { plural } from "@/lib/text";
 import { cn } from "@/lib/utils";
@@ -21,7 +22,7 @@ export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) 
   const { streak, achievements, subjects, results } = card;
   return (
     <>
-      <Header card={card} />
+      <Header card={card} own={own} />
       <Highlights card={card} />
       {achievements && <PinnedAchievements {...achievements} own={own} />}
       {subjects && (own || subjects.length > 0) && (
@@ -62,13 +63,36 @@ export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) 
   );
 }
 
-function Header({ card: { name, joinedAt, look, level: shownLevel } }: { card: ProfileCard }) {
+function Header({ card: { name, joinedAt, look, pictures, level: shownLevel }, own }: { card: ProfileCard; own: boolean }) {
   const progress = shownLevel && levelOf(shownLevel.xp);
   return (
     <header className="relative overflow-hidden rounded-2xl border bg-card">
-      <Banner banner={look.banner} className="h-32 sm:h-44" />
+      <Banner banner={look.banner} picture={pictures.banner} className="h-32 sm:h-44" />
+      {own && (
+        <PictureButton kind="banner" variant="outline" size="sm" className="absolute top-3 right-3">
+          <Camera aria-hidden />
+          Change banner
+        </PictureButton>
+      )}
       <div className="px-4 pb-5 sm:px-6">
-        <Avatar name={name} border={look.border} className="-mt-12 size-24 text-3xl ring-4 ring-card sm:-mt-14 sm:size-28" />
+        <div className="relative -mt-12 w-fit sm:-mt-14">
+          <Avatar
+            name={name}
+            border={look.border}
+            picture={pictures.avatar}
+            className="size-24 text-3xl ring-4 ring-card sm:size-28"
+          />
+          {own && (
+            <PictureButton
+              kind="avatar"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Change profile picture"
+              title="Change profile picture"
+              className="absolute right-0 bottom-0 rounded-full dark:bg-background dark:hover:bg-accent"
+            />
+          )}
+        </div>
         <div className="mt-3 pr-28 sm:pr-36">
           <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{name}</h1>
           <p className="text-sm text-muted-foreground">

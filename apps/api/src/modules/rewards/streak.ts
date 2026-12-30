@@ -1,10 +1,7 @@
 import { addDays, daysBetween } from "@budlearn/contracts";
 
-/**
- * Works out streaks from the days the goal was reached. A frozen day joins the days around it without counting itself.
- * Today only counts once the goal is reached, and doesn't break anything before that.
- */
-export function streakOf(goalDays: string[], frozenDays: string[], today: string): { current: number; best: number } {
+/** The longest streak in the days the goal was reached. A frozen day joins the days around it without counting itself. */
+export function bestStreakOf(goalDays: string[], frozenDays: string[]): number {
   const reached = new Set(goalDays);
   const linked = new Set([...goalDays, ...frozenDays]);
   let best = 0;
@@ -16,11 +13,18 @@ export function streakOf(goalDays: string[], frozenDays: string[], today: string
     best = Math.max(best, run);
     previous = day;
   }
+  return best;
+}
+
+/** Today only counts once the goal is reached, and doesn't break anything before that. */
+export function streakOf(goalDays: string[], frozenDays: string[], today: string): { current: number; best: number } {
+  const reached = new Set(goalDays);
+  const linked = new Set([...goalDays, ...frozenDays]);
   let current = 0;
   for (let day = linked.has(today) ? today : addDays(today, -1); linked.has(day); day = addDays(day, -1)) {
     if (reached.has(day)) current += 1;
   }
-  return { current, best };
+  return { current, best: bestStreakOf(goalDays, frozenDays) };
 }
 
 export interface Freeze {

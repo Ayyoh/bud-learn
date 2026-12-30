@@ -1,4 +1,4 @@
-import { type ItemKey, type Look, shopItems, type Wardrobe } from "@budlearn/contracts";
+import { type ItemKey, type Look, OWN_BANNER, shopItems, type Wardrobe } from "@budlearn/contracts";
 import { AppError, notFound } from "../../core/errors.ts";
 import type { Database } from "../../infra/db/client.ts";
 import type { RewardService } from "../rewards/index.ts";
@@ -23,17 +23,25 @@ export function createShopService({ db, shop, rewards }: ShopDependencies) {
         if (!(await shop.addItem(tx, userId, key))) return;
         await rewards.spend(tx, userId, item.price);
         await shop.saveLook(userId, { [item.part]: key }, tx);
+        await rewards.unlockReached(tx, userId);
       });
       return shop.wardrobe(userId);
     },
 
     async wear(userId: string, look: Look): Promise<Wardrobe> {
       const owned = new Set<string>(await shop.owned(userId));
-      if (Object.values(look).some((key) => key !== null && !owned.has(key))) {
+      if (Object.values(look).some((key) => key !== null && key !== OWN_BANNER && !owned.has(key))) {
         throw new AppError("bad_request", "You can only wear what you own.");
       }
       await shop.saveLook(userId, look);
       return shop.wardrobe(userId);
+    },
+
+    /** Puts the student's own picture on as their banner, or takes it off if it is the one they wear. */
+    async wearOwnBanner(userId: string, worn: boolean): Promise<void> {
+      if (worn || (await shop.look(userId)).banner === OWN_BANNER) {
+        await shop.saveLook(userId, { banner: worn ? OWN_BANNER : null });
+      }
     },
   };
 }

@@ -16,7 +16,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Avatar, useLook } from "@/features/look";
+import { Avatar, useLook, usePictures } from "@/features/look";
 import { accountsQuery, switchAccount } from "./accounts";
 
 interface AccountMenuProps {
@@ -29,11 +29,12 @@ interface AccountMenuProps {
 export function AccountMenu({ user, compact = false, onNavigate }: AccountMenuProps) {
   const [open, setOpen] = useState(false);
   const { border } = useLook();
+  const { avatar: picture } = usePictures();
   const accounts = <Accounts user={user} />;
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger className="flex w-full items-center gap-3 rounded-md px-2 py-2 text-left outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:bg-accent">
-        <Identity {...user} border={border} />
+        <Identity {...user} border={border} picture={picture} />
         <ChevronsUpDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent side="top" align="start" aria-label="Account" className="w-(--radix-dropdown-menu-trigger-width)">
@@ -42,7 +43,7 @@ export function AccountMenu({ user, compact = false, onNavigate }: AccountMenuPr
         ) : (
           <DropdownMenuSub>
             <DropdownMenuSubTrigger aria-label="Switch account">
-              <Identity {...user} border={border} detail="Switch account" />
+              <Identity {...user} border={border} picture={picture} detail="Switch account" />
               <ChevronRight aria-hidden className="text-muted-foreground" />
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-64">{accounts}</DropdownMenuSubContent>
@@ -71,12 +72,13 @@ interface IdentityProps {
   email: string;
   detail?: string;
   border?: BorderKey | null;
+  picture?: string | null;
 }
 
-function Identity({ name, email, detail = email, border }: IdentityProps) {
+function Identity({ name, email, detail = email, border, picture }: IdentityProps) {
   return (
     <>
-      <Avatar name={name} border={border ?? null} />
+      <Avatar name={name} border={border ?? null} picture={picture ?? null} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{name}</span>
         <span className="block truncate text-xs text-muted-foreground">{detail}</span>
@@ -88,6 +90,7 @@ function Identity({ name, email, detail = email, border }: IdentityProps) {
 function Accounts({ user }: { user: CurrentUser }) {
   const { data: accounts = [], isError } = useQuery(accountsQuery);
   const { border } = useLook();
+  const { avatar } = usePictures();
   const change = useMutation({ mutationFn: switchAccount });
   const others = accounts.filter(({ id }) => id !== user.id);
   return (
@@ -106,7 +109,12 @@ function Accounts({ user }: { user: CurrentUser }) {
               change.mutate(other.token);
             }}
           >
-            <Identity name={account.name} email={account.email} border={account.id === user.id ? border : null} />
+            <Identity
+              name={account.name}
+              email={account.email}
+              border={account.id === user.id ? border : null}
+              picture={account.id === user.id ? avatar : null}
+            />
             <DropdownMenuItemIndicator>
               <Check aria-label="Current account" />
             </DropdownMenuItemIndicator>

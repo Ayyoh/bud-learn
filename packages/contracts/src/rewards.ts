@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { banners, borders, outfits, shopItems } from "./shop.ts";
 import { daySchema } from "./progress.ts";
 
 // The rules for rewards. The server applies them; clients use them to explain what earns what.
@@ -38,8 +39,20 @@ export const achievements = [
   { key: "streak_3", title: "Warming up", description: "Study 3 days in a row", metric: "streak", target: 3 },
   { key: "streak_7", title: "On fire", description: "Study 7 days in a row", metric: "streak", target: 7 },
   { key: "streak_30", title: "Unstoppable", description: "Study 30 days in a row", metric: "streak", target: 30 },
+  { key: "streak_100", title: "Living legend", description: "Study 100 days in a row", metric: "streak", target: 100 },
   { key: "level_5", title: "Rising star", description: "Reach level 5", metric: "level", target: 5 },
   { key: "level_10", title: "Scholar", description: "Reach level 10", metric: "level", target: 10 },
+  { key: "level_25", title: "Grandmaster", description: "Reach level 25", metric: "level", target: 25 },
+  { key: "xp_2500", title: "XP hunter", description: "Earn 2,500 XP", metric: "xp", target: 2500 },
+  { key: "xp_10000", title: "XP master", description: "Earn 10,000 XP", metric: "xp", target: 10_000 },
+  { key: "xp_50000", title: "XP titan", description: "Earn 50,000 XP", metric: "xp", target: 50_000 },
+  { key: "coins_1000", title: "Piggy bank", description: "Earn 1,000 coins in all", metric: "coins", target: 1000 },
+  { key: "coins_10000", title: "Vault Breaker", description: "Earn 10,000 coins in all", metric: "coins", target: 10_000 },
+  { key: "items_1", title: "Fresh look", description: "Buy something to wear in the shop", metric: "items", target: 1 },
+  { key: "all_outfits", title: "Outfit collector", description: "Own every outfit for Bud", metric: "outfits", target: outfits.length },
+  { key: "all_borders", title: "Border collector", description: "Own every avatar border", metric: "borders", target: borders.length },
+  { key: "all_banners", title: "Banner collector", description: "Own every banner in the shop", metric: "banners", target: banners.length },
+  { key: "all_items", title: "Sold out", description: "Own everything there is to wear", metric: "items", target: shopItems.length },
 ] as const;
 export type Achievement = (typeof achievements)[number];
 export type AchievementKey = Achievement["key"];

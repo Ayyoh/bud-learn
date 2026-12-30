@@ -14,6 +14,7 @@ let queue: Promise<void> = Promise.resolve();
 
 /**
  * Call the result after saving something that earns rewards. It shows the new totals and celebrates what is new.
+ * It gives a promise for when that is done.
  * With `quiet`, XP alone isn't worth a message, which suits things done many times in a row.
  */
 export function useCollectRewards() {
@@ -34,5 +35,6 @@ export function useCollectRewards() {
   }
   return ({ quiet = false } = {}) => {
     queue = queue.then(() => collect(quiet));
+    return queue;
   };
 }

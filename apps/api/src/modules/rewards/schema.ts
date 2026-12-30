@@ -38,6 +38,8 @@ export const rewardClaim = pgTable(
 export const wallet = pgTable("wallet", {
   userId: ownerId().primaryKey(),
   coins: integer("coins").notNull(),
+  /** All coins ever earned, spent or not. */
+  earned: counter("earned"),
 });
 
 /** Each covers one missed day. */

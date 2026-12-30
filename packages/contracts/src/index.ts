@@ -14,6 +14,7 @@ export * from "./progress.ts";
 export * from "./quizzes.ts";
 export * from "./rewards.ts";
 export * from "./schedule.ts";
+export * from "./pictures.ts";
 export * from "./shop.ts";
 export * from "./showcase.ts";
 export * from "./statistics.ts";

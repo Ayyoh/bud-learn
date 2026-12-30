@@ -1,5 +1,6 @@
-import type { BannerKey } from "@budlearn/contracts";
+import { type BannerKey, type Look, OWN_BANNER } from "@budlearn/contracts";
 import type { ReactNode } from "react";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 const range = (count: number) => Array.from({ length: count }, (_, index) => index);
@@ -117,10 +118,20 @@ const drawings: Record<BannerKey, ReactNode> = {
   ),
 };
 
-export function Banner({ banner, className }: { banner: BannerKey | null; className?: string }) {
+interface BannerProps {
+  banner: Look["banner"];
+  /** Id of the student's own picture, for when that is their banner. */
+  picture?: string | null;
+  className?: string;
+}
+
+export function Banner({ banner, picture, className }: BannerProps) {
   return (
     <div aria-hidden data-banner={banner ?? "none"} className={cn("overflow-hidden bg-muted", className)}>
-      {banner && (
+      {banner === OWN_BANNER && picture && (
+        <img key={picture} src={api.pictureUrl(picture)} alt="" className="size-full object-cover" />
+      )}
+      {banner && banner !== OWN_BANNER && (
         <svg viewBox="0 0 600 160" preserveAspectRatio="xMidYMid slice" className="size-full">
           {drawings[banner]}
         </svg>

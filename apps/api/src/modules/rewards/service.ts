@@ -10,6 +10,8 @@ import {
   MAX_FREEZES,
   REWARDED_TASKS_A_DAY,
   type Rewards,
+  type ShopItem,
+  shopItems,
 } from "@budlearn/contracts";
 import { dayIn } from "../../core/days.ts";
 import { AppError } from "../../core/errors.ts";
@@ -17,16 +19,47 @@ import type { Database, Transaction } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
 import { questsFor } from "./quests.ts";
 import type { Earned, RewardRepository, Tally } from "./repository.ts";
-import { coverMissedDays, streakOf } from "./streak.ts";
+import { bestStreakOf, coverMissedDays, streakOf } from "./streak.ts";
 
 const WEEK = 7;
 
 const usedDays = (freezes: { usedOn: string | null }[]) => freezes.flatMap(({ usedOn }) => usedOn ?? []);
 
 export function createRewardService(db: Pick<Database, "transaction">, rewards: RewardRepository) {
-  /** How far a student is with what an achievement counts. */
-  const reached = (metric: Achievement["metric"], totals: Tally, bestStreak: number) =>
-    metric === "level" ? levelOf(totals.xp).level : metric === "streak" ? bestStreak : totals[metric];
+  /** How far a student is with everything achievements count. */
+  async function reached(userId: string, from?: Transaction): Promise<Record<Achievement["metric"], number>> {
+    const totals = await rewards.totals(userId, from);
+    const goalDays = await rewards.goalDays(userId, from);
+    const freezes = await rewards.freezes(userId, from);
+    const items = await rewards.items(userId, from);
+    const owned = (part?: ShopItem["part"]) => shopItems.filter((item) => items.has(item.key) && (!part || item.part === part)).length;
+    return {
+      ...totals,
+      level: levelOf(totals.xp).level,
+      streak: bestStreakOf(goalDays, usedDays(freezes)),
+      coins: await rewards.coinsEarned(userId, from),
+      items: owned(),
+      outfits: owned("outfit"),
+      borders: owned("border"),
+      banners: owned("banner"),
+    };
+  }
+
+  /**
+   * Unlocks achievements the student has reached, and pays for them. Must run under the student's lock, after whatever may
+   * have reached them is saved.
+   */
+  async function unlockReached(tx: Transaction, userId: string): Promise<void> {
+    const have = await reached(userId, tx);
+    for (;;) {
+      const keys = achievements.filter(({ metric, target }) => have[metric] >= target).map(({ key }) => key);
+      const coins = (await rewards.unlock(tx, userId, keys)).length * COINS.achievement;
+      if (coins === 0) return;
+      await rewards.addCoins(tx, userId, coins);
+      // Those coins may be just what the next one needs.
+      have.coins += coins;
+    }
+  }
 
   /** Uses freezes for days missed since the last visit. Must run under the student's lock, and before anything counts today. */
   async function useFreezes(tx: Transaction, userId: string, today: string): Promise<void> {
@@ -42,11 +75,12 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
     await lockStudent(tx, userId, "rewards");
     const missing = price - (await rewards.coins(userId, tx));
     if (missing > 0) throw new AppError("conflict", `You need ${missing} more ${missing === 1 ? "coin" : "coins"}.`);
-    await rewards.addCoins(tx, userId, -price);
+    await rewards.takeCoins(tx, userId, price);
   }
 
   return {
     spend,
+    unlockReached,
 
     async buyFreeze(userId: string, { id, timeZone }: BuyFreeze, now = new Date()): Promise<void> {
       const today = dayIn(timeZone)(now);
@@ -89,23 +123,17 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
       }
       await rewards.saveDay(tx, userId, today, after);
 
-      const [totals, goalDays] = [await rewards.totals(userId, tx), await rewards.goalDays(userId, tx)];
-      const { best } = streakOf(goalDays, usedDays(await rewards.freezes(userId, tx)), today);
-      const unlocked = await rewards.unlock(
-        tx,
-        userId,
-        achievements.filter(({ metric, target }) => reached(metric, totals, best) >= target).map(({ key }) => key),
-      );
+      const totals = await rewards.totals(userId, tx);
       const quests = questsFor(userId, today);
       const doneIn = (tally: Tally) => quests.filter(({ metric, target }) => tally[metric] >= target).length;
       const [questsBefore, questsDone] = [doneIn(before), doneIn(after)];
       const levelsGained = levelOf(totals.xp).level - levelOf(totals.xp - (after.xp - before.xp)).level;
       const coins =
         levelsGained * COINS.levelUp +
-        unlocked.length * COINS.achievement +
         (questsDone - questsBefore) * COINS.quest +
         (questsDone === quests.length && questsBefore < questsDone ? COINS.allQuests : 0);
       if (coins > 0) await rewards.addCoins(tx, userId, coins);
+      await unlockReached(tx, userId);
     },
 
     async find(userId: string, timeZone: string, now = new Date()): Promise<Rewards> {
@@ -113,10 +141,12 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
       await db.transaction(async (tx) => {
         await lockStudent(tx, userId, "rewards");
         await useFreezes(tx, userId, today);
+        // For achievements that are newer than what reached them.
+        await unlockReached(tx, userId);
       });
-      const [day, totals, goalDays, freezes, coins, unlocked] = await Promise.all([
+      const [day, have, goalDays, freezes, coins, unlocked] = await Promise.all([
         rewards.day(userId, today),
-        rewards.totals(userId),
+        reached(userId),
         rewards.goalDays(userId),
         rewards.freezes(userId),
         rewards.coins(userId),
@@ -127,7 +157,7 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
       const [reachedDays, frozen] = [new Set(goalDays), new Set(frozenDays)];
       const unlockedAt = new Map(unlocked.map((row) => [row.key, row.unlockedAt.toISOString()]));
       return {
-        xp: totals.xp,
+        xp: have.xp,
         coins,
         todayXp: day.xp,
         streak: {
@@ -145,7 +175,7 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
         })),
         achievements: achievements.map(({ key, metric, target }) => ({
           key,
-          progress: Math.min(target, reached(metric, totals, streak.best)),
+          progress: Math.min(target, have[metric]),
           unlockedAt: unlockedAt.get(key) ?? null,
         })),
       };

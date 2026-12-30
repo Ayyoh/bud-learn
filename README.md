@@ -118,6 +118,10 @@ Website:
   fail until both are there.
 - Buying takes the coins and hands over the item in one transaction, under the student's lock, so coins never go below
   zero and nothing is paid for twice. Anything else that costs coins calls `rewards.spend` the same way.
+- `modules/pictures` keeps the student's own profile picture and banner in file storage. The server crops each to a small
+  WebP, which also drops hidden details such as where a photo was taken. Anyone signed in can open one by its id.
+- Achievements for collecting are checked right after buying. Those for coins count all coins ever earned, so spending
+  never sets them back.
 - Bud grows with the student's level and has a mood that comes from their real streak.
 - Bud is on every page. A new page puts `<PageBud holding="…" />` inside its `h1`, and what Bud can hold is drawn in
   `features/look/holdings.tsx`.

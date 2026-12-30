@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { daySchema } from "./progress.ts";
+import { picturesSchema } from "./pictures.ts";
 import { type AchievementKey, achievements } from "./rewards.ts";
 import { lookSchema } from "./shop.ts";
 
@@ -48,6 +49,7 @@ export const profileCardSchema = z.object({
   name: z.string(),
   joinedAt: z.iso.datetime(),
   look: lookSchema,
+  pictures: picturesSchema,
   level: z.object({ xp: total }).nullable(),
   streak: z
     .object({

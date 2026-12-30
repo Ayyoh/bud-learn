@@ -1,6 +1,7 @@
 import { type AchievementKey, ACTIVITY_WEEKS, addDays, type Audience, type Privacy, type ProfileCard } from "@budlearn/contracts";
 import { dayIn } from "../../core/days.ts";
 import { AppError, notFound } from "../../core/errors.ts";
+import type { PictureService } from "../pictures/index.ts";
 import type { ProgressService } from "../progress/index.ts";
 import type { RewardService } from "../rewards/index.ts";
 import type { ShopService } from "../shop/index.ts";
@@ -11,6 +12,7 @@ interface ShowcaseDependencies {
   showcases: ShowcaseRepository;
   rewards: RewardService;
   shop: ShopService;
+  pictures: PictureService;
   progress: ProgressService;
   statistics: StatisticsFeature["repository"];
 }
@@ -19,7 +21,7 @@ interface ShowcaseDependencies {
 const maySee = (viewer: Audience, audience: Audience) =>
   viewer === "me" || audience === "everyone" || (viewer === "friends" && audience === "friends");
 
-export function createShowcaseService({ showcases, rewards, shop, progress, statistics }: ShowcaseDependencies) {
+export function createShowcaseService({ showcases, rewards, shop, pictures, progress, statistics }: ShowcaseDependencies) {
   return {
     /**
      * A student's profile for someone who is them, a friend or anyone else. Hidden parts are left out here rather than on
@@ -27,10 +29,11 @@ export function createShowcaseService({ showcases, rewards, shop, progress, stat
      */
     async card(ownerId: string, viewer: Audience, timeZone: string, now = new Date()): Promise<ProfileCard> {
       const since = addDays(dayIn(timeZone)(now), -7 * ACTIVITY_WEEKS);
-      const [owner, { privacy, pins }, look, earned, days, subjects, counts] = await Promise.all([
+      const [owner, { privacy, pins }, look, ownPictures, earned, days, subjects, counts] = await Promise.all([
         showcases.owner(ownerId),
         showcases.settings(ownerId),
         shop.look(ownerId),
+        pictures.list(ownerId),
         rewards.find(ownerId, timeZone, now),
         rewards.earnedDays(ownerId, since),
         progress.subjects(ownerId),
@@ -43,6 +46,7 @@ export function createShowcaseService({ showcases, rewards, shop, progress, stat
         name: owner.name,
         joinedAt: owner.createdAt.toISOString(),
         look,
+        pictures: ownPictures,
         level: shown("level", { xp: earned.xp }),
         streak: shown("streak", { current: earned.streak.current, best: earned.streak.best, days }),
         achievements: shown("achievements", {

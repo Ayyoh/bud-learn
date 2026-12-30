@@ -1,7 +1,7 @@
 import { type AchievementKey, DAILY_GOAL_XP } from "@budlearn/contracts";
 import { and, asc, eq, gt, gte, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../../infra/db/client.ts";
-import { rewardClaim, streakFreeze, studyDay, unlockedAchievement, wallet } from "../../infra/db/schema.ts";
+import { ownedItem, rewardClaim, streakFreeze, studyDay, unlockedAchievement, wallet } from "../../infra/db/schema.ts";
 
 type Counter = "quizzes" | "goodQuizzes" | "perfectQuizzes" | "rightAnswers" | "cards" | "tasks";
 export type Tally = Record<Counter | "xp", number>;
@@ -102,6 +102,18 @@ export function createRewardRepository(db: Database) {
       return row?.coins ?? 0;
     },
 
+    /** All coins ever earned, spent or not. */
+    async coinsEarned(userId: string, from: Reader = db): Promise<number> {
+      const [row] = await from.select({ earned: wallet.earned }).from(wallet).where(eq(wallet.userId, userId));
+      return row?.earned ?? 0;
+    },
+
+    /** What the student bought to wear. */
+    async items(userId: string, from: Reader = db): Promise<Set<string>> {
+      const rows = await from.select({ item: ownedItem.item }).from(ownedItem).where(eq(ownedItem.userId, userId));
+      return new Set(rows.map(({ item }) => item));
+    },
+
     unlocked: (userId: string) =>
       db
         .select({ key: unlockedAchievement.key, unlockedAt: unlockedAchievement.unlockedAt })
@@ -144,8 +156,15 @@ export function createRewardRepository(db: Database) {
     async addCoins(tx: Transaction, userId: string, coins: number): Promise<void> {
       await tx
         .insert(wallet)
-        .values({ userId, coins })
-        .onConflictDoUpdate({ target: wallet.userId, set: { coins: sql`${wallet.coins} + ${coins}` } });
+        .values({ userId, coins, earned: coins })
+        .onConflictDoUpdate({
+          target: wallet.userId,
+          set: { coins: sql`${wallet.coins} + ${coins}`, earned: sql`${wallet.earned} + ${coins}` },
+        });
+    },
+
+    async takeCoins(tx: Transaction, userId: string, coins: number): Promise<void> {
+      await tx.update(wallet).set({ coins: sql`${wallet.coins} - ${coins}` }).where(eq(wallet.userId, userId));
     },
   };
 }

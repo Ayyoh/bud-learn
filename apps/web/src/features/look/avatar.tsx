@@ -1,4 +1,5 @@
 import type { BorderKey } from "@budlearn/contracts";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 function initials(name: string): string {
@@ -21,10 +22,12 @@ const rings: Record<BorderKey, string> = {
 interface AvatarProps {
   name: string;
   border?: BorderKey | null;
+  /** Id of the student's own picture. Their initials show without one, and until it has loaded. */
+  picture?: string | null;
   className?: string;
 }
 
-export function Avatar({ name, border, className }: AvatarProps) {
+export function Avatar({ name, border, picture, className }: AvatarProps) {
   return (
     <span
       aria-hidden
@@ -34,11 +37,12 @@ export function Avatar({ name, border, className }: AvatarProps) {
       {border && <span className="absolute inset-[7%] rounded-full bg-background" />}
       <span
         className={cn(
-          "absolute flex items-center justify-center rounded-full bg-primary text-primary-foreground",
+          "absolute flex items-center justify-center overflow-hidden rounded-full bg-primary text-primary-foreground",
           border ? "inset-[11%]" : "inset-0",
         )}
       >
         {initials(name)}
+        {picture && <img key={picture} src={api.pictureUrl(picture)} alt="" className="absolute inset-0 size-full object-cover" />}
       </span>
     </span>
   );

@@ -1,4 +1,4 @@
-import { DEFAULT_PRIVACY, type ProfileCard, type Statistics } from "@budlearn/contracts";
+import { DEFAULT_PRIVACY, NO_PICTURES, type ProfileCard, type Statistics } from "@budlearn/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -13,6 +13,7 @@ const own: ProfileCard = {
   name: "Ana Reyes",
   joinedAt: "2026-01-01T00:00:00.000Z",
   look: { border: "gold", banner: "night", outfit: "crown" },
+  pictures: NO_PICTURES,
   level: { xp: 350 },
   streak: { current: 3, best: 9, days: [{ date: localToday(), xp: 45 }] },
   achievements: {
@@ -92,12 +93,14 @@ it("shows the profile, pins achievements, and shows it as someone else sees it",
   const section = screen.getByRole("heading", { name: "Achievements" }).closest("section") as HTMLElement;
   expect(within(section).getAllByRole("listitem")).toHaveLength(1);
 
+  expect(screen.getAllByRole("button", { name: /^Change (banner|profile picture)$/ })).toHaveLength(2);
   await user.click(screen.getByRole("link", { name: "Anyone else" }));
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Achievements" })).toBeNull());
   expect(screen.getByLabelText("Highlights").textContent).toBe("Total XP350");
   for (const name of ["Activity", "Strongest subjects", "Quizzes and flashcards", "Your library"]) {
     expect(screen.queryByRole("heading", { name })).toBeNull();
   }
+  expect(screen.queryByRole("button", { name: /^Change (banner|profile picture)$/ })).toBeNull();
   expect(screen.getByRole("link", { name: "Change who sees what" }).getAttribute("href")).toBe("/settings#privacy");
 });
 
