@@ -117,7 +117,7 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
                     className={cn("flex flex-col overflow-hidden rounded-xl border bg-card", worn && "border-foreground")}
                   >
                     <Picture item={item} name={name} level={level} />
-                    <div className="flex min-h-14 items-center justify-between gap-2 px-3 py-2">
+                    <div className="flex flex-1 flex-col justify-between gap-2.5 p-3 [&>button]:w-full">
                       <h3 className="text-sm font-medium">{item.name}</h3>
                       {owned.includes(item.key) ? (
                         <Button
