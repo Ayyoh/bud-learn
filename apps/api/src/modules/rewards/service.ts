@@ -2,27 +2,72 @@ import {
   type Achievement,
   achievements,
   addDays,
+  type BuyFreeze,
   COINS,
   DAILY_XP_LIMIT,
+  FREEZE_PRICE,
   levelOf,
+  MAX_FREEZES,
   REWARDED_TASKS_A_DAY,
   type Rewards,
 } from "@budlearn/contracts";
 import { dayIn } from "../../core/days.ts";
-import type { Transaction } from "../../infra/db/client.ts";
+import { AppError } from "../../core/errors.ts";
+import type { Database, Transaction } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
 import { questsFor } from "./quests.ts";
 import type { Earned, RewardRepository, Tally } from "./repository.ts";
-import { streakOf } from "./streak.ts";
+import { coverMissedDays, streakOf } from "./streak.ts";
 
 const WEEK = 7;
 
-export function createRewardService(rewards: RewardRepository) {
+const usedDays = (freezes: { usedOn: string | null }[]) => freezes.flatMap(({ usedOn }) => usedOn ?? []);
+
+export function createRewardService(db: Pick<Database, "transaction">, rewards: RewardRepository) {
   /** How far a student is with what an achievement counts. */
   const reached = (metric: Achievement["metric"], totals: Tally, bestStreak: number) =>
     metric === "level" ? levelOf(totals.xp).level : metric === "streak" ? bestStreak : totals[metric];
 
+  /** Uses freezes for days missed since the last visit. Must run under the student's lock, and before anything counts today. */
+  async function useFreezes(tx: Transaction, userId: string, today: string): Promise<void> {
+    const freezes = await rewards.freezes(userId, tx);
+    if (freezes.every(({ usedOn }) => usedOn !== null)) return;
+    for (const { id, usedOn } of coverMissedDays(await rewards.goalDays(userId, tx), freezes, today)) {
+      await rewards.useFreeze(tx, id, usedOn);
+    }
+  }
+
+  /** Takes coins inside the transaction that hands over what they buy. */
+  async function spend(tx: Transaction, userId: string, price: number): Promise<void> {
+    await lockStudent(tx, userId, "rewards");
+    const missing = price - (await rewards.coins(userId, tx));
+    if (missing > 0) throw new AppError("conflict", `You need ${missing} more ${missing === 1 ? "coin" : "coins"}.`);
+    await rewards.addCoins(tx, userId, -price);
+  }
+
   return {
+    spend,
+
+    async buyFreeze(userId: string, { id, timeZone }: BuyFreeze, now = new Date()): Promise<void> {
+      const today = dayIn(timeZone)(now);
+      await db.transaction(async (tx) => {
+        await lockStudent(tx, userId, "rewards");
+        const freezes = await rewards.freezes(userId, tx);
+        if (freezes.some((freeze) => freeze.id === id)) return;
+        await useFreezes(tx, userId, today);
+        const unused = (await rewards.freezes(userId, tx)).filter(({ usedOn }) => usedOn === null);
+        if (unused.length >= MAX_FREEZES) throw new AppError("conflict", `You can hold ${MAX_FREEZES} freezes at a time.`);
+        await spend(tx, userId, FREEZE_PRICE);
+        await rewards.addFreeze(tx, userId, id, today);
+      });
+    },
+
+    /** The achievements a student has. */
+    unlocked: async (userId: string) => new Set((await rewards.unlocked(userId)).map(({ key }) => key)),
+
+    /** How much was earned on each of the last days, leaving out those without anything. */
+    earnedDays: (userId: string, since: string) => rewards.earnedDays(userId, since),
+
     /**
      * Rewards what a student just did. Call it last in the transaction that records the work, so there is never one
      * without the other. What was rewarded already is skipped.
@@ -31,6 +76,7 @@ export function createRewardService(rewards: RewardRepository) {
       if (earned.length === 0) return;
       await lockStudent(tx, userId, "rewards");
       const today = dayIn(timeZone)(now);
+      await useFreezes(tx, userId, today);
       const before = await rewards.day(userId, today, tx);
       const allowed = earned.filter(({ kind }) => kind !== "task" || before.tasks < REWARDED_TASKS_A_DAY);
       const fresh = allowed.length > 0 ? await rewards.claim(tx, userId, today, allowed) : [];
@@ -44,7 +90,7 @@ export function createRewardService(rewards: RewardRepository) {
       await rewards.saveDay(tx, userId, today, after);
 
       const [totals, goalDays] = [await rewards.totals(userId, tx), await rewards.goalDays(userId, tx)];
-      const { best } = streakOf(goalDays, today);
+      const { best } = streakOf(goalDays, usedDays(await rewards.freezes(userId, tx)), today);
       const unlocked = await rewards.unlock(
         tx,
         userId,
@@ -64,15 +110,21 @@ export function createRewardService(rewards: RewardRepository) {
 
     async find(userId: string, timeZone: string, now = new Date()): Promise<Rewards> {
       const today = dayIn(timeZone)(now);
-      const [day, totals, goalDays, coins, unlocked] = await Promise.all([
+      await db.transaction(async (tx) => {
+        await lockStudent(tx, userId, "rewards");
+        await useFreezes(tx, userId, today);
+      });
+      const [day, totals, goalDays, freezes, coins, unlocked] = await Promise.all([
         rewards.day(userId, today),
         rewards.totals(userId),
         rewards.goalDays(userId),
+        rewards.freezes(userId),
         rewards.coins(userId),
         rewards.unlocked(userId),
       ]);
-      const streak = streakOf(goalDays, today);
-      const reachedDays = new Set(goalDays);
+      const frozenDays = usedDays(freezes);
+      const streak = streakOf(goalDays, frozenDays, today);
+      const [reachedDays, frozen] = [new Set(goalDays), new Set(frozenDays)];
       const unlockedAt = new Map(unlocked.map((row) => [row.key, row.unlockedAt.toISOString()]));
       return {
         xp: totals.xp,
@@ -82,8 +134,9 @@ export function createRewardService(rewards: RewardRepository) {
           ...streak,
           week: Array.from({ length: WEEK }, (_, index) => {
             const date = addDays(today, index - WEEK + 1);
-            return { date, done: reachedDays.has(date) };
+            return { date, done: reachedDays.has(date), frozen: frozen.has(date) };
           }),
+          freezes: freezes.filter(({ usedOn }) => usedOn === null).length,
         },
         quests: questsFor(userId, today).map(({ metric, target }) => ({
           metric,

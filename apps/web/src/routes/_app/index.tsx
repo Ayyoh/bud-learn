@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { currentUserQuery } from "@/features/auth";
 import { decksQuery } from "@/features/flashcards";
 import { calendarQuery, TaskList } from "@/features/planner";
-import { TodayRewards } from "@/features/rewards";
+import { BudGreeting, TodayRewards } from "@/features/rewards";
 import { ConversationLinks, conversationsQuery } from "@/features/tutor";
 import { localToday } from "@/lib/days";
 
@@ -24,23 +24,28 @@ function Home() {
   const due = decks.reduce((total, { dueCount }) => total + dueCount, 0);
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">Hi, {user?.name}</h1>
-      <p className="mt-2 mb-6 text-muted-foreground">Your buddy for smarter learning.</p>
-      <div className="flex flex-wrap gap-2">
-        <Button asChild size="lg">
-          <Link to="/tutor">
-            <MessageCircle aria-hidden />
-            Ask your tutor
-          </Link>
-        </Button>
-        {due > 0 && (
-          <Button asChild size="lg" variant="outline">
-            <Link to="/flashcards/review">
-              <Layers aria-hidden />
-              Review {due} {due === 1 ? "card" : "cards"}
-            </Link>
-          </Button>
-        )}
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">Hi, {user?.name}</h1>
+          <p className="mt-2 mb-6 text-muted-foreground">Your buddy for smarter learning.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="lg">
+              <Link to="/tutor">
+                <MessageCircle aria-hidden />
+                Ask your tutor
+              </Link>
+            </Button>
+            {due > 0 && (
+              <Button asChild size="lg" variant="outline">
+                <Link to="/flashcards/review">
+                  <Layers aria-hidden />
+                  Review {due} {due === 1 ? "card" : "cards"}
+                </Link>
+              </Button>
+            )}
+          </div>
+        </div>
+        <BudGreeting />
       </div>
       <TodayRewards />
       {calendar && calendar.tasks.length > 0 && (

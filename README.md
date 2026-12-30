@@ -106,7 +106,22 @@ Website:
 - Each question and card counts once a day, and a planner step once ever. `study_day` holds one row per student per day,
   and levels and streaks are added up from it, so deleting a quiz or deck never takes rewards back.
 - A day starts and ends where the student is, so requests that earn rewards carry their time zone.
-- Only the reward colors (`--xp`, `--streak`, `--coin`) break the black, white and gray palette.
+- Only the reward colors (`--xp`, `--streak`, `--coin`, `--freeze`), Bud and what the shop sells break the black, white
+  and gray palette.
+- A streak freeze is used by itself, the next time the student visits after a missed day. It covers all the days missed
+  or none of them, and never a day before it was bought.
+
+## Bud, the shop and profiles
+
+- `modules/shop` sells borders, banners and outfits for Bud. The items and prices are in `packages/contracts/src/shop.ts`,
+  and `apps/web/src/features/look` draws them. A new item needs a line in the first and a drawing in the second; types
+  fail until both are there.
+- Buying takes the coins and hands over the item in one transaction, under the student's lock, so coins never go below
+  zero and nothing is paid for twice. Anything else that costs coins calls `rewards.spend` the same way.
+- Bud grows with the student's level and has a mood that comes from their real streak.
+- `modules/showcase` puts a student's profile together for whoever is looking: them, a friend or anyone else. What the
+  student hides is left out on the server. Email, documents, chats and weak topics are never part of it.
+- `modules/profile` is something else: what the student tells the tutor about themselves.
 
 ## The tutor
 

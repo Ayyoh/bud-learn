@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { NameForm, SignOut } from "@/features/auth";
-import { LearningForm } from "@/features/profile";
+import { LearningForm, PrivacyForm } from "@/features/profile";
 import { ThemePicker } from "@/features/theme";
 
 export const Route = createFileRoute("/_app/settings")({ component: SettingsPage });
@@ -16,6 +16,10 @@ function SettingsPage() {
       <section className="mt-12 max-w-md">
         <h2 className="mb-4 font-medium">How you learn</h2>
         <LearningForm />
+      </section>
+      <section id="privacy" className="mt-12 max-w-md scroll-mt-20">
+        <h2 className="mb-2 font-medium">Who can see your profile</h2>
+        <PrivacyForm />
       </section>
       <section className="mt-12 max-w-md">
         <h2 className="mb-4 font-medium">Theme</h2>

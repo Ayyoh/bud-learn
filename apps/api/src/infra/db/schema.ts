@@ -9,6 +9,8 @@ export * from "../../modules/planner/schema.ts";
 export * from "../../modules/profile/schema.ts";
 export * from "../../modules/quizzes/schema.ts";
 export * from "../../modules/rewards/schema.ts";
+export * from "../../modules/shop/schema.ts";
+export * from "../../modules/showcase/schema.ts";
 export * from "../../modules/study/schema.ts";
 export * from "../../modules/subjects/schema.ts";
 export * from "../../modules/tutor/schema.ts";

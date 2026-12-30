@@ -1,9 +1,13 @@
+import { levelOf } from "@budlearn/contracts";
+import { useQuery } from "@tanstack/react-query";
 import { CircleCheck, Coins, Flame, type LucideIcon, Sparkles, Star, Trophy, X } from "lucide-react";
 import { type CSSProperties, useEffect, useEffectEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Bud, useLook } from "@/features/look";
 import { cn } from "@/lib/utils";
 import { onCelebrate } from "./celebrate";
 import type { Gains, Highlight } from "./gains";
+import { rewardsQuery } from "./queries";
 
 const SHOWN_MS = 7000;
 const MAX_SHOWN = 3;
@@ -41,6 +45,8 @@ export function Celebrations() {
 
 function Celebration({ gains: { xp, coins, highlights }, onClose }: { gains: Gains; onClose: () => void }) {
   const [paused, setPaused] = useState(false);
+  const { data: rewards } = useQuery({ ...rewardsQuery, enabled: false });
+  const { outfit } = useLook();
   const close = useEffectEvent(onClose);
   useEffect(() => {
     if (paused) return;
@@ -54,32 +60,35 @@ function Celebration({ gains: { xp, coins, highlights }, onClose }: { gains: Gai
       className="pointer-events-auto relative isolate w-80 max-w-full animate-in duration-300 fade-in slide-in-from-top-4 zoom-in-95"
     >
       {highlights.some(({ kind }) => kind !== "quest") && <Confetti />}
-      <div className="rounded-xl border bg-popover p-4 pr-12 text-popover-foreground shadow-xl">
-        {highlights.length > 0 && (
-          <ul className="mb-2 space-y-1.5">
-            {highlights.map(({ kind, text }, index) => {
-              const { icon: Icon, className } = looks[kind];
-              return (
-                <li key={text} className={cn("flex items-start gap-2 text-sm", index === 0 && "font-semibold")}>
-                  <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", className)} />
-                  {text}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <p className="flex items-center gap-4 text-sm font-medium tabular-nums">
-          {xp > 0 && (
-            <span className="flex items-center gap-1.5">
-              <Sparkles aria-hidden className="size-4 text-xp" />+{xp} XP
-            </span>
+      <div className="flex items-center gap-3 rounded-xl border bg-popover p-4 pr-11 text-popover-foreground shadow-xl">
+        <Bud level={levelOf(rewards?.xp ?? 0).level} mood="cheering" outfit={outfit} className="h-18" />
+        <div className="min-w-0">
+          {highlights.length > 0 && (
+            <ul className="mb-2 space-y-1.5">
+              {highlights.map(({ kind, text }, index) => {
+                const { icon: Icon, className } = looks[kind];
+                return (
+                  <li key={text} className={cn("flex items-start gap-2 text-sm", index === 0 && "font-semibold")}>
+                    <Icon aria-hidden className={cn("mt-0.5 size-4 shrink-0", className)} />
+                    {text}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-          {coins > 0 && (
-            <span className="flex items-center gap-1.5">
-              <Coins aria-hidden className="size-4 text-coin" />+{coins} coins
-            </span>
-          )}
-        </p>
+          <p className="flex items-center gap-4 text-sm font-medium tabular-nums">
+            {xp > 0 && (
+              <span className="flex items-center gap-1.5">
+                <Sparkles aria-hidden className="size-4 text-xp" />+{xp} XP
+              </span>
+            )}
+            {coins > 0 && (
+              <span className="flex items-center gap-1.5">
+                <Coins aria-hidden className="size-4 text-coin" />+{coins} coins
+              </span>
+            )}
+          </p>
+        </div>
         <Button variant="ghost" size="icon-sm" aria-label="Close" className="absolute top-2 right-2" onClick={onClose}>
           <X aria-hidden />
         </Button>

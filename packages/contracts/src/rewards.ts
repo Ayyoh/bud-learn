@@ -56,7 +56,9 @@ export const rewardsSchema = z.object({
     current: total,
     best: total,
     /** The last 7 days, ending today. */
-    week: z.array(z.object({ date: daySchema, done: z.boolean() })),
+    week: z.array(z.object({ date: daySchema, done: z.boolean(), frozen: z.boolean() })),
+    /** Freezes ready to cover a missed day. */
+    freezes: total,
   }),
   /** Today's, which change every day. */
   quests: z.array(z.object({ metric: z.enum(questMetrics), target: total, progress: total })),

@@ -2,7 +2,7 @@ import { addDays, type Progress, PROGRESS_DAYS, type TopicProgress } from "@budl
 import { dayIn } from "../../core/days.ts";
 import type { QuizRepository, RecordedAnswer } from "../quizzes/index.ts";
 import type { SubjectRepository } from "../subjects/index.ts";
-import { findMisunderstood, measureTopics } from "./mastery.ts";
+import { findMisunderstood, measureSubjects, measureTopics } from "./mastery.ts";
 import type { ProgressRepository } from "./repository.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -15,14 +15,23 @@ interface ProgressDependencies {
 
 /** Works everything out from saved answers, reviews and messages. No AI is involved, so no number is a guess. */
 export function createProgressService({ progress, quizzes, subjects }: ProgressDependencies) {
-  async function measure(userId: string, answers: RecordedAnswer[]): Promise<TopicProgress[]> {
+  async function topicsAndCards(userId: string) {
     const [list, cards] = await Promise.all([subjects.list(userId), progress.reviewedCards(userId)]);
-    const topics = list.flatMap(({ name, topics }) => topics.map((topic) => ({ ...topic, subjectName: name })));
+    return { cards, topics: list.flatMap(({ name, topics }) => topics.map((topic) => ({ ...topic, subjectName: name }))) };
+  }
+  async function measure(userId: string, answers: RecordedAnswer[]): Promise<TopicProgress[]> {
+    const { topics, cards } = await topicsAndCards(userId);
     return measureTopics(topics, answers, cards);
   }
 
   return {
     topics: async (userId: string) => measure(userId, await quizzes.recentAnswers(userId)),
+
+    /** Subjects the student has enough results in, best first. */
+    async subjects(userId: string) {
+      const [answers, { topics, cards }] = await Promise.all([quizzes.recentAnswers(userId), topicsAndCards(userId)]);
+      return measureSubjects(topics, answers, cards);
+    },
 
     async find(userId: string, timeZone: string, now = new Date()): Promise<Progress> {
       const dayOf = dayIn(timeZone);

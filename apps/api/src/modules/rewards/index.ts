@@ -8,7 +8,7 @@ export type { RewardService } from "./service.ts";
 
 /** Streaks, XP, coins, quests and achievements. Features that record studying call `service.award`. */
 export function createRewardsFeature({ db }: Platform) {
-  const service = createRewardService(createRewardRepository(db));
+  const service = createRewardService(db, createRewardRepository(db));
   return { service, routes: createRewardRoutes(service) };
 }
 

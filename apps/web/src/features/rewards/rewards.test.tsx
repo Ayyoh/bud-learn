@@ -1,4 +1,4 @@
-import { achievements, type Rewards } from "@budlearn/contracts";
+import { achievements, PLAIN_LOOK, type Rewards } from "@budlearn/contracts";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { routeTree } from "@/routeTree.gen";
+import { budState } from "./bud-greeting";
 import { gainsBetween } from "./gains";
 import { Celebrations, useCollectRewards } from "./index";
 import { rewardsQuery } from "./queries";
@@ -17,7 +18,8 @@ const rewards = (extra: Partial<Rewards> = {}, done = false): Rewards => ({
   streak: {
     current: done ? 3 : 2,
     best: 4,
-    week: Array.from({ length: 7 }, (_, index) => ({ date: `2026-03-0${index + 1}`, done: index === 6 ? done : index > 3 })),
+    freezes: 0,
+    week: Array.from({ length: 7 }, (_, index) => ({ date: `2026-03-0${index + 1}`, done: index === 6 ? done : index > 3, frozen: false })),
   },
   quests: [
     { metric: "quizzes", target: 1, progress: done ? 1 : 0 },
@@ -36,6 +38,7 @@ const after = rewards({ xp: 120, coins: 110, todayXp: 40 }, true);
 
 beforeEach(() => {
   vi.stubGlobal("scrollTo", vi.fn());
+  vi.spyOn(api, "getWardrobe").mockResolvedValue({ owned: [], look: PLAIN_LOOK });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -56,7 +59,7 @@ it("finds what is new, and treats yesterday's quests and goal as unfinished", ()
     ],
   });
   expect(gainsBetween(after, after)).toEqual({ xp: 0, coins: 0, highlights: [] });
-  const nextDay = rewards({ xp: 140, streak: { ...after.streak, current: 4, week: [{ date: "2026-03-08", done: true }] } }, true);
+  const nextDay = rewards({ xp: 140, streak: { ...after.streak, current: 4, week: [{ date: "2026-03-08", done: true, frozen: false }] } }, true);
   expect(gainsBetween(after, nextDay).highlights.map(({ kind }) => kind)).toEqual(["streak", "quest"]);
 });
 
@@ -119,4 +122,19 @@ it("shows rewards in the sidebar and on their page", async () => {
   expect(cards.textContent).toContain("4 of 10");
   const tile = screen.getByRole("heading", { name: "First steps" }).closest("li");
   expect(within(tile as HTMLElement).getByText(/^Unlocked/)).toBeTruthy();
+});
+
+it("gives Bud a mood that fits how studying is going", () => {
+  const week = (...last: ("done" | "frozen" | "missed")[]) =>
+    last.map((day, index) => ({ date: `2026-03-0${index + 1}`, done: day === "done", frozen: day === "frozen" }));
+  const state = (current: number, days: Rewards["streak"]["week"], extra: Partial<Rewards> = {}) =>
+    budState(rewards({ todayXp: 0, streak: { current, best: 4, week: days, freezes: 0 }, ...extra }));
+  expect(state(0, week("missed", "missed", "missed"), { xp: 0 }).mood).toBe("awake");
+  expect(state(0, week("done", "missed", "missed", "missed")).mood).toBe("sleepy");
+  // Having begun already, Bud is awake again.
+  const begun = state(0, week("missed", "missed", "missed"), { todayXp: 8 });
+  expect(begun.mood).toBe("awake");
+  expect(begun.message).toContain("12 XP");
+  expect(state(2, week("done", "frozen", "missed")).message).toContain("A freeze saved your streak yesterday.");
+  expect(state(3, week("done", "done", "done"), { todayXp: 20 }).mood).toBe("happy");
 });

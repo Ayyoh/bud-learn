@@ -8,11 +8,13 @@ import {
   XP,
 } from "@budlearn/contracts";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { ShoppingBag } from "lucide-react";
 import { LoadError, Loading } from "@/components/query-state";
 import { StatTiles } from "@/components/stat-tiles";
+import { Button } from "@/components/ui/button";
 import { plural } from "@/lib/text";
-import { cn } from "@/lib/utils";
-import { achievementIcons } from "./labels";
+import { AchievementBadge } from "./achievement-badge";
 import { LevelCard } from "./level-card";
 import { Meter } from "./meter";
 import { QuestList } from "./quest-list";
@@ -23,7 +25,15 @@ export function RewardsPage() {
   const { data: rewards, isError, refetch } = useQuery(rewardsQuery);
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">Rewards</h1>
+        <Button asChild variant="outline">
+          <Link to="/shop">
+            <ShoppingBag aria-hidden />
+            Shop
+          </Link>
+        </Button>
+      </div>
       <p className="mt-2 text-muted-foreground">Everything here is earned by studying.</p>
       {rewards ? (
         <Overview rewards={rewards} />
@@ -101,17 +111,9 @@ interface AchievementTileProps {
 }
 
 function AchievementTile({ achievement: { title, description, metric, target }, progress, unlockedAt }: AchievementTileProps) {
-  const Icon = achievementIcons[metric];
   return (
     <li className="flex gap-3 rounded-xl border bg-card p-4">
-      <span
-        className={cn(
-          "flex size-10 shrink-0 items-center justify-center rounded-full",
-          unlockedAt ? (metric === "streak" ? "bg-streak/12 text-streak" : "bg-xp/12 text-xp") : "bg-muted text-muted-foreground",
-        )}
-      >
-        <Icon aria-hidden className="size-5" />
-      </span>
+      <AchievementBadge metric={metric} unlocked={unlockedAt !== null} />
       <div className="min-w-0 flex-1">
         <h3 className="text-sm font-medium">{title}</h3>
         <p className="text-xs text-muted-foreground">{description}</p>

@@ -5,6 +5,8 @@ import { latestAnswersByTopic, missedConcepts, type RecordedAnswer, verdictPoint
 const CARD_WEIGHT = 0.5;
 /** Less evidence than four answers could just be luck. */
 const MIN_EVIDENCE = 4;
+/** A subject is broader than a topic, so it takes more to say how well it is known. */
+const MIN_SUBJECT_EVIDENCE = 8;
 const MIN_TIMES_MISSED = 2;
 const MAX_MISUNDERSTOOD = 5;
 
@@ -15,24 +17,46 @@ export interface ReviewedCards {
   known: number;
 }
 
-/** How well the student knows each topic: weakest first, then topics without a score. */
-export function measureTopics(topics: TopicRef[], answers: RecordedAnswer[], cards: ReviewedCards[]): TopicProgress[] {
+/** Everything that says how well a topic is known, with how much of it there is. */
+function evidenceFor(topics: TopicRef[], answers: RecordedAnswer[], cards: ReviewedCards[]) {
   const answersOf = latestAnswersByTopic(answers);
   const cardsOf = new Map(cards.map((row) => [row.topicId, row]));
-  return topics
-    .map((topic) => {
-      const latest = answersOf.get(topic.id) ?? [];
-      const { reviewed, known } = cardsOf.get(topic.id) ?? { reviewed: 0, known: 0 };
-      const evidence = latest.length + reviewed * CARD_WEIGHT;
-      const points = latest.reduce((sum, { verdict }) => sum + verdictPoints[verdict], 0) + known * CARD_WEIGHT;
-      return {
-        topic,
-        score: evidence >= MIN_EVIDENCE ? Math.round((points / evidence) * 100) : null,
-        answered: latest.length,
-        cardsReviewed: reviewed,
-        concepts: missedConcepts(latest),
-      };
-    })
+  return topics.map((topic) => {
+    const latest = answersOf.get(topic.id) ?? [];
+    const { reviewed, known } = cardsOf.get(topic.id) ?? { reviewed: 0, known: 0 };
+    return {
+      topic,
+      latest,
+      reviewed,
+      evidence: latest.length + reviewed * CARD_WEIGHT,
+      points: latest.reduce((sum, { verdict }) => sum + verdictPoints[verdict], 0) + known * CARD_WEIGHT,
+    };
+  });
+}
+
+/** How well the student knows each subject, best first. Leaves out those with too little to go on. */
+export function measureSubjects(topics: TopicRef[], answers: RecordedAnswer[], cards: ReviewedCards[]) {
+  const subjects = new Map<string, { evidence: number; points: number }>();
+  for (const { topic, evidence, points } of evidenceFor(topics, answers, cards)) {
+    const sum = subjects.get(topic.subjectName) ?? { evidence: 0, points: 0 };
+    subjects.set(topic.subjectName, { evidence: sum.evidence + evidence, points: sum.points + points });
+  }
+  return [...subjects]
+    .filter(([, { evidence }]) => evidence >= MIN_SUBJECT_EVIDENCE)
+    .map(([name, { evidence, points }]) => ({ name, score: Math.round((points / evidence) * 100) }))
+    .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+}
+
+/** How well the student knows each topic: weakest first, then topics without a score. */
+export function measureTopics(topics: TopicRef[], answers: RecordedAnswer[], cards: ReviewedCards[]): TopicProgress[] {
+  return evidenceFor(topics, answers, cards)
+    .map(({ topic, latest, reviewed, evidence, points }) => ({
+      topic,
+      score: evidence >= MIN_EVIDENCE ? Math.round((points / evidence) * 100) : null,
+      answered: latest.length,
+      cardsReviewed: reviewed,
+      concepts: missedConcepts(latest),
+    }))
     .sort((a, b) => (a.score ?? 101) - (b.score ?? 101));
 }
 

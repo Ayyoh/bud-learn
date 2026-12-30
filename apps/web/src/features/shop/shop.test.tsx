@@ -1,0 +1,70 @@
+import { PLAIN_LOOK, type Rewards, type Wardrobe } from "@budlearn/contracts";
+import { ApiError } from "@budlearn/api-client";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, expect, it, vi } from "vitest";
+import { api } from "@/lib/api";
+import { ShopPage } from "./index";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const rewards = (coins: number, freezes = 0): Rewards => ({
+  xp: 350,
+  coins,
+  todayXp: 0,
+  streak: { current: 1, best: 1, week: [], freezes },
+  quests: [],
+  achievements: [],
+});
+
+it("asks before spending, buys with one id however often it is tried, and changes the look", async () => {
+  const user = userEvent.setup();
+  const getRewards = vi.spyOn(api, "getRewards").mockResolvedValue(rewards(130));
+  vi.spyOn(api, "getCurrentUser").mockResolvedValue({ id: "1", name: "Ana", email: "a@b.c", createdAt: "2026-01-01T00:00:00.000Z" });
+  vi.spyOn(api, "getWardrobe").mockResolvedValue({ owned: ["ink"], look: PLAIN_LOOK });
+  const bought: Wardrobe = { owned: ["ink", "glasses"], look: { ...PLAIN_LOOK, outfit: "glasses" } };
+  const buyItem = vi.spyOn(api, "buyItem").mockResolvedValue(bought);
+  const buyFreeze = vi.spyOn(api, "buyFreeze").mockRejectedValueOnce(new ApiError(409, "conflict", "You need 5 more coins.")).mockResolvedValue(null as never);
+  const saveLook = vi.spyOn(api, "saveLook").mockImplementation(async (look) => ({ ...bought, look }));
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ShopPage />
+    </QueryClientProvider>,
+  );
+  const worn = () => container.querySelector('[data-testid="look"]');
+
+  // Too expensive: it can be looked at, but not bought.
+  await user.click(await screen.findByRole("button", { name: "Gold, 350 coins" }));
+  const costly = screen.getByRole("alertdialog", { name: "Gold" });
+  expect(costly.textContent).toContain("you need 220 more");
+  expect(costly.querySelector('[data-border="gold"]')).toBeTruthy();
+  expect(within(costly).queryByRole("button", { name: /^Buy/ })).toBeNull();
+  await user.click(within(costly).getByRole("button", { name: "Close" }));
+
+  await user.click(screen.getByRole("button", { name: "Glasses, 80 coins" }));
+  expect(screen.getByRole("alertdialog").textContent).toContain("You'll have 50 coins left.");
+  expect(buyItem).not.toHaveBeenCalled();
+  getRewards.mockResolvedValue(rewards(150));
+  await user.click(screen.getByRole("button", { name: "Buy for 80 coins" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(buyItem.mock.calls[0]?.[0]).toBe("glasses");
+  expect(worn()?.querySelector('[data-outfit="glasses"]')).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "Wear Double ring" }));
+  await waitFor(() => expect(worn()?.querySelector('[data-border="ink"]')).toBeTruthy());
+  await user.click(screen.getByRole("button", { name: "Take off Glasses" }));
+  await waitFor(() => expect(saveLook.mock.lastCall?.[0]).toEqual({ ...PLAIN_LOOK, border: "ink" }));
+
+  await user.click(screen.getByRole("button", { name: "Streak freeze, 100 coins" }));
+  await user.click(screen.getByRole("button", { name: "Buy for 100 coins" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("You need 5 more coins.");
+  getRewards.mockResolvedValue(rewards(50, 2));
+  await user.click(screen.getByRole("button", { name: "Buy for 100 coins" }));
+  expect(await screen.findByText("You have 2 of 2")).toBeTruthy();
+  expect(buyFreeze.mock.calls[0]?.[0].id).toBe(buyFreeze.mock.calls[1]?.[0].id);
+  await waitFor(() => expect(screen.queryByRole("button", { name: /^Streak freeze/ })).toBeNull());
+});

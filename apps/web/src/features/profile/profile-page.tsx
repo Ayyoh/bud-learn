@@ -1,145 +1,129 @@
-import type { Statistics } from "@budlearn/contracts";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import type { Audience } from "@budlearn/contracts";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { Lock, ShoppingBag } from "lucide-react";
 import { LoadError, Loading } from "@/components/query-state";
 import { ScoreBar } from "@/components/score-bar";
 import { StatTiles } from "@/components/stat-tiles";
-import { Avatar, currentUserQuery } from "@/features/auth";
-import { statisticsQuery } from "./queries";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { ProfileView } from "./profile-view";
+import { profileCardQuery, statisticsQuery } from "./queries";
+import { Section } from "./section";
 
-export function ProfilePage() {
-  const { data: user } = useSuspenseQuery(currentUserQuery);
-  const { data: statistics, isError, refetch } = useQuery(statisticsQuery);
-  if (!user) return null;
+const viewers: { value: Audience; label: string }[] = [
+  { value: "me", label: "You" },
+  { value: "friends", label: "A friend" },
+  { value: "everyone", label: "Anyone else" },
+];
+
+/** The student's own profile, which they can also look at through someone else's eyes. */
+export function ProfilePage({ viewer }: { viewer: Audience }) {
+  const { data: card, isError, isPlaceholderData, refetch } = useQuery({
+    ...profileCardQuery(viewer),
+    placeholderData: keepPreviousData,
+  });
+  // Until the other view has loaded, this is still the one from before.
+  const own = viewer === "me" && !isPlaceholderData;
   return (
     <>
-      <div className="flex items-center gap-4">
-        <Avatar name={user.name} className="size-14 text-lg" />
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{user.name}</h1>
-          <p className="text-sm text-muted-foreground wrap-anywhere">
-            {user.email} · Joined {new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
-          </p>
-        </div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="View as" className="flex items-center gap-1 text-sm">
+          <span aria-hidden className="mr-1 text-muted-foreground">
+            View as
+          </span>
+          {viewers.map(({ value, label }) => (
+            <Link
+              key={value}
+              to="/profile"
+              search={{ as: value === "me" ? undefined : value }}
+              replace
+              aria-current={viewer === value ? "true" : undefined}
+              className={cn(
+                "rounded-full px-3 py-1.5 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50",
+                viewer === value ? "bg-accent font-medium" : "text-muted-foreground",
+              )}
+            >
+              {label}
+            </Link>
+          ))}
+        </nav>
+        {viewer === "me" ? (
+          <Button asChild variant="outline" size="sm">
+            <Link to="/shop">
+              <ShoppingBag aria-hidden />
+              Change look
+            </Link>
+          </Button>
+        ) : (
+          <Button asChild variant="outline" size="sm">
+            <Link to="/settings" hash="privacy">
+              <Lock aria-hidden />
+              Change who sees what
+            </Link>
+          </Button>
+        )}
       </div>
-      {statistics ? (
-        <StatisticsView statistics={statistics} />
+      {card ? (
+        <ProfileView key={viewer} card={card} own={own} />
       ) : isError ? (
-        <LoadError message="Couldn't load your statistics." onRetry={() => void refetch()} />
+        <LoadError message="Couldn't load your profile." onRetry={() => void refetch()} />
       ) : (
-        <Loading label="Loading statistics…" />
+        <Loading label="Loading your profile…" />
       )}
+      {own && card && <OnlyForYou />}
     </>
   );
 }
 
-function StatisticsView({ statistics }: { statistics: Statistics }) {
-  const { subjects, quizzes, flashcards, documentCount, conversationCount } = statistics;
+/** Never part of what others see, whatever the privacy settings say. */
+function OnlyForYou() {
+  const { data: statistics } = useQuery(statisticsQuery);
+  if (!statistics) return null;
+  const { subjects, quizzes, flashcards, documentCount } = statistics;
   return (
-    <>
-      <div className="mt-8">
-        <StatTiles
-          label="Overview"
-          tiles={[
-            ["Subjects", subjects.length],
-            ["Topics", subjects.reduce((total, { topicCount }) => total + topicCount, 0)],
-            ["Documents", documentCount],
-            ["Tutor chats", conversationCount],
-          ]}
-        />
-      </div>
-      <Section title="Quizzes" link={<Link to="/quizzes">See quizzes</Link>}>
-        <StatTiles
-          label="Quizzes"
-          tiles={[
-            ["Average score", percent(quizzes.averageScore)],
-            ["Best score", percent(quizzes.bestScore)],
-            ["Times taken", quizzes.attemptCount],
-            ["Quizzes", quizzes.count],
-          ]}
-        />
-        {quizzes.recent.length > 0 && (
-          <>
-            <h3 className="mt-6 mb-3 text-sm text-muted-foreground">Latest results</h3>
-            <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-              {quizzes.recent.map(({ attemptId, title, score, completedAt }) => (
-                <li key={attemptId}>
-                  <Link to="/quizzes/results/$id" params={{ id: attemptId }} className={row}>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{title}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        {new Date(completedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}
-                      </span>
-                    </span>
-                    <ScoreBar score={score} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </Section>
-      <Section title="Flashcards" link={<Link to="/flashcards">See flashcards</Link>}>
-        <StatTiles
-          label="Flashcards"
-          tiles={[
-            ["Remembered", percent(flashcards.rememberedPercent)],
-            ["Reviews", flashcards.reviewCount],
-            ["Cards you know", `${flashcards.knownCount} of ${flashcards.cardCount}`],
-            ["Decks", flashcards.deckCount],
-          ]}
-        />
-        {flashcards.reviewCount > 0 && (
-          <p className="mt-3 text-xs text-muted-foreground">A card counts as known if you remembered it the last time you saw it.</p>
-        )}
-      </Section>
-      <Section title="Subjects" link={<Link to="/subjects">See subjects</Link>}>
-        {subjects.length > 0 ? (
+    <Section
+      title="Your library"
+      aside={
+        <span className="flex items-center gap-1.5">
+          <Lock aria-hidden className="size-3.5" />
+          Only you see this
+        </span>
+      }
+    >
+      <StatTiles
+        label="Your library"
+        tiles={[
+          ["Subjects", subjects.length],
+          ["Documents", documentCount],
+          ["Quizzes", quizzes.count],
+          ["Decks", flashcards.deckCount],
+        ]}
+      />
+      {quizzes.recent.length > 0 && (
+        <>
+          <h3 className="mt-6 mb-3 text-sm text-muted-foreground">Latest results</h3>
           <ul className="divide-y overflow-hidden rounded-xl border bg-card">
-            {subjects.map(({ id, name, topicCount, averageScore }) => (
-              <li key={id}>
-                <Link to="/subjects/$id" params={{ id }} className={row}>
+            {quizzes.recent.map(({ attemptId, title, score, completedAt }) => (
+              <li key={attemptId}>
+                <Link
+                  to="/quizzes/results/$id"
+                  params={{ id: attemptId }}
+                  className="grid grid-cols-2 items-center gap-4 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+                >
                   <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{name}</span>
+                    <span className="block truncate text-sm font-medium">{title}</span>
                     <span className="block text-xs text-muted-foreground">
-                      {topicCount} {topicCount === 1 ? "topic" : "topics"}
+                      {new Date(completedAt).toLocaleDateString(undefined, { dateStyle: "medium" })}
                     </span>
                   </span>
-                  {averageScore === null ? (
-                    <span className="text-right text-sm text-muted-foreground">No quizzes yet</span>
-                  ) : (
-                    <span>
-                      <span className="sr-only">Average quiz score: </span>
-                      <ScoreBar score={averageScore} />
-                    </span>
-                  )}
+                  <ScoreBar score={score} />
                 </Link>
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="rounded-xl border border-dashed px-6 py-10 text-center text-sm text-muted-foreground">No subjects yet</p>
-        )}
-      </Section>
-    </>
-  );
-}
-
-const row =
-  "grid grid-cols-2 items-center gap-4 px-4 py-3 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset";
-
-/** A dash, not zero, when there is nothing to work a score out from. */
-const percent = (value: number | null) => (value === null ? "–" : `${value}%`);
-
-function Section({ title, link, children }: { title: string; link: ReactNode; children: ReactNode }) {
-  return (
-    <section className="mt-12">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="font-medium">{title}</h2>
-        <span className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">{link}</span>
-      </div>
-      {children}
-    </section>
+        </>
+      )}
+    </Section>
   );
 }
