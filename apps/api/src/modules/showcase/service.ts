@@ -167,6 +167,15 @@ export function createShowcaseService(dependencies: ShowcaseDependencies) {
       return ranking(userId, others, timeZone, now);
     },
 
+    /** Those among these students who let at least their friends see both their XP and when they study. */
+    async showsXp(userIds: string[]): Promise<string[]> {
+      const privacies = await showcases.privacies(userIds);
+      return userIds.filter((id) => {
+        const privacy = privacies.get(id);
+        return privacy && maySee("friends", privacy.level) && maySee("friends", privacy.streak);
+      });
+    },
+
     privacy: async (userId: string) => (await showcases.settings(userId)).privacy,
     savePrivacy: (userId: string, privacy: Privacy) => showcases.savePrivacy(userId, privacy),
 

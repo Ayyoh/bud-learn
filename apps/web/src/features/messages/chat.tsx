@@ -1,8 +1,8 @@
-import { type ChatTarget, DIRECT_MESSAGE_MAX, type DirectMessage, type ReactionFace } from "@budlearn/contracts";
+import { asksBud, type ChatTarget, DIRECT_MESSAGE_MAX, type DirectMessage, type MessagePreview, PICTURE_MAX_BYTES, PICTURE_TYPES, type ReactionFace } from "@budlearn/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Plus, Swords, Users } from "lucide-react";
-import { type ReactNode, use, useEffect, useEffectEvent, useState } from "react";
+import { ArrowLeft, Bell, BellOff, Swords, Users, X } from "lucide-react";
+import { type ReactNode, use, useEffect, useEffectEvent, useRef, useState } from "react";
 import { MessageBox } from "@/components/message-box";
 import { LoadError, Loading } from "@/components/query-state";
 import {
@@ -17,11 +17,15 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { ChallengeContext, liveFriendsQuery, ReportContext, SendSetContext } from "@/features/friends";
+import { GroupGoalBar } from "@/features/groups";
 import { Avatar } from "@/features/look";
 import { api } from "@/lib/api";
 import { errorMessage, isNotFound } from "@/lib/errors";
+import { AddMenu } from "./add-menu";
 import { MessageList } from "./message-list";
+import { LocalPicture } from "./picture";
 import { directChatQuery, directChatsQuery, isChat, keyOf } from "./queries";
+import { Quote } from "./quote";
 import { stopTyping, useSayTyping, useTyping } from "./typing";
 
 /** What was typed and not sent, by chat. Kept until the page is loaded again. */
@@ -31,6 +35,9 @@ const drafts = new Map<string, string>();
 export interface Outgoing {
   id: string;
   text: string;
+  picture?: File | undefined;
+  /** The message it answers. */
+  replyTo?: (MessagePreview & { id: string }) | undefined;
   error?: string;
 }
 
@@ -57,6 +64,13 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
   const messages = data?.pages.toReversed().flatMap((page) => page.messages) ?? [];
   const { outgoing, send, sendAgain, discard } = useSending(to);
   const { react, remove } = useMessageChanges();
+  const mute = useMute(to);
+  const [replying, setReplying] = useState<DirectMessage | null>(null);
+  const [picture, setPicture] = useState<File | null>(null);
+  const [pictureProblem, setPictureProblem] = useState<string | null>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  /** Goes up when the text is changed from outside, which starts the box anew. */
+  const [asked, setAsked] = useState(0);
   const [deleting, setDeleting] = useState<DirectMessage | null>(null);
   const typing = useTyping(to);
   const sayTyping = useSayTyping(to);
@@ -72,12 +86,30 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
     if (error) return <Note><LoadError message="Couldn't load your messages." onRetry={() => void refetch()} /></Note>;
     return <Note><Loading label="Loading messages…" /></Note>;
   }
-  const { person, group, canWrite } = chat;
+  const { person, group, canWrite, muted } = chat;
   const name = person?.name ?? group?.name ?? "";
   const online = friends?.friends.some((friend) => friend.username === person?.username && friend.online) ?? false;
   const known = new Set(messages.map(({ id }) => id));
-  const failed = [react, remove].find(({ isError }) => isError);
+  const failed = [react, remove, mute].find(({ isError }) => isError);
   const draftKey = keyOf(to);
+  // As it is now: it can be taken back while an answer is being written.
+  const answered = replying && messages.find(({ id, deleted }) => id === replying.id && !deleted);
+
+  function attach(file: File) {
+    const problem = !PICTURE_TYPES.some((type) => type === file.type)
+      ? "Choose a picture: PNG, JPG, WebP, GIF or AVIF."
+      : file.size > PICTURE_MAX_BYTES
+        ? `Pictures can be up to ${PICTURE_MAX_BYTES / 1024 / 1024} MB.`
+        : null;
+    setPictureProblem(problem);
+    if (!problem) setPicture(file);
+    box.current?.focus();
+  }
+  function askBud() {
+    const typed = drafts.get(draftKey) ?? "";
+    if (!asksBud(typed)) drafts.set(draftKey, `@Bud ${typed}`.slice(0, DIRECT_MESSAGE_MAX));
+    setAsked(asked + 1);
+  }
   const who = (
     <>
       {person ? (
@@ -121,13 +153,28 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
         ) : (
           <div className="flex min-w-0 items-center gap-3">{who}</div>
         )}
+        {canWrite && (
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            className="ml-auto shrink-0"
+            aria-pressed={muted}
+            aria-label={`Mute ${name}`}
+            title={muted ? "Muted: new messages don't count in the sidebar" : "Mute"}
+            disabled={mute.isPending}
+            onClick={() => mute.mutate(!muted)}
+          >
+            {muted ? <BellOff aria-hidden /> : <Bell aria-hidden />}
+          </Button>
+        )}
         {canWrite && person && (
-          <Button size="sm" variant="outline" className="ml-auto" aria-haspopup="dialog" aria-label={`Battle ${name}`} onClick={() => challenge(person.username)}>
+          <Button size="sm" variant="outline" aria-haspopup="dialog" aria-label={`Battle ${name}`} onClick={() => challenge(person.username)}>
             <Swords aria-hidden />
             Battle
           </Button>
         )}
       </header>
+      {group && <GroupGoalBar id={group.id} onOpen={onOpenDetails} />}
       {/* Turned around, so it starts at the latest message and stays there when new ones come in. */}
       <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 py-4">
         <div>
@@ -143,6 +190,14 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
             messages={messages}
             outgoing={outgoing.filter(({ id }) => !known.has(id))}
             onReact={canWrite ? ({ id }, face) => react.mutate({ id, face }) : undefined}
+            onReply={
+              canWrite
+                ? (message) => {
+                    setReplying(message);
+                    box.current?.focus();
+                  }
+                : undefined
+            }
             onDelete={setDeleting}
             onReport={({ id, from }) => report({ username: from.username, name: from.name, messageId: id })}
             onSendAgain={sendAgain}
@@ -161,10 +216,17 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
             {errorMessage(failed.error, "That didn't work. Try again.")}
           </p>
         )}
+        {pictureProblem && (
+          <p role="alert" className="mb-2 px-1 text-xs text-destructive">
+            {pictureProblem}
+          </p>
+        )}
         {canWrite ? (
           <MessageBox
+            key={asked}
+            boxRef={box}
             label={`Message ${name}`}
-            placeholder={`Message ${name}`}
+            placeholder={group ? "Message or ask @Bud" : `Message ${name}`}
             maxLength={DIRECT_MESSAGE_MAX}
             draft={drafts.get(draftKey) ?? ""}
             onDraft={(text) => {
@@ -173,20 +235,39 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
               sayTyping(text);
             }}
             // Not on phones, where it would bring up the keyboard over the messages.
-            autoFocus={window.matchMedia("(hover: hover)").matches}
-            onSend={send}
+            autoFocus={asked > 0 || window.matchMedia("(hover: hover)").matches}
+            hasMore={picture !== null}
+            onFiles={([file]) => file && attach(file)}
+            onSend={(text) => {
+              send({ text, picture: picture ?? undefined, replyTo: answered ? quoted(answered) : undefined });
+              setReplying(null);
+              setPicture(null);
+              setPictureProblem(null);
+            }}
+            above={
+              (answered || picture) && (
+                <div className="mb-2 space-y-2 border-b px-1 pb-2">
+                  {answered && (
+                    <div className="flex items-start gap-2">
+                      <Quote message={quoted(answered)} className="flex-1" />
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label="Don't reply to this" onClick={() => setReplying(null)}>
+                        <X aria-hidden />
+                      </Button>
+                    </div>
+                  )}
+                  {picture && (
+                    <div className="flex items-start justify-between gap-2">
+                      <LocalPicture file={picture} className="max-h-24 max-w-40 rounded-lg" />
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label="Remove the picture" onClick={() => setPicture(null)}>
+                        <X aria-hidden />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )
+            }
           >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-haspopup="dialog"
-              aria-label="Share a quiz or deck"
-              title="Share a quiz or deck"
-              onClick={() => sendSet({ to, name })}
-            >
-              <Plus aria-hidden />
-            </Button>
+            <AddMenu onPicture={attach} onSet={() => sendSet({ to, name })} onAskBud={group ? askBud : undefined} />
           </MessageBox>
         ) : (
           <p className="py-2 text-center text-sm text-muted-foreground">You can only message friends.</p>
@@ -212,6 +293,27 @@ const Note = ({ children }: { children: ReactNode }) => (
   <div className="flex h-full items-center justify-center bg-card p-6 text-center text-sm text-muted-foreground">{children}</div>
 );
 
+/** A message in short, as it shows above an answer to it. */
+const quoted = ({ id, mine, from, bud, text, set, extra, picture, deleted }: DirectMessage) => ({
+  id,
+  mine,
+  from: bud ? "Bud" : from.name,
+  text,
+  set,
+  extra: extra?.type ?? null,
+  picture: picture !== null,
+  deleted,
+});
+
+/** Keeps new messages of a chat out of the number in the sidebar, or lets them count again. */
+function useMute(to: ChatTarget) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (muted: boolean) => api.muteChat(to, muted),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: directChatsQuery.queryKey }),
+  });
+}
+
 /** Faces on messages, and taking the student's own back. */
 function useMessageChanges() {
   const queryClient = useQueryClient();
@@ -229,7 +331,10 @@ function useSending(to: ChatTarget) {
   const discard = (id: string) => setOutgoing((all) => all.filter((message) => message.id !== id));
   const { mutate } = useMutation({
     scope: { id: `messages ${keyOf(to)}` },
-    mutationFn: ({ id, text }: Outgoing) => api.sendDirectMessage(to, { id, text }),
+    mutationFn: ({ id, text, picture, replyTo }: Outgoing) => {
+      const message = { id, text, replyTo: replyTo?.id ?? null };
+      return picture ? api.sendPicture(to, picture, message) : api.sendDirectMessage(to, message);
+    },
     onSuccess: async (_result, { id }) => {
       await queryClient.invalidateQueries({ queryKey: directChatsQuery.queryKey });
       discard(id);
@@ -240,14 +345,15 @@ function useSending(to: ChatTarget) {
   return {
     outgoing,
     discard,
-    send(text: string) {
-      const message = { id: crypto.randomUUID(), text };
+    send(content: Omit<Outgoing, "id" | "error">) {
+      const message = { id: crypto.randomUUID(), ...content };
       setOutgoing((all) => [...all, message]);
       mutate(message);
     },
-    sendAgain({ id, text }: Outgoing) {
-      const message = { id, text };
-      setOutgoing((all) => all.map((other) => (other.id === id ? message : other)));
+    sendAgain(failed: Outgoing) {
+      const message = { ...failed };
+      delete message.error;
+      setOutgoing((all) => all.map((other) => (other.id === message.id ? message : other)));
       mutate(message);
     },
   };

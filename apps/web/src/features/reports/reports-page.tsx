@@ -58,7 +58,7 @@ export function ReportsPage({ profile }: ReportsPageProps) {
   );
 }
 
-function ReportCard({ report: { id, about, from, reason, note, message, done, createdAt }, onOpen }: { report: Report; onOpen: (username: string) => void }) {
+function ReportCard({ report: { id, about, from, reason, note, message, picture, done, createdAt }, onOpen }: { report: Report; onOpen: (username: string) => void }) {
   const queryClient = useQueryClient();
   const change = useMutation({
     mutationFn: () => api.setReportDone(id, !done),
@@ -83,6 +83,11 @@ function ReportCard({ report: { id, about, from, reason, note, message, done, cr
           {done ? "Open again" : "Mark as done"}
         </Button>
       </div>
+      {picture && (
+        <a href={api.reportPictureUrl(id)} target="_blank" rel="noreferrer" className="mt-3 block w-fit">
+          <img src={api.reportPictureUrl(id)} alt="The reported picture. Opens larger in a new tab." className="max-h-64 max-w-full rounded-lg border" />
+        </a>
+      )}
       {message && <blockquote className="mt-3 max-h-48 overflow-y-auto rounded-lg bg-muted px-3 py-2 whitespace-pre-wrap wrap-anywhere">{message}</blockquote>}
       {note && <p className="mt-3 wrap-anywhere">“{note}”</p>}
       {change.isError && (

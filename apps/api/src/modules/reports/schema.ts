@@ -1,5 +1,5 @@
 import { reportReasons } from "@budlearn/contracts";
-import { index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { boolean, index, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { ownerId } from "../../infra/db/owner.ts";
 import { user } from "../auth/schema.ts";
 
@@ -19,6 +19,8 @@ export const report = pgTable(
     note: text("note").notNull().default(""),
     /** What the message said then. It stays when the message is deleted. */
     message: text("message"),
+    /** Whether a copy of its picture was kept, by the id of the report. */
+    hasPicture: boolean("has_picture").notNull().default(false),
     doneAt: timestamp("done_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },

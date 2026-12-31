@@ -6,6 +6,7 @@ export * from "../../modules/documents/schema.ts";
 export * from "../../modules/drawings/schema.ts";
 export * from "../../modules/flashcards/schema.ts";
 export * from "../../modules/friends/schema.ts";
+export * from "../../modules/goals/schema.ts";
 export * from "../../modules/groups/schema.ts";
 export * from "../../modules/messages/schema.ts";
 export * from "../../modules/notes/schema.ts";

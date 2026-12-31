@@ -1,9 +1,11 @@
-import { achievements, type Report, REPORTS_PER_DAY, type SendReport } from "@budlearn/contracts";
+import { type Report, REPORTS_PER_DAY, type SendReport } from "@budlearn/contracts";
 import { AppError, notFound } from "../../core/errors.ts";
 import type { Database } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
-import type { MessageService } from "../messages/index.ts";
+import type { FileStorage } from "../../infra/storage/storage.ts";
+import { inWords, type MessageService } from "../messages/index.ts";
 import type { PeopleService } from "../people/index.ts";
+import { PICTURE_TYPE } from "../pictures/index.ts";
 import type { ReportRepository } from "./repository.ts";
 
 interface ReportDependencies {
@@ -11,20 +13,16 @@ interface ReportDependencies {
   reports: ReportRepository;
   messages: MessageService;
   people: PeopleService;
+  storage: FileStorage;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
 const REPORTS_SHOWN = 100;
 
-/** What a message holds, in words. */
-function inWords({ text, setKind, setTitle, extra }: Awaited<ReturnType<MessageService["reach"]>>): string {
-  if (setKind) return `${setKind === "quiz" ? "Quiz" : "Flashcards"}: ${setTitle}`;
-  if (extra?.type === "answer") return `Tutor answer: ${extra.question}\n\n${extra.text}`;
-  if (extra?.type === "achievement") return `Achievement: ${achievements.find(({ key }) => key === extra.key)?.title ?? extra.key}`;
-  return text;
-}
+/** Where the copy of a reported picture is kept. */
+const storageKey = (id: string) => `reports/${id}`;
 
-export function createReportService({ db, reports, messages, people }: ReportDependencies) {
+export function createReportService({ db, reports, messages, people, storage }: ReportDependencies) {
   /** For everyone else the reports don't exist. */
   async function requireModerator(userId: string): Promise<void> {
     if (!(await reports.isModerator(userId))) throw notFound();
@@ -42,13 +40,17 @@ export function createReportService({ db, reports, messages, people }: ReportDep
       if (!aboutId) throw notFound();
       if (aboutId === userId) throw new AppError("bad_request", "This is your own username.");
       const message = messageId ? await messages.reach(userId, messageId) : null;
-      if (message && message.userId !== aboutId) throw notFound();
+      if (message && (message.userId !== aboutId || message.bud)) throw notFound();
+      const id = crypto.randomUUID();
+      const picture = message?.picture ? await messages.fileOf(message) : null;
       await db.transaction(async (tx) => {
         await lockStudent(tx, userId, "reports");
         if ((await reports.sentSince(tx, userId, new Date(Date.now() - DAY))) >= REPORTS_PER_DAY) {
           throw new AppError("rate_limited", "You sent a lot of reports today. Try again tomorrow.");
         }
-        await reports.add(tx, { userId, aboutId, reason, note, message: message && inWords(message) });
+        await reports.add(tx, { id, userId, aboutId, reason, note, message: message && inWords(message), hasPicture: picture !== null });
+        // A copy, because the sender can take theirs back. Without it the report would show nothing, so they go together.
+        if (picture) await storage.put(storageKey(id), picture, PICTURE_TYPE);
       });
     },
 
@@ -56,10 +58,18 @@ export function createReportService({ db, reports, messages, people }: ReportDep
       await requireModerator(userId);
       const rows = await reports.list(done, REPORTS_SHOWN);
       const found = await people.find([...new Set(rows.flatMap((row) => [row.userId, row.aboutId]))]);
-      return rows.flatMap(({ id, userId: fromId, aboutId, reason, note, message, doneAt, createdAt }) => {
+      return rows.flatMap(({ id, userId: fromId, aboutId, reason, note, message, hasPicture, doneAt, createdAt }) => {
         const [from, about] = [found.get(fromId), found.get(aboutId)];
-        return from && about ? [{ id, from, about, reason, note, message, done: doneAt !== null, createdAt: createdAt.toISOString() }] : [];
+        return from && about ? [{ id, from, about, reason, note, message, picture: hasPicture, done: doneAt !== null, createdAt: createdAt.toISOString() }] : [];
       });
+    },
+
+    /** The picture that was reported, as it was then. */
+    async picture(userId: string, id: string): Promise<Uint8Array<ArrayBuffer>> {
+      await requireModerator(userId);
+      const content = await storage.get(storageKey(id));
+      if (!content) throw notFound();
+      return content;
     },
 
     async setDone(userId: string, id: string, done: boolean): Promise<void> {

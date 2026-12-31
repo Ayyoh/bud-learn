@@ -3,8 +3,9 @@ import { and, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, ne, n
 import { alias } from "drizzle-orm/pg-core";
 import { CHANNEL } from "../../infra/db/changes.ts";
 import type { Database, Transaction } from "../../infra/db/client.ts";
-import { directMessage, messageCopy, messageReaction, sharedSet, studyGroupMember } from "../../infra/db/schema.ts";
+import { directMessage, messageCopy, messagePictureKey, messageReaction, mutedPerson, sharedSet, studyGroupMember } from "../../infra/db/schema.ts";
 
+export { messagePictureKey };
 export type StoredMessage = typeof directMessage.$inferSelect;
 /** Between two students, or in a group after the moment the student joined it. */
 export type Place = { personId: string } | { groupId: string; from: number };
@@ -99,6 +100,23 @@ export function createMessageRepository(db: Database) {
       return row ?? null;
     },
 
+    /** These messages, by id. */
+    async byIds(ids: string[]): Promise<Map<string, StoredMessage>> {
+      const rows = ids.length > 0 ? await db.select().from(directMessage).where(inArray(directMessage.id, ids)) : [];
+      return new Map(rows.map((row) => [row.id, row]));
+    },
+
+    /** People whose messages stay quiet for the student. */
+    async muted(userId: string): Promise<Set<string>> {
+      const rows = await db.select({ personId: mutedPerson.personId }).from(mutedPerson).where(eq(mutedPerson.userId, userId));
+      return new Set(rows.map(({ personId }) => personId));
+    },
+
+    async mute(userId: string, personId: string, muted: boolean): Promise<void> {
+      if (muted) await db.insert(mutedPerson).values({ userId, personId }).onConflictDoNothing();
+      else await db.delete(mutedPerson).where(and(eq(mutedPerson.userId, userId), eq(mutedPerson.personId, personId)));
+    },
+
     async reactions(messageIds: string[]) {
       return messageIds.length > 0 ? db.select().from(messageReaction).where(inArray(messageReaction.messageId, messageIds)) : [];
     },
@@ -117,31 +135,39 @@ export function createMessageRepository(db: Database) {
       return new Map(rows.map(({ id, setId }) => [setId, id]));
     },
 
-    sentSince: async (tx: Transaction, userId: string, since: Date) =>
+    sentSince: async (tx: Transaction, userId: string, since: Date, withPicture = false) =>
       (
         await tx
           .select({ count: count() })
           .from(directMessage)
-          .where(and(eq(directMessage.userId, userId), gt(directMessage.createdAt, since)))
+          .where(and(eq(directMessage.userId, userId), gt(directMessage.createdAt, since), isNull(directMessage.bud), withPicture ? isNotNull(directMessage.picture) : undefined))
       )[0]?.count ?? 0,
 
-    /** Sending the same one again changes nothing. */
-    async add(tx: Transaction, row: Omit<typeof directMessage.$inferInsert, "position">): Promise<void> {
-      await tx.insert(directMessage).values(row).onConflictDoNothing();
+    /** Sending the same one again changes nothing, and gives false. */
+    async add(tx: Transaction, row: Omit<typeof directMessage.$inferInsert, "position">): Promise<boolean> {
+      return (await tx.insert(directMessage).values(row).onConflictDoNothing().returning({ id: directMessage.id })).length > 0;
     },
 
-    /** Empties a message, and takes back the quiz or deck in it unless another message still offers that. */
-    async clear(userId: string, id: string): Promise<boolean> {
+    /** Fills in an answer from Bud, unless it was taken back in the meantime. */
+    async answer(id: string, bud: "done" | "failed", text: string): Promise<void> {
+      await db.update(directMessage).set({ bud, text }).where(and(eq(directMessage.id, id), isNull(directMessage.deletedAt)));
+    },
+
+    /**
+     * Empties a message, and takes back the quiz or deck in it unless another message still offers that. Null when it isn't
+     * theirs, and otherwise where its picture is kept, if it had one.
+     */
+    async clear(userId: string, id: string): Promise<{ pictureKey: string | null } | null> {
       return db.transaction(async (tx) => {
         const [before] = await tx
           .select()
           .from(directMessage)
           .where(and(eq(directMessage.id, id), eq(directMessage.userId, userId)))
           .for("update");
-        if (!before) return false;
+        if (!before) return null;
         await tx
           .update(directMessage)
-          .set({ deletedAt: new Date(), text: "", setId: null, setKind: null, setTitle: "", setScore: null, extra: null })
+          .set({ deletedAt: new Date(), text: "", setId: null, setKind: null, setTitle: "", setScore: null, extra: null, picture: null, replyToId: null })
           .where(eq(directMessage.id, id));
         await tx.delete(messageReaction).where(eq(messageReaction.messageId, id));
         await tx.delete(messageCopy).where(eq(messageCopy.messageId, id));
@@ -150,7 +176,7 @@ export function createMessageRepository(db: Database) {
           const offered = tx.select({ id: other.id }).from(other).where(and(eq(other.setId, before.setId), eq(other.toId, before.toId)));
           await tx.delete(sharedSet).where(and(eq(sharedSet.setId, before.setId), eq(sharedSet.userId, before.toId), not(exists(offered))));
         }
-        return true;
+        return { pictureKey: before.picture && messagePictureKey(userId, before.picture.id) };
       });
     },
 

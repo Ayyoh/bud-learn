@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { personSchema, usernameSchema } from "./friends.ts";
 import { idSchema } from "./ids.ts";
+import { daySchema, timeZoneSchema } from "./progress.ts";
 
 // Study groups: friends who share one chat, their quizzes and decks, and a ranking.
 
@@ -30,3 +31,34 @@ export const groupSchema = groupRefSchema.extend({
   members: z.array(personSchema.extend({ isMe: z.boolean(), isOwner: z.boolean() })),
 });
 export type Group = z.infer<typeof groupSchema>;
+
+/** How much XP a group can aim for together, every week. */
+export const groupGoals = [500, 1000, 2000, 3500, 5000, 10_000] as const;
+export const setGroupGoalSchema = z.object({
+  target: z.literal(groupGoals).nullable(),
+  timeZone: timeZoneSchema,
+});
+export type SetGroupGoal = z.infer<typeof setGroupGoalSchema>;
+export const collectGoalSchema = z.object({ week: daySchema, timeZone: timeZoneSchema });
+
+export const goalWeekSchema = z.object({
+  /** Its Monday. */
+  week: daySchema,
+  target: z.number().int(),
+  /** What the members earned together. Those who keep their XP or activity to themselves aren't counted. */
+  xp: z.number().int(),
+  /** The student's own part of it. Null when it isn't counted. */
+  mine: z.number().int().nullable(),
+  /** Whether coins wait for the student. */
+  canCollect: z.boolean(),
+  /** Whether they had their coins for a group goal this week, from this group or another one. */
+  collected: z.boolean(),
+});
+export type GoalWeek = z.infer<typeof goalWeekSchema>;
+export const groupGoalSchema = z.object({
+  /** Null when the group has no goal. */
+  thisWeek: goalWeekSchema.nullable(),
+  /** Only while coins still wait. */
+  lastWeek: goalWeekSchema.nullable(),
+});
+export type GroupGoal = z.infer<typeof groupGoalSchema>;

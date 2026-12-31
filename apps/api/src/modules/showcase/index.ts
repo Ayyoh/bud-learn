@@ -24,6 +24,8 @@ interface BuildsOn {
   groups: GroupsFeature;
 }
 
+export type { ShowcaseService } from "./service.ts";
+
 /** The profile a student shows to others. What the tutor knows about them is in `profile`. */
 export function createShowcaseFeature({ db }: Platform, features: BuildsOn) {
   const { rewards, shop, battles, pictures, progress, statistics, people, friends, groups } = features;
@@ -41,3 +43,5 @@ export function createShowcaseFeature({ db }: Platform, features: BuildsOn) {
   });
   return { service, routes: createShowcaseRoutes(service) };
 }
+
+export type ShowcaseFeature = ReturnType<typeof createShowcaseFeature>;

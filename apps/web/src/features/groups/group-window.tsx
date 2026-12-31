@@ -21,6 +21,7 @@ import { RankingList } from "@/features/profile";
 import { api } from "@/lib/api";
 import { errorMessage, isNotFound } from "@/lib/errors";
 import { FriendChoices } from "./friend-choices";
+import { GroupGoal } from "./goal";
 import { groupQuery, groupRankingQuery, useGroupChange } from "./queries";
 
 interface GroupWindowProps {
@@ -33,7 +34,7 @@ interface GroupWindowProps {
   sets: ReactNode;
 }
 
-/** Everything about a study group besides its chat: the ranking, what was shared and who is in it. */
+/** Everything about a study group besides its chat: the goal, the ranking, what was shared and who is in it. */
 export function GroupWindow({ id, open, onClose, onLeft, onOpenPerson, sets }: GroupWindowProps) {
   const { data: group, error, refetch } = useQuery({ ...groupQuery(id), enabled: open });
   return (
@@ -41,6 +42,7 @@ export function GroupWindow({ id, open, onClose, onLeft, onOpenPerson, sets }: G
       {group ? (
         <div className="space-y-8">
           {group.isOwner && <Rename key={group.name} group={group} />}
+          <GroupGoal id={id} isOwner={group.isOwner} />
           <Ranking id={id} onOpenPerson={onOpenPerson} />
           <section>
             <h3 className="mb-3 font-medium">Shared quizzes and decks</h3>

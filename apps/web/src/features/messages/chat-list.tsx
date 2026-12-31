@@ -1,7 +1,7 @@
 import type { DirectChatSummary, Friends, GroupRef, Person } from "@budlearn/contracts";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Users } from "lucide-react";
+import { BellOff, Users } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Avatar } from "@/features/look";
 import { formatDate, formatTime } from "@/lib/days";
 import { cn } from "@/lib/utils";
+import { describe } from "./describe";
 import { Count } from "./unread";
 
 /** A search only helps from about this many. */
@@ -54,21 +55,22 @@ export function ChatList({ chats, friends }: { chats: UseQueryResult<DirectChatS
       )}
       {shownChats.length > 0 && (
         <ul aria-label="Chats" className="p-2">
-          {shownChats.map(({ person, group, unread, last }) => (
+          {shownChats.map(({ person, group, unread, muted, last }) => (
             <Row
               key={person?.username ?? group?.id}
               person={person}
               group={group}
               online={person !== null && online.has(person.username)}
-              strong={unread > 0}
-              detail={last ? describe(last, group !== null) : "New group"}
+              strong={unread > 0 && !muted}
+              muted={muted}
+              detail={last ? senderOf(last, group !== null) + describe(last) : "New group"}
               side={
                 last && (
                   <>
                     <time dateTime={last.sentAt} className="text-[0.6875rem] text-muted-foreground tabular-nums">
                       {formatDate(last.sentAt) === "Today" ? formatTime(last.sentAt) : new Date(last.sentAt).toLocaleDateString(undefined, { month: "short", day: "numeric" })}
                     </time>
-                    {unread > 0 && <Count count={unread} />}
+                    {unread > 0 && <Count count={unread} quiet={muted} />}
                   </>
                 )
               }
@@ -91,14 +93,7 @@ export function ChatList({ chats, friends }: { chats: UseQueryResult<DirectChatS
   );
 }
 
-/** The last message in a few words. */
-function describe({ mine, from, text, set, extra, deleted }: NonNullable<DirectChatSummary["last"]>, isGroup: boolean): string {
-  const sender = mine ? "You: " : isGroup && from ? `${from}: ` : "";
-  if (deleted) return `${sender}Message deleted`;
-  if (set) return `${sender}${set.score !== null ? `${set.score}% in` : set.kind === "quiz" ? "Quiz:" : "Flashcards:"} ${set.title}`;
-  if (extra) return `${sender}${extra === "answer" ? "Tutor answer" : "Achievement"}`;
-  return sender + text;
-}
+const senderOf = ({ mine, from }: NonNullable<DirectChatSummary["last"]>, isGroup: boolean) => (mine ? "You: " : isGroup && from ? `${from}: ` : "");
 
 interface RowProps {
   /** One of the two. */
@@ -108,10 +103,11 @@ interface RowProps {
   detail: string;
   /** Stands out, because there is something new. */
   strong?: boolean;
+  muted?: boolean;
   side?: ReactNode;
 }
 
-function Row({ person, group, online, detail, strong = false, side }: RowProps) {
+function Row({ person, group, online, detail, strong = false, muted = false, side }: RowProps) {
   const className = "flex items-center gap-3 rounded-lg px-2 py-2 outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50";
   const activeProps = { className: "bg-accent" };
   const content = (
@@ -131,7 +127,15 @@ function Row({ person, group, online, detail, strong = false, side }: RowProps) 
         </span>
       )}
       <span className="min-w-0 flex-1">
-        <span className={cn("block truncate text-sm", strong ? "font-semibold" : "font-medium")}>{person?.name ?? group?.name}</span>
+        <span className={cn("block truncate text-sm", strong ? "font-semibold" : "font-medium")}>
+          {person?.name ?? group?.name}
+          {muted && (
+            <>
+              <BellOff aria-hidden className="ml-1.5 inline size-3 text-muted-foreground" />
+              <span className="sr-only"> (muted)</span>
+            </>
+          )}
+        </span>
         <span className={cn("block truncate text-xs", strong ? "font-medium text-foreground" : "text-muted-foreground")}>{detail}</span>
       </span>
       {side && <span className="flex shrink-0 flex-col items-end gap-1">{side}</span>}

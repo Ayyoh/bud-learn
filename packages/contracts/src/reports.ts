@@ -34,6 +34,8 @@ export const reportSchema = z.object({
   note: z.string(),
   /** What the message said when it was reported, also if it was deleted later. Null when it is about the person. */
   message: z.string().nullable(),
+  /** Whether the message was a picture, which moderators can open. */
+  picture: z.boolean(),
   done: z.boolean(),
   createdAt: z.iso.datetime(),
 });

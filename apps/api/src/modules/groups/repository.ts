@@ -1,6 +1,6 @@
-import { and, asc, count, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../../infra/db/client.ts";
-import { directMessage, studyGroup, studyGroupMember } from "../../infra/db/schema.ts";
+import { directMessage, messagePictureKey, studyGroup, studyGroupMember } from "../../infra/db/schema.ts";
 
 export type Membership = typeof studyGroupMember.$inferSelect & { name: string };
 
@@ -14,6 +14,7 @@ export function createGroupRepository(db: Database) {
         position: studyGroupMember.position,
         fromPosition: studyGroupMember.fromPosition,
         readPosition: studyGroupMember.readPosition,
+        muted: studyGroupMember.muted,
         name: studyGroup.name,
       })
       .from(studyGroupMember)
@@ -34,7 +35,7 @@ export function createGroupRepository(db: Database) {
     /** Longest in it first. */
     members: (groupId: string, from: Pick<Database, "select"> = db) =>
       from
-        .select({ personId: studyGroupMember.userId, readPosition: studyGroupMember.readPosition })
+        .select({ personId: studyGroupMember.userId, fromPosition: studyGroupMember.fromPosition, readPosition: studyGroupMember.readPosition })
         .from(studyGroupMember)
         .where(eq(studyGroupMember.groupId, groupId))
         .orderBy(asc(studyGroupMember.position)),
@@ -77,8 +78,18 @@ export function createGroupRepository(db: Database) {
       await tx.delete(studyGroupMember).where(isMember(groupId, userId));
     },
 
-    async delete(tx: Transaction, groupId: string): Promise<void> {
+    /** Returns where the pictures that were sent in it are kept, which nothing refers to anymore. */
+    async delete(tx: Transaction, groupId: string): Promise<string[]> {
+      const rows = await tx
+        .select({ userId: directMessage.userId, picture: directMessage.picture })
+        .from(directMessage)
+        .where(and(eq(directMessage.groupId, groupId), isNotNull(directMessage.picture)));
       await tx.delete(studyGroup).where(eq(studyGroup.id, groupId));
+      return rows.flatMap(({ userId, picture }) => (picture ? [messagePictureKey(userId, picture.id)] : []));
+    },
+
+    async mute(groupId: string, userId: string, muted: boolean): Promise<void> {
+      await db.update(studyGroupMember).set({ muted }).where(isMember(groupId, userId));
     },
 
     /** Never goes back, whatever order the requests arrive in. */

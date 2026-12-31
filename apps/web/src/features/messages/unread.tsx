@@ -5,12 +5,14 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { directChatsQuery } from "./queries";
 
-const useUnread = () => useQuery({ ...directChatsQuery, select: (chats) => chats.reduce((sum, { unread }) => sum + unread, 0) }).data ?? 0;
+/** Muted chats are left out. */
+const useUnread = () => useQuery({ ...directChatsQuery, select: (chats) => chats.reduce((sum, { unread, muted }) => sum + (muted ? 0 : unread), 0) }).data ?? 0;
 
-export const Count = ({ count, className }: { count: number; className?: string | undefined }) => (
+export const Count = ({ count, quiet = false, className }: { count: number; quiet?: boolean; className?: string | undefined }) => (
   <span
     className={cn(
       "flex h-4.5 min-w-4.5 shrink-0 items-center justify-center rounded-full bg-primary px-1 text-[0.625rem] font-semibold text-primary-foreground tabular-nums",
+      quiet && "bg-muted text-muted-foreground",
       className,
     )}
   >

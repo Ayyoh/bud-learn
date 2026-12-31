@@ -2,6 +2,7 @@ import { type CreateGroup, type Group, GROUP_MEMBERS_MAX, GROUPS_MAX } from "@bu
 import { AppError, notFound } from "../../core/errors.ts";
 import type { Database, Transaction } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
+import type { FileStorage } from "../../infra/storage/storage.ts";
 import type { FriendService } from "../friends/index.ts";
 import type { NotificationService } from "../notifications/index.ts";
 import type { PeopleService } from "../people/index.ts";
@@ -13,11 +14,12 @@ interface GroupDependencies {
   friends: FriendService;
   people: PeopleService;
   notifications: NotificationService;
+  storage: FileStorage;
 }
 
 const gone = () => notFound("You aren't in this group.");
 
-export function createGroupService({ db, groups, friends, people, notifications }: GroupDependencies) {
+export function createGroupService({ db, groups, friends, people, notifications, storage }: GroupDependencies) {
   /** The student's place in a group. For everyone else the group doesn't exist. */
   async function membership(userId: string, groupId: string, tx?: Transaction): Promise<Membership> {
     const found = await groups.find(groupId, userId, tx);
@@ -45,6 +47,8 @@ export function createGroupService({ db, groups, friends, people, notifications 
   return {
     membership,
     ofStudent: groups.ofStudent,
+    /** Whoever has been in it longest looks after it. */
+    looksAfter: async (userId: string, groupId: string) => (await groups.members(groupId))[0]?.personId === userId,
     /** Everyone in a group, for features that build on it. Callers have checked that the student is in it. */
     members: groups.members,
     lock: groups.lock,
@@ -97,20 +101,30 @@ export function createGroupService({ db, groups, friends, people, notifications 
     async remove(userId: string, groupId: string, username: string): Promise<void> {
       const personId = await people.idOf(username);
       if (!personId) throw notFound();
-      await db.transaction(async (tx) => {
+      const leftOver = await db.transaction(async (tx) => {
         await groups.lock(tx, groupId);
         await membership(userId, groupId, tx);
         const members = await groups.members(groupId, tx);
-        if (!members.some((member) => member.personId === personId)) return;
+        if (!members.some((member) => member.personId === personId)) return [];
         if (personId !== userId && members[0]?.personId !== userId) {
           throw new AppError("conflict", "Only whoever looks after the group can remove others.");
         }
-        if (members.length === 1) await groups.delete(tx, groupId);
-        else await groups.remove(tx, groupId, personId);
+        if (members.length === 1) return groups.delete(tx, groupId);
+        await groups.remove(tx, groupId, personId);
+        return [];
       });
+      // Failing to delete one only wastes a little space.
+      const results = await Promise.allSettled(leftOver.map((key) => storage.delete(key)));
+      for (const result of results) if (result.status === "rejected") console.error("Couldn't delete a picture", result.reason);
     },
 
     read: groups.read,
+
+    /** Whether the group's messages stay quiet for the student. */
+    async mute(userId: string, groupId: string, muted: boolean): Promise<void> {
+      await membership(userId, groupId);
+      await groups.mute(groupId, userId, muted);
+    },
   };
 }
 

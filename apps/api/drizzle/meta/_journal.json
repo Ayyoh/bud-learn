@@ -183,6 +183,13 @@
       "when": 1798707638816,
       "tag": "0025_message_extras",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798710551335,
+      "tag": "0026_group_study",
+      "breakpoints": true
     }
   ]
 }

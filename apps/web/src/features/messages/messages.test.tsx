@@ -21,9 +21,13 @@ const says = (text: string, mine = false, more: Partial<DirectMessage> = {}): Di
   text,
   set: null,
   extra: null,
+  bud: null,
+  picture: null,
+  replyTo: null,
   reactions: [],
   seenBy: 0,
   deleted: false,
+  canDelete: mine,
   sentAt: now(),
   ...more,
 });
@@ -32,12 +36,14 @@ const deckOf = (more: Partial<SentSet>): SentSet => ({ kind: "deck", title: "Cel
 let messages: DirectMessage[];
 let unread: number;
 let canWrite: boolean;
+let muted: boolean;
 let friends: Friends;
 
 beforeEach(() => {
   messages = [says("Hi Ana!")];
   unread = 1;
   canWrite = true;
+  muted = false;
   friends = { username: "ana", listed: true, showOnline: true, takesRequests: true, showSeen: true, friends: [{ ...ben, online: true }, { ...cy, online: false }], received: [], sent: [], blocked: [] };
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
@@ -46,9 +52,9 @@ beforeEach(() => {
   vi.spyOn(api, "getFriends").mockImplementation(async () => friends);
   vi.spyOn(api, "listDirectChats").mockImplementation(async (): Promise<DirectChatSummary[]> => {
     const last = messages.at(-1);
-    return last ? [{ person: ben, group: null, unread, last: { ...last, from: last.from.name, extra: last.extra?.type ?? null } }] : [];
+    return last ? [{ person: ben, group: null, unread, muted, last: { ...last, from: last.from.name, extra: last.extra?.type ?? null, picture: last.picture !== null } }] : [];
   });
-  vi.spyOn(api, "getDirectChat").mockImplementation(async (): Promise<DirectChat> => ({ person: ben, group: null, canWrite, messages, earlier: null }));
+  vi.spyOn(api, "getDirectChat").mockImplementation(async (): Promise<DirectChat> => ({ person: ben, group: null, canWrite, muted, messages, earlier: null }));
   vi.spyOn(api, "sayTyping").mockResolvedValue(null);
   vi.spyOn(api, "getReportAccess").mockResolvedValue({ isModerator: false, open: 0 });
   vi.spyOn(api, "readDirectChat").mockImplementation(async () => {
@@ -146,7 +152,8 @@ it("opens a chat and shares a deck over the page the student is on", async () =>
   await user.click(await screen.findByRole("button", { name: "Message Ben" }));
   const chat = within(await screen.findByRole("dialog", { name: "Messages" }));
   expect(await chat.findByText("Hi Ana!")).toBeTruthy();
-  await user.click(chat.getByRole("button", { name: "Share a quiz or deck" }));
+  await user.click(chat.getByRole("button", { name: "Add to your message" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Quiz or deck" }));
   const library = within(await screen.findByRole("dialog", { name: "Share with Ben" }));
   expect(await library.findByText("3 cards")).toBeTruthy();
   expect(library.queryByText("Unfinished")).toBeNull();
@@ -168,11 +175,11 @@ it("puts Bud's faces on messages, and takes the student's own back", async () =>
   open("/messages/ben");
   await user.click(await screen.findByRole("button", { name: "Love it, 2" }));
   expect(react).toHaveBeenLastCalledWith(theirs, null);
-  await user.click(screen.getByRole("button", { name: "React to or report Ben's message" }));
+  await user.click(screen.getByRole("button", { name: "Options for Ben's message" }));
   await user.click(await screen.findByRole("menuitem", { name: "Wow" }));
   expect(react).toHaveBeenLastCalledWith(theirs, "wow");
 
-  await user.click(screen.getByRole("button", { name: "React to or delete your message" }));
+  await user.click(screen.getByRole("button", { name: "Options for your message" }));
   await user.click(await screen.findByRole("menuitem", { name: "Delete for everyone" }));
   expect(remove).not.toHaveBeenCalled();
   await user.click(await screen.findByRole("button", { name: "Delete" }));
@@ -185,7 +192,7 @@ it("reports a message, and offers to block who sent it", async () => {
   const report = vi.spyOn(api, "sendReport").mockResolvedValue(null);
   const block = vi.spyOn(api, "blockPerson").mockResolvedValue(null);
   open("/messages/ben");
-  await user.click(await screen.findByRole("button", { name: "React to or report Ben's message" }));
+  await user.click(await screen.findByRole("button", { name: "Options for Ben's message" }));
   await user.click(await screen.findByRole("menuitem", { name: "Report" }));
   const window = within(await screen.findByRole("dialog", { name: "Report this message" }));
   expect(window.getByRole<HTMLButtonElement>("button", { name: "Send report" }).disabled).toBe(true);
@@ -243,8 +250,12 @@ it("makes a group, and shows its chat, ranking, decks and members", async () => 
   const create = vi.spyOn(api, "createGroup").mockResolvedValue({ id });
   vi.spyOn(api, "getGroup").mockResolvedValue({ ...group, isOwner: true, members: [{ ...ana, isMe: true, isOwner: true }, { ...ben, isMe: false, isOwner: false }] });
   vi.spyOn(api, "getGroupRanking").mockResolvedValue([{ ...ben, xp: 40, place: 1, isMe: false }, { ...ana, xp: 0, place: 2, isMe: true }]);
+  const goal = { week: "2026-12-28", target: 500, xp: 500, mine: 190, canCollect: true, collected: false };
+  const collect = vi.spyOn(api, "collectGroupGoal").mockResolvedValue(null);
+  const setGoal = vi.spyOn(api, "setGroupGoal").mockResolvedValue(null);
+  vi.spyOn(api, "getGroupGoal").mockResolvedValue({ thisWeek: goal, lastWeek: null });
   vi.spyOn(api, "listGroupSets").mockResolvedValue([says("", false, { id: sentId, set: deckOf({ canAdd: true }) })]);
-  vi.mocked(api.getDirectChat).mockResolvedValue({ person: null, group, canWrite: true, messages: [says("Hi all"), says("Hello", true, { seenBy: 1 })], earlier: null });
+  vi.mocked(api.getDirectChat).mockResolvedValue({ person: null, group, canWrite: true, muted, messages: [says("Hi all"), says("Hello", true, { seenBy: 1 })], earlier: null });
   const add = vi.spyOn(api, "addSentSet").mockResolvedValue({ kind: "deck", id: crypto.randomUUID() });
   const leave = vi.spyOn(api, "removeFromGroup").mockResolvedValue(null);
   const { router } = open("/messages");
@@ -262,6 +273,11 @@ it("makes a group, and shows its chat, ranking, decks and members", async () => 
   await user.click(chat.getByRole("button", { name: "Open details of Biology" }));
   const details = within(await screen.findByRole("dialog", { name: "Biology" }));
   expect(await details.findByText("40 XP")).toBeTruthy();
+  expect(chat.getByText("50 coins to collect")).toBeTruthy();
+  await user.click(await details.findByRole("button", { name: "Collect 50 coins" }));
+  expect(collect).toHaveBeenCalledWith(id, goal.week, expect.any(String));
+  await user.selectOptions(details.getByRole("combobox", { name: "Goal of the group" }), "1,000 XP");
+  expect(setGoal).toHaveBeenCalledWith(id, { target: 1000, timeZone: expect.any(String) });
   await user.click(await details.findByRole("button", { name: "Add Cells to your library" }));
   expect(add).toHaveBeenCalledWith(sentId);
   expect(details.getByRole("button", { name: "Remove Ben" })).toBeTruthy();
@@ -274,12 +290,13 @@ it("makes a group, and shows its chat, ranking, decks and members", async () => 
 it("shows reports to moderators only", async () => {
   const user = userEvent.setup();
   vi.mocked(api.getReportAccess).mockResolvedValue({ isModerator: true, open: 1 });
-  const report = { id: crypto.randomUUID(), about: ben, from: cy, reason: "spam", note: "Every day", message: "Buy this", done: false, createdAt: now() } as const;
+  const report = { id: crypto.randomUUID(), about: ben, from: cy, reason: "spam", note: "Every day", message: "Buy this", picture: true, done: false, createdAt: now() } as const;
   const list = vi.spyOn(api, "listReports").mockResolvedValue([report]);
   const finish = vi.spyOn(api, "setReportDone").mockResolvedValue(null);
   open("/messages");
   await user.click(await screen.findByRole("link", { name: /Reports.*1 open/ }));
   expect(await screen.findByText("Buy this")).toBeTruthy();
+  expect(screen.getByRole<HTMLImageElement>("img", { name: /reported picture/ }).src).toContain(`/api/reports/${report.id}/picture`);
   list.mockResolvedValue([]);
   await user.click(screen.getByRole("button", { name: "Mark as done" }));
   expect(await screen.findByText(/That's good news/)).toBeTruthy();
@@ -291,4 +308,95 @@ it("shows reports to moderators only", async () => {
   open("/reports");
   expect(await screen.findByText("This page isn't available")).toBeTruthy();
   expect(screen.queryByRole("link", { name: /Reports/ })).toBeNull();
+});
+
+it("answers one message, and keeps showing which", async () => {
+  const user = userEvent.setup();
+  messages = [says("Which chapter?"), says("And when?")];
+  const send = vi.spyOn(api, "sendDirectMessage").mockImplementation(async (_to, { id, text, replyTo }) => {
+    const answered = messages.find((message) => message.id === replyTo);
+    messages = [...messages, { ...says(text, true), id, replyTo: answered ? { ...answered, from: "Ben", extra: null, picture: false } : null }];
+    return null;
+  });
+  open("/messages/ben");
+  await user.click((await screen.findAllByRole("button", { name: "Options for Ben's message" }))[0] as HTMLElement);
+  await user.click(await screen.findByRole("menuitem", { name: "Reply" }));
+  const box = screen.getByRole("textbox", { name: "Message Ben" });
+  await waitFor(() => expect(document.activeElement).toBe(box));
+  expect(screen.getByRole("button", { name: "Don't reply to this" })).toBeTruthy();
+  // Drafts are kept from chat to chat, so one may still be there.
+  await user.clear(box);
+  await user.type(box, "Seven{Enter}");
+  expect(send.mock.calls[0]?.[1]).toMatchObject({ text: "Seven", replyTo: messages[0]?.id });
+  const quote = await screen.findByRole("button", { name: "Go to the message of Ben: Which chapter?" });
+  expect(screen.queryByRole("button", { name: "Don't reply to this" })).toBeNull();
+  const scroll = vi.fn();
+  Element.prototype.scrollIntoView = scroll;
+  await user.click(quote);
+  expect(scroll).toHaveBeenCalled();
+  expect(document.activeElement?.textContent).toContain("Which chapter?");
+});
+
+it("sends a picture without words, and refuses other files", async () => {
+  const user = userEvent.setup({ applyAccept: false });
+  vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:picture", revokeObjectURL: vi.fn() }));
+  const sendPicture = vi.spyOn(api, "sendPicture").mockImplementation(async (_to, _file, { id }) => {
+    messages = [...messages, { ...says("", true), id, picture: { width: 800, height: 400 } }];
+    return null;
+  });
+  open("/messages/ben");
+  const input = await screen.findByLabelText("Picture to send");
+  await user.upload(input, new File(["x"], "notes.pdf", { type: "application/pdf" }));
+  expect(screen.getByRole("alert").textContent).toContain("Choose a picture");
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Send" }).disabled).toBe(true);
+  const file = new File(["x"], "notes.png", { type: "image/png" });
+  await user.upload(input, file);
+  expect(screen.queryByRole("alert")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Send" }));
+  expect(sendPicture).toHaveBeenCalledWith({ username: "ben" }, file, expect.objectContaining({ text: "", replyTo: null }));
+  await user.click(await screen.findByRole("button", { name: "Picture from you" }));
+  expect(await screen.findByRole("dialog", { name: "Picture from you" })).toBeTruthy();
+});
+
+it("keeps a muted chat out of the number in the sidebar", async () => {
+  const user = userEvent.setup();
+  vi.mocked(api.readDirectChat).mockRejectedValue(new Error("offline"));
+  const mute = vi.spyOn(api, "muteChat").mockImplementation(async (_to, next) => {
+    muted = next;
+    return null;
+  });
+  open("/messages/ben");
+  expect((await screen.findAllByRole("link", { name: /Messages.*1 unread/ })).length).toBeGreaterThan(0);
+  await user.click(await screen.findByRole("button", { name: "Mute Ben" }));
+  await waitFor(() => expect(screen.queryByRole("link", { name: /Messages.*unread/ })).toBeNull());
+  expect(mute).toHaveBeenCalledWith({ username: "ben" }, true);
+  const row = within(screen.getByRole("list", { name: "Chats" })).getByRole("link");
+  expect(row.textContent).toContain("(muted)");
+  expect(row.textContent).toContain("1 unread");
+  expect(screen.getByRole("button", { name: "Mute Ben" }).getAttribute("aria-pressed")).toBe("true");
+});
+
+it("asks Bud in a group and shows the answer as Bud's", async () => {
+  const user = userEvent.setup();
+  const group = { id: crypto.randomUUID(), name: "Biology" };
+  vi.spyOn(api, "getGroupGoal").mockResolvedValue({ thisWeek: null, lastWeek: null });
+  vi.mocked(api.getDirectChat).mockImplementation(async () => ({ person: null, group, canWrite: true, muted, messages, earlier: null }));
+  const send = vi.spyOn(api, "sendDirectMessage").mockImplementation(async (_to, { id, text }) => {
+    messages = [...messages, { ...says(text, true), id }, { ...says(""), from: ana, bud: "thinking", canDelete: true }];
+    return null;
+  });
+  const { queryClient } = open(`/messages/group/${group.id}`);
+  await user.click(await screen.findByRole("button", { name: "Add to your message" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Ask Bud for everyone" }));
+  await waitFor(() => expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: "Message Biology" }).value).toBe("@Bud "));
+  await user.type(screen.getByRole("textbox", { name: "Message Biology" }), "what is a cell?{Enter}");
+  expect(send.mock.calls[0]?.[1].text).toBe("@Bud what is a cell?");
+  const log = within(screen.getByRole("log"));
+  expect(await log.findByText("Bud is thinking…")).toBeTruthy();
+  messages = messages.map((message) => (message.bud ? { ...message, bud: "done", text: "The **smallest** living thing." } : message));
+  await queryClient.invalidateQueries({ queryKey: ["messages"] });
+  expect((await log.findByText("smallest")).tagName).toBe("STRONG");
+  await user.click(log.getByRole("button", { name: "Options for Bud's message" }));
+  expect(await screen.findByRole("menuitem", { name: "Delete for everyone" })).toBeTruthy();
+  expect(screen.queryByRole("menuitem", { name: "Report" })).toBeNull();
 });

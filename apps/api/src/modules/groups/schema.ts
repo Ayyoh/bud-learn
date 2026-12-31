@@ -1,4 +1,4 @@
-import { bigint, bigserial, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { bigint, bigserial, boolean, index, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { ownerId } from "../../infra/db/owner.ts";
 
 export const studyGroup = pgTable("study_group", {
@@ -19,6 +19,8 @@ export const studyGroupMember = pgTable(
     /** Positions of messages: they see those after the first, and have read them up to the second. */
     fromPosition: bigint("from_position", { mode: "number" }).notNull().default(0),
     readPosition: bigint("read_position", { mode: "number" }).notNull().default(0),
+    /** Whether its messages stay quiet for them. */
+    muted: boolean("muted").notNull().default(false),
   },
   (table) => [primaryKey({ columns: [table.groupId, table.userId] }), index("study_group_member_user_idx").on(table.userId)],
 );

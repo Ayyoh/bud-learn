@@ -186,6 +186,14 @@ Website:
   from whoever sends it, so trying again never sends it twice. `/messages` shows every chat, and `MessageContext` opens one over
   any page. Deleting a message empties it for everyone and leaves a note in its place. "Seen" and "Typing…" only show between
   students who both have them on (`showSeen`). Typing goes straight through Postgres' `NOTIFY` and is never stored.
+  Muting (`muted`) only keeps a chat out of the sidebar's number. An answer to a message quotes it, unless the reader joined later.
+  Pictures are shrunk to WebP without their location data, and only open for those who can see the message.
+- `@Bud` in a group asks the tutor for everyone (`modules/tutor/group.ts`). It counts toward the daily limit of whoever asks. Bud
+  reads the last few messages that all members can see, and nothing about any student. The answer is a message of its own,
+  marked with `bud`, that fills in once it is ready.
+- `modules/goals` adds up the XP a group earns from Monday. Whoever looks after the group sets the goal. Members who added 50 XP
+  can collect coins for it, once a week however many groups they are in, and until the end of the next week. Those who hide
+  their XP or activity from friends aren't counted.
 - `modules/reports` takes reports about students and messages, with a copy of the reported message. Moderators read them at
   `/reports`; everyone else gets a 404. Make someone a moderator with `pnpm moderator <email>`.
 - `/people/<username>` is a student's profile, put together by `modules/showcase` from their privacy choices. Looking at it

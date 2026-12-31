@@ -7,6 +7,7 @@ import { createDocumentRepository } from "./repository.ts";
 import { createDocumentRoutes } from "./routes.ts";
 import { createDocumentService } from "./service.ts";
 
+export { createImageReader, type ImageReader } from "./image.ts";
 export type { DocumentRepository, Passage } from "./repository.ts";
 export type { DocumentService } from "./service.ts";
 

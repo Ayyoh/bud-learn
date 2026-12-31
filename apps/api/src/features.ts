@@ -5,6 +5,7 @@ import { createDocumentsFeature } from "./modules/documents/index.ts";
 import { createDrawingsFeature } from "./modules/drawings/index.ts";
 import { createFlashcardsFeature } from "./modules/flashcards/index.ts";
 import { createFriendsFeature } from "./modules/friends/index.ts";
+import { createGoalsFeature } from "./modules/goals/index.ts";
 import { createGroupsFeature } from "./modules/groups/index.ts";
 import { createMessagesFeature } from "./modules/messages/index.ts";
 import { createNotesFeature } from "./modules/notes/index.ts";
@@ -45,8 +46,6 @@ export function createFeatures(platform: Platform): Feature[] {
   const pictures = createPicturesFeature(platform, { shop });
   const friends = createFriendsFeature(platform, { people, notifications });
   const groups = createGroupsFeature(platform, { people, friends, notifications });
-  const messages = createMessagesFeature(platform, { people, friends, groups });
-  const reports = createReportsFeature(platform, { messages, people });
   const battles = createBattlesFeature(platform, { rewards, shop, pictures, friends, people, notifications });
 
   const study = createStudyFeature(platform, { profile, subjects, documents, notifications });
@@ -56,8 +55,11 @@ export function createFeatures(platform: Platform): Feature[] {
 
   const progress = createProgressFeature(platform, { quizzes, subjects });
   const showcase = createShowcaseFeature(platform, { rewards, shop, battles, pictures, progress, statistics, people, friends, groups });
+  const goals = createGoalsFeature(platform, { groups, rewards, showcase });
   const planner = createPlannerFeature(platform, { progress, subjects, notes, rewards });
   const tutor = createTutorFeature(platform, { profile, subjects, documents, progress, planner });
+  const messages = createMessagesFeature(platform, { people, friends, groups, tutor });
+  const reports = createReportsFeature(platform, { messages, people });
   const sharing = createSharingFeature(platform, {
     people,
     notifications,
@@ -87,7 +89,9 @@ export function createFeatures(platform: Platform): Feature[] {
     pictures,
     friends,
     groups,
+    goals,
     messages,
+    messages.pictures,
     reports,
     battles,
     quizzes,

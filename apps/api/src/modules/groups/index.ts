@@ -15,13 +15,14 @@ interface BuildsOn {
 }
 
 /** Study groups and who is in them. What is written there is in `messages`, and their ranking in `showcase`. */
-export function createGroupsFeature({ db }: Platform, { people, friends, notifications }: BuildsOn) {
+export function createGroupsFeature({ db, storage }: Platform, { people, friends, notifications }: BuildsOn) {
   const service = createGroupService({
     db,
     groups: createGroupRepository(db),
     friends: friends.service,
     people: people.service,
     notifications: notifications.service,
+    storage,
   });
   return { service, routes: createGroupRoutes(service) };
 }

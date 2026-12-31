@@ -9,6 +9,7 @@ export const changeTopics = [
   "notifications",
   "messages",
   "groups",
+  "goals",
   "reports",
   "sharing",
   "challenges",
@@ -26,3 +27,6 @@ export type ChangeTopic = z.infer<typeof changeTopicSchema>;
 
 /** Sent once the server is listening. Anything that changed before it has to be loaded again. */
 export const CHANGES_READY = "ready";
+/** Sent this often while nothing changes. A page that misses some knows that its connection is gone. */
+export const CHANGES_BEAT = "beat";
+export const CHANGES_BEAT_MS = 15_000;
