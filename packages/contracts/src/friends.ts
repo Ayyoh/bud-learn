@@ -31,12 +31,24 @@ export const personSchema = z.object({
   border: lookSchema.shape.border,
   /** Id of their profile picture. */
   avatar: idSchema.nullable(),
+  banner: lookSchema.shape.banner,
+  /** Id of their own banner picture, for when that is their banner. */
+  bannerPicture: idSchema.nullable(),
 });
 export type Person = z.infer<typeof personSchema>;
+export const personListSchema = z.array(personSchema);
+
+/** How many people a search or a random pick brings. */
+export const PEOPLE_SHOWN = 8;
+export const SEARCH_MAX = 40;
+
+/** Whether the student shows up among random people and in searches. Their exact username always finds them. */
+export const listedSchema = z.object({ listed: z.boolean() });
 
 export const friendsSchema = z.object({
-  /** The student's own. Null until they choose one, and nobody can find them before that. */
-  username: z.string().nullable(),
+  /** The student's own. */
+  username: z.string(),
+  listed: z.boolean(),
   friends: z.array(personSchema),
   /** Requests waiting for the student, and those waiting for others. */
   received: z.array(personSchema),

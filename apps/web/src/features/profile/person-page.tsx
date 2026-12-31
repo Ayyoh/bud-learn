@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Unavailable } from "@/components/unavailable";
 import { personQuery, RelationActions } from "@/features/friends";
 import { isNotFound } from "@/lib/errors";
-import { ProfileView } from "./profile-view";
+import { PersonCard } from "./person-card";
 
 /** Another student's profile, as far as they let this one see it. */
 export function PersonPage({ username }: { username: string }) {
@@ -25,7 +25,6 @@ export function PersonPage({ username }: { username: string }) {
     return <Loading label="Loading profile…" />;
   }
   const { relation, card } = person;
-  const hidden = relation !== "friends" && relation !== "self" && [card.streak, card.achievements, card.subjects, card.results].includes(null);
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -43,8 +42,7 @@ export function PersonPage({ username }: { username: string }) {
           )}
         </div>
       </div>
-      <ProfileView card={card} own={false} />
-      {hidden && <p className="mt-8 text-center text-sm text-muted-foreground">{card.name} may show more to friends.</p>}
+      <PersonCard {...person} />
     </>
   );
 }

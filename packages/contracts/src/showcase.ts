@@ -51,7 +51,7 @@ const percent = z.number().int().nullable();
 /** Each part is null when the person looking may not see it. */
 export const profileCardSchema = z.object({
   name: z.string(),
-  username: z.string().nullable(),
+  username: z.string(),
   joinedAt: z.iso.datetime(),
   look: lookSchema,
   pictures: picturesSchema,

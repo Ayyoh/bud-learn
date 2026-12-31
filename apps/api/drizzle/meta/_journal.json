@@ -127,6 +127,20 @@
       "when": 1798696370632,
       "tag": "0017_friends",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798697410508,
+      "tag": "0018_people_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798698293696,
+      "tag": "0019_give_usernames",
+      "breakpoints": true
     }
   ]
 }

@@ -144,8 +144,10 @@ Website:
 
 ## Friends
 
-- `modules/people` keeps usernames. A student chooses one before anyone can find them, and people are found by their exact
-  username only. Other features turn ids into names and pictures with `people.withPeople`.
+- `modules/people` keeps usernames. Every new account gets one made from its name, which can be changed in Settings. The
+  Friends page suggests random people and searches names and usernames for close matches, with Postgres' `pg_trgm`.
+  Students who turn suggestions off (`listed`) are found by their exact username only. Other features turn ids into names
+  and pictures with `people.withPeople`.
 - `modules/friends` keeps one row per pair of students: a request until `acceptedAt` is set. If both ask, they are friends.
   Declining, removing and blocking are quiet. For someone who is blocked, the other doesn't exist.
 - `modules/notifications` keeps the news behind the bell. A feature adds to it in the transaction that makes the change.

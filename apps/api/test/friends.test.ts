@@ -7,6 +7,8 @@ import {
   friendsSchema,
   MAX_FRIENDS,
   notificationListSchema,
+  PEOPLE_SHOWN,
+  personListSchema,
   quizDetailSchema,
   sharedSetListSchema,
   subjectListSchema,
@@ -15,7 +17,8 @@ import {
 } from "@budlearn/contracts";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
-import { friendship, quizQuestion, streakFreeze, studyDay, user, wallet } from "../src/infra/db/schema.ts";
+import { picture, friendship, quizQuestion, studentLook, streakFreeze, studyDay, user, username as usernames, wallet } from "../src/infra/db/schema.ts";
+import { makeUsername } from "../src/modules/people/make-username.ts";
 import { createTestApp } from "./harness.ts";
 import { createSet, type Student } from "./study.ts";
 
@@ -57,15 +60,34 @@ it("gives every username to one student only", async () => {
   const { as } = await join(ana, "F_Ana");
   expect((await friendsOf(as)).username).toBe("f_ana");
   const other = await signUp(ben);
-  expect((await friendsOf(other)).username).toBeNull();
   expect(await status(other("PUT", "/api/username", { username: "f_ana" }))).toBe(409);
-  // Asking needs a username, and both at once can't get the same one.
-  expect(await status(other("PUT", "/api/friends/f_ana"))).toBe(409);
+  // Both at once can't get the same one.
   const both = await Promise.all([as, other].map((student) => status(student("PUT", "/api/username", { username: "f_new" }))));
   expect(both.sort()).toEqual([200, 409]);
   // Keeping one's own is fine.
   const owner = (await friendsOf(as)).username === "f_new" ? as : other;
   expect(await status(owner("PUT", "/api/username", { username: "f_new" }))).toBe(200);
+});
+
+it("gives every new account a username made from its name", async () => {
+  // Everyone in these tests is called Test, so most get a number.
+  const students = await Promise.all([ana, ben].map((email) => signUp(email)));
+  const given = await Promise.all(students.map(async (as) => (await friendsOf(as)).username));
+  for (const name of given) expect(name).toMatch(/^test(_\d{6})?$/);
+  expect(new Set(given).size).toBe(2);
+  // They can be found before they have opened anything.
+  const [row] = await db.select().from(usernames).innerJoin(user, eq(user.id, usernames.userId)).where(eq(user.email, ben));
+  expect(row?.username).toMatchObject({ username: given[1], listed: true });
+
+  expect(["Ana Réyes", "  7up Fan ", "bld 2", "Maximiliana Constantina"].map((name) => makeUsername(name))).toEqual([
+    "ana_reyes",
+    "up_fan",
+    "bld_2",
+    "maximiliana_constant",
+  ]);
+  expect(makeUsername("李雷")).toMatch(/^student_\d{6}$/);
+  expect(makeUsername("Jo")).toMatch(/^jo_\d{6}$/);
+  expect(usernameSchema.safeParse(makeUsername("Maximiliana Constantina", true)).success).toBe(true);
 });
 
 it("asks, accepts, declines and ends a friendship", async () => {
@@ -236,4 +258,50 @@ it("never matches someone with a person they blocked", async () => {
   expect((await search(b)).battleId).toBeNull();
   await b.as("DELETE", "/api/blocks/f_ana");
   expect((await search(b)).battleId).not.toBeNull();
+});
+
+it("finds people by a close name, and suggests random ones", async () => {
+  const [a, b, c] = [await join(ana, "f_ana"), await join(ben, "f_ben"), await join(cy, "f_cy")];
+  // A made-up name, because test files share a database.
+  const crowdOf = ["Zorbeddie", "Zorbeddie Cruz", "Zorbeddy", "Marcus", "Hidden Zorbeddie", "Mia Zorbeddie"].map((name, index) => ({
+    id: crypto.randomUUID(),
+    name,
+    email: crowd.replace("%", `${index}`),
+  }));
+  await db.insert(user).values(crowdOf);
+  await db.insert(usernames).values(crowdOf.map(({ id }, index) => ({ userId: id, username: `f_crowd_${index}`, listed: index !== 4 })));
+  const find = async (search = "", as = a.as) => personListSchema.parse(await json(as("GET", `/api/people?${new URLSearchParams({ search })}`)));
+  expect((await find("Zorbeddie")).map(({ name }) => name)).toEqual(["Zorbeddie", "Zorbeddie Cruz", "Mia Zorbeddie", "Zorbeddy"]);
+  // Their banner comes along, their own picture too, without mixing it up with their profile picture.
+  const [first, second] = crowdOf.map(({ id }) => id) as [string, string];
+  const pictureId = crypto.randomUUID();
+  await db.insert(studentLook).values([{ userId: first, banner: "own" }, { userId: second, banner: "sunset" }]);
+  await db.insert(picture).values({ id: pictureId, userId: first, kind: "banner" });
+  expect(await find("Zorbeddie")).toMatchObject([
+    { banner: "own", bannerPicture: pictureId, avatar: null },
+    { banner: "sunset", bannerPicture: null },
+    { banner: null, bannerPicture: null },
+    { banner: null },
+  ]);
+  // Someone who doesn't want to be listed is only found by their exact username.
+  expect(names(await find("@F_Crowd_4"))[0]).toBe("f_crowd_4");
+  expect(names(await find("f_crowd_"))).not.toContain("f_crowd_4");
+  expect(await find("%")).toEqual([]);
+
+  const everyone = async () => new Set((await Promise.all(Array.from({ length: 12 }, () => find()))).flatMap(names));
+  expect((await find()).length).toBeLessThanOrEqual(PEOPLE_SHOWN);
+  await a.as("PUT", "/api/friends/f_ben");
+  await c.as("PUT", "/api/blocks/f_ana");
+  const seen = await everyone();
+  expect(seen.size).toBeGreaterThan(0);
+  for (const hidden of ["f_ana", "f_ben", "f_cy", "f_crowd_4"]) expect(seen).not.toContain(hidden);
+  // A search still finds people the student knows, but nobody who blocked them.
+  expect(names(await find("f_ben"))[0]).toBe("f_ben");
+  expect(names(await find("f_cy"))).not.toContain("f_cy");
+
+  expect((await friendsOf(b.as)).listed).toBe(true);
+  expect(await status(b.as("PUT", "/api/username/listed", { listed: false }))).toBe(200);
+  expect((await friendsOf(b.as)).listed).toBe(false);
+  await b.as("PUT", "/api/username", { username: "f_ben2" });
+  expect((await friendsOf(b.as)).listed).toBe(false);
 });

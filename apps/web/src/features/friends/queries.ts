@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { timeZone } from "@/lib/days";
 
@@ -6,6 +6,22 @@ export const friendsQuery = queryOptions({
   queryKey: ["friends"],
   queryFn: ({ signal }) => api.getFriends(signal),
 });
+
+/** A random few to get to know. They stay the same until the student asks for others. */
+export const randomPeopleQuery = queryOptions({
+  queryKey: ["people", "random"],
+  queryFn: ({ signal }) => api.findPeople("", signal),
+  staleTime: Infinity,
+});
+
+/** People whose name or username is close to what was typed. */
+export const peopleSearchQuery = (search: string) =>
+  queryOptions({
+    queryKey: ["people", "search", search],
+    queryFn: ({ signal }) => api.findPeople(search, signal),
+    enabled: search !== "",
+    placeholderData: keepPreviousData,
+  });
 
 /** Someone's profile, and what they are to the student. */
 export const personQuery = (username: string) =>

@@ -1,19 +1,26 @@
 import type { Friends, Person, Relation } from "@budlearn/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { EmptyNote } from "@/components/empty-note";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { PageBud } from "@/features/rewards";
-import { AddFriendForm } from "./add-friend-form";
+import { PeopleSearch } from "./people-search";
 import { PersonRow } from "./person-row";
 import { friendsQuery } from "./queries";
+import { RandomPeople } from "./random-people";
 import { RelationActions } from "./relation-actions";
-import { UsernameForm } from "./username-form";
 
-/** `shared` is what friends sent, which another feature shows. */
-export function FriendsPage({ shared }: { shared: ReactNode }) {
+interface FriendsPageProps {
+  /** What friends sent, which another feature shows. */
+  shared: ReactNode;
+  /** The window with someone's profile, also from another feature. It is closed while `username` is null. */
+  profile: (username: string | null, onClose: () => void) => ReactNode;
+}
+
+export function FriendsPage({ shared, profile }: FriendsPageProps) {
+  const [opened, setOpened] = useState<string | null>(null);
   // What others did since the last visit has to show.
   const { data: friends, isError, refetch } = useQuery({ ...friendsQuery, refetchOnMount: "always" });
   return (
@@ -22,49 +29,47 @@ export function FriendsPage({ shared }: { shared: ReactNode }) {
         Friends
         <PageBud holding="bubble" />
       </h1>
-      <p className="mt-2 text-muted-foreground">Battle each other, and share quizzes and flashcards.</p>
+      <p className="mt-2 text-muted-foreground">Meet other students, battle them, and share quizzes and flashcards.</p>
       {friends ? (
-        friends.username === null ? (
-          <section className="mt-8 max-w-md rounded-xl border bg-card p-5">
-            <h2 className="font-medium">First, choose a username</h2>
-            <p className="mt-1 mb-4 text-sm text-muted-foreground">
-              Until you have one, nobody can find you. You can change it later in Settings.
-            </p>
-            <UsernameForm current={null} />
-          </section>
-        ) : (
-          <Lists friends={friends} username={friends.username} shared={shared} />
-        )
+        <Lists friends={friends} shared={shared} onOpen={setOpened} />
       ) : isError ? (
         <LoadError message="Couldn't load your friends." onRetry={() => void refetch()} />
       ) : (
         <Loading label="Loading friends…" />
       )}
+      {profile(opened, () => setOpened(null))}
     </>
   );
 }
 
-function Lists({ friends: { friends, received, sent, blocked }, username, shared }: { friends: Friends; username: string; shared: ReactNode }) {
+interface ListsProps {
+  friends: Friends;
+  shared: ReactNode;
+  onOpen: (username: string) => void;
+}
+
+function Lists({ friends: { username, friends, received, sent, blocked }, shared, onOpen }: ListsProps) {
+  const known = [...friends, ...received, ...sent, ...blocked].map((person) => person.username);
   return (
     <>
-      <section aria-label="Find each other" className="mt-8 grid gap-6 rounded-xl border bg-card p-5 sm:grid-cols-2">
-        <AddFriendForm />
-        <OwnUsername username={username} />
-      </section>
-      <People title="Friend requests" people={received} relation="received" />
-      {shared}
-      <section className="mt-10">
-        <h2 className="mb-3 font-medium">
-          Your friends {friends.length > 0 && <span className="text-muted-foreground tabular-nums">{friends.length}</span>}
-        </h2>
-        {friends.length > 0 ? (
-          <PeopleList people={friends} relation="friends" />
-        ) : (
-          <EmptyNote>No friends yet. Send someone your link, or add them by their username.</EmptyNote>
-        )}
-      </section>
-      <People title="Waiting for an answer" people={sent} relation="sent" />
-      <People title="Blocked" people={blocked} relation="blocked" />
+      <OwnUsername username={username} />
+      <PeopleSearch onOpen={onOpen}>
+        <People title="Friend requests" people={received} relation="received" onOpen={onOpen} />
+        {shared}
+        <section className="mt-10">
+          <h2 className="mb-3 font-medium">
+            Your friends {friends.length > 0 && <span className="text-muted-foreground tabular-nums">{friends.length}</span>}
+          </h2>
+          {friends.length > 0 ? (
+            <PeopleList people={friends} relation="friends" onOpen={onOpen} />
+          ) : (
+            <EmptyNote>No friends yet. Open someone's profile to add them, or send your link.</EmptyNote>
+          )}
+        </section>
+        <RandomPeople known={known} onOpen={onOpen} />
+        <People title="Waiting for an answer" people={sent} relation="sent" onOpen={onOpen} />
+        <People title="Blocked" people={blocked} relation="blocked" onOpen={onOpen} />
+      </PeopleSearch>
     </>
   );
 }
@@ -72,6 +77,7 @@ function Lists({ friends: { friends, received, sent, blocked }, username, shared
 interface PeopleProps {
   people: Person[];
   relation: Relation;
+  onOpen: (username: string) => void;
 }
 
 function People({ title, ...list }: PeopleProps & { title: string }) {
@@ -84,10 +90,10 @@ function People({ title, ...list }: PeopleProps & { title: string }) {
   );
 }
 
-const PeopleList = ({ people, relation }: PeopleProps) => (
+const PeopleList = ({ people, relation, onOpen }: PeopleProps) => (
   <ul className="divide-y rounded-xl border bg-card">
     {people.map((person) => (
-      <PersonRow key={person.username} person={person}>
+      <PersonRow key={person.username} person={person} onOpen={() => onOpen(person.username)}>
         <RelationActions person={person} relation={relation} />
       </PersonRow>
     ))}
@@ -98,10 +104,11 @@ function OwnUsername({ username }: { username: string }) {
   const link = `${window.location.origin}/people/${username}`;
   const copy = useMutation({ mutationFn: () => navigator.clipboard.writeText(link) });
   return (
-    <div>
-      <p className="text-sm leading-none font-medium">Your username</p>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <p className="font-medium wrap-anywhere">@{username}</p>
+    <div className="mt-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="text-sm wrap-anywhere">
+          <span className="text-muted-foreground">You are</span> <span className="font-medium">@{username}</span>
+        </p>
         <Button variant="outline" size="sm" onClick={() => copy.mutate()}>
           {copy.isSuccess ? <Check aria-hidden /> : <Copy aria-hidden />}
           {copy.isSuccess ? "Copied" : "Copy your link"}

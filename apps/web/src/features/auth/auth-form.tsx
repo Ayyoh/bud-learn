@@ -99,7 +99,9 @@ export function AuthForm({ mode, redirectTo, adding }: AuthFormProps) {
       <p className="mt-2 text-sm text-muted-foreground">{adding ? "Your current account stays signed in, so you can switch between them." : text.description}</p>
 
       <form noValidate onSubmit={handleSubmit} className="mt-8 space-y-5">
-        {mode === "sign-up" && <FormField label="Name" name="name" autoComplete="name" error={errors.name} />}
+        {mode === "sign-up" && (
+          <FormField label="Name" name="name" autoComplete="name" hint="Other students can see this." error={errors.name} />
+        )}
         <FormField label="Email" name="email" type="email" autoComplete="email" error={errors.email} />
         <FormField
           label="Password"

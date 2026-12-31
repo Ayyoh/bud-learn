@@ -96,7 +96,7 @@ function Header({ card: { name, username, joinedAt, look, pictures, level: shown
         <div className="mt-3 pr-28 sm:pr-36">
           <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{name}</h1>
           <p className="text-sm text-muted-foreground">
-            {username && `@${username} · `}Joined {new Date(joinedAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+            @{username} · Joined {new Date(joinedAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
           </p>
           {battles && (
             <p className="mt-2 flex items-center gap-2 text-sm">

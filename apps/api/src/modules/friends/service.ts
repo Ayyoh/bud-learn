@@ -1,4 +1,4 @@
-import { type Friends, MAX_FRIENDS, type Relation } from "@budlearn/contracts";
+import { type Friends, MAX_FRIENDS, type Person, type Relation, SEARCH_MAX } from "@budlearn/contracts";
 import { AppError, notFound } from "../../core/errors.ts";
 import type { Database, Transaction } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
@@ -66,14 +66,15 @@ export function createFriendService({ db, friends, people, notifications }: Frie
     },
 
     async list(userId: string): Promise<Friends> {
-      const [username, rows, blockedIds] = await Promise.all([people.username(userId), friends.list(userId), friends.blocked(userId)]);
+      const [own, rows, blockedIds] = await Promise.all([people.own(userId), friends.list(userId), friends.blocked(userId)]);
       const [everyone, blocked] = await Promise.all([
         people.withPeople(rows),
         people.withPeople(blockedIds.map((personId) => ({ personId }))),
       ]);
       const those = (which: (row: (typeof everyone)[number]) => boolean) => everyone.filter(which).map(({ person }) => person);
       return {
-        username,
+        username: own.username,
+        listed: own.listed,
         friends: those(({ accepted }) => accepted).sort((a, b) => a.name.localeCompare(b.name)),
         received: those(({ accepted, asked }) => !accepted && !asked),
         sent: those(({ accepted, asked }) => !accepted && asked),
@@ -81,11 +82,19 @@ export function createFriendService({ db, friends, people, notifications }: Frie
       };
     },
 
+    /**
+     * People to get to know: a random few, or those closest to a search. Neither shows anyone with a block between them, and
+     * the random ones are people the student has nothing to do with yet.
+     */
+    async discover(userId: string, search: string): Promise<Person[]> {
+      const text = search.trim().replace(/^@/, "").toLowerCase().slice(0, SEARCH_MAX);
+      const leaveOut = new Set([userId, ...(await friends.apart(userId))]);
+      if (!text) for (const { personId } of await friends.list(userId)) leaveOut.add(personId);
+      return people.discover(text, [...leaveOut]);
+    },
+
     /** Asks someone to be friends, or says yes if they asked first. Doing it again changes nothing. */
     async befriend(userId: string, username: string): Promise<void> {
-      if (!(await people.username(userId))) {
-        throw new AppError("conflict", "Choose a username first, so they can see who is asking.");
-      }
       await change(userId, username, async (tx, otherId) => {
         if (await friends.hasBlocked(otherId, userId, tx)) throw nobody();
         if (await friends.hasBlocked(userId, otherId, tx)) throw new AppError("conflict", "You blocked them. Unblock them first.");

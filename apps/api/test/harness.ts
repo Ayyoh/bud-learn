@@ -8,6 +8,7 @@ import { createDatabase } from "../src/infra/db/client.ts";
 import { user } from "../src/infra/db/schema.ts";
 import type { FileStorage } from "../src/infra/storage/storage.ts";
 import { createAuth } from "../src/modules/auth/auth.ts";
+import { createPeopleFeature } from "../src/modules/people/index.ts";
 import { testDatabaseUrl } from "./test-env.ts";
 
 export const origin = "http://localhost:5173";
@@ -52,7 +53,7 @@ const embedder: Embedder = {
 /** An app on the test database with scripted AI models. Test files run in parallel, so each uses its own emails. */
 export function createTestApp({ dailyLimit = 100 } = {}) {
   const database = createDatabase(testDatabaseUrl());
-  const auth = createAuth({ db: database.db, secret, webOrigin: origin });
+  const auth = createAuth({ db: database.db, secret, webOrigin: origin, onSignUp: createPeopleFeature(database).service.own });
   const script: { reply: () => Promise<StreamResult> } = { reply: async () => streamOf(textReply("Hello!")) };
   const tutorModel = new MockLanguageModelV4({ doStream: () => script.reply() });
   const summaryScript = { reply: () => "Notes: covered fractions." };

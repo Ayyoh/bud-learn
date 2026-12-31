@@ -1,5 +1,6 @@
-import type { Person } from "@budlearn/contracts";
-import { AppError } from "../../core/errors.ts";
+import { PEOPLE_SHOWN, type Person } from "@budlearn/contracts";
+import { AppError, notFound } from "../../core/errors.ts";
+import { makeUsername } from "./make-username.ts";
 import type { PeopleRepository } from "./repository.ts";
 
 const taken = () => new AppError("conflict", "Someone already has this username.");
@@ -7,9 +8,31 @@ const taken = () => new AppError("conflict", "Someone already has this username.
 const isDuplicate = (error: unknown) =>
   [error, error instanceof Error && error.cause].some((it) => it instanceof Error && "code" in it && it.code === "23505");
 
+/** Far more than it takes to find a free username. */
+const TRIES = 10;
+
 export function createPeopleService(people: PeopleRepository) {
+  /** The student's username and whether they are listed. Whoever has no username yet gets one made from their name. */
+  async function own(userId: string): Promise<{ username: string; listed: boolean }> {
+    const existing = await people.own(userId);
+    if (existing) return existing;
+    const name = await people.nameOf(userId);
+    if (name === null) throw notFound();
+    for (let tries = 0; tries < TRIES; tries++) {
+      await people.give(userId, makeUsername(name, tries > 0));
+      const given = await people.own(userId);
+      if (given) return given;
+    }
+    throw new Error("Couldn't find a free username.");
+  }
+
   return {
-    username: people.username,
+    own,
+    username: async (userId: string) => (await own(userId)).username,
+    setListed: people.setListed,
+    /** Random people, or those closest to what was searched for. Never the ones in `leaveOut`. */
+    discover: (search: string, leaveOut: string[]) =>
+      search ? people.search(search, leaveOut, PEOPLE_SHOWN) : people.random(leaveOut, PEOPLE_SHOWN),
     idOf: people.idOf,
     find: people.find,
 
@@ -23,6 +46,7 @@ export function createPeopleService(people: PeopleRepository) {
     },
 
     async setUsername(userId: string, username: string): Promise<void> {
+      await own(userId);
       const saved = await people.setUsername(userId, username).catch((error: unknown) => {
         if (isDuplicate(error)) return false;
         throw error;

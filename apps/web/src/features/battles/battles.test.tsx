@@ -193,8 +193,8 @@ it("asks both the same question, waits for the other, and ends with the new rank
 
 it("challenges a friend, and hears when they can't", async () => {
   const user = userEvent.setup();
-  const ben = { username: "ben", name: "Ben", border: null, avatar: null };
-  vi.spyOn(api, "getFriends").mockResolvedValue({ username: "ana", friends: [{ ...ben, username: "abe", name: "Abe" }, ben], received: [], sent: [], blocked: [] });
+  const ben = { username: "ben", name: "Ben", border: null, avatar: null, banner: null, bannerPicture: null };
+  vi.spyOn(api, "getFriends").mockResolvedValue({ username: "ana", listed: true, friends: [{ ...ben, username: "abe", name: "Abe" }, ben], received: [], sent: [], blocked: [] });
   const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
   vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
   open("/battles?friend=ben");
@@ -213,7 +213,7 @@ it("challenges a friend, and hears when they can't", async () => {
 
 it("shows a friend's challenge on any page, and joins or declines it", async () => {
   const user = userEvent.setup();
-  const challenge = { code: "ABC234", subject: "history" as const, from: { username: "ben", name: "Ben", border: null, avatar: null } };
+  const challenge = { code: "ABC234", subject: "history" as const, from: { username: "ben", name: "Ben", border: null, avatar: null, banner: null, bannerPicture: null } };
   const list = vi.spyOn(api, "listChallenges").mockResolvedValue([challenge]);
   const decline = vi.spyOn(api, "declineChallenge").mockImplementation(async () => {
     list.mockResolvedValue([]);

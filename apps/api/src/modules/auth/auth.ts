@@ -11,6 +11,8 @@ interface AuthOptions {
   secret: string;
   /** The browser-facing origin; the web server forwards /api to this service. */
   webOrigin: string;
+  /** Prepares what every new account comes with. */
+  onSignUp: (userId: string) => Promise<unknown>;
 }
 
 /**
@@ -27,7 +29,7 @@ const keepOlderSession = createAuthMiddleware(async (ctx) => {
   if (!ctx.getCookie(cookie)) await ctx.setSignedCookie(cookie, current.session.token, ctx.context.secret, attributes);
 });
 
-export function createAuth({ db, secret, webOrigin }: AuthOptions) {
+export function createAuth({ db, secret, webOrigin, onSignUp }: AuthOptions) {
   return betterAuth({
     appName: "BudLearn",
     baseURL: webOrigin,
@@ -39,6 +41,16 @@ export function createAuth({ db, secret, webOrigin }: AuthOptions) {
     advanced: { disableOriginCheck: false },
     plugins: [multiSession({ maximumSessions: MAX_ACCOUNTS })],
     hooks: { after: keepOlderSession },
+    databaseHooks: {
+      user: {
+        create: {
+          after: async ({ id }) => {
+            // The account exists by now, so signing up goes on without it.
+            await onSignUp(id).catch((error: unknown) => console.error("Couldn't prepare a new account:", error));
+          },
+        },
+      },
+    },
     emailAndPassword: {
       enabled: true,
       minPasswordLength: PASSWORD_MIN_LENGTH,

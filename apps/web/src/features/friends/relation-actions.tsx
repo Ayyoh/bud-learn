@@ -21,10 +21,12 @@ import { useFriendChange } from "./queries";
 interface RelationActionsProps {
   person: { username: string; name: string };
   relation: Relation;
+  /** Shows everything as buttons, where there is room, instead of keeping some in a menu. */
+  expanded?: boolean;
 }
 
 /** What the student can do with someone, given what they are to each other. */
-export function RelationActions({ person: { username, name }, relation }: RelationActionsProps) {
+export function RelationActions({ person: { username, name }, relation, expanded = false }: RelationActionsProps) {
   const add = useFriendChange(api.addFriend);
   const remove = useFriendChange(api.removeFriend);
   const block = useFriendChange(api.blockPerson);
@@ -41,6 +43,20 @@ export function RelationActions({ person: { username, name }, relation }: Relati
   };
   return (
     <>
+      {expanded && relation !== "blocked" && (
+        <>
+          <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setAsking("block")}>
+            <Ban aria-hidden />
+            Block
+          </Button>
+          {relation === "friends" && (
+            <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setAsking("remove")}>
+              <UserMinus aria-hidden />
+              Remove friend
+            </Button>
+          )}
+        </>
+      )}
       {relation === "none" && (
         <Button size="sm" disabled={isBusy} onClick={() => run(add)}>
           <UserPlus aria-hidden />
@@ -74,7 +90,7 @@ export function RelationActions({ person: { username, name }, relation }: Relati
         <Button size="sm" variant="outline" disabled={isBusy} aria-label={`Unblock ${name}`} onClick={() => run(unblock)}>
           Unblock
         </Button>
-      ) : (
+      ) : expanded ? null : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon-sm" variant="ghost" disabled={isBusy} aria-label={`More for ${name}`}>

@@ -8,10 +8,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/features/theme";
 import { api } from "@/lib/api";
 import { routeTree } from "@/routeTree.gen";
-import { suggestUsername } from "./username-form";
 
 const id = "0b0e7a52-3c0c-4c55-9a0e-6d1f7f7f0001";
-const person = (name: string): Person => ({ username: name.toLowerCase(), name, border: null, avatar: null });
+const person = (name: string): Person => ({ username: name.toLowerCase(), name, border: null, avatar: null, banner: null, bannerPicture: null });
 const [ben, cy, dan, eve] = ["Ben", "Cy", "Dan", "Eve"].map(person) as [Person, Person, Person, Person];
 const card: ProfileCard = {
   name: "Ben",
@@ -30,7 +29,7 @@ const card: ProfileCard = {
 let friends: Friends;
 
 beforeEach(() => {
-  friends = { username: "ana", friends: [ben], received: [cy], sent: [dan], blocked: [eve] };
+  friends = { username: "ana", listed: true, friends: [ben], received: [cy], sent: [dan], blocked: [eve] };
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.spyOn(api, "getCurrentUser").mockResolvedValue({ id: "1", name: "Ana Réyes", email: "a@b.c", createdAt: card.joinedAt });
@@ -39,6 +38,7 @@ beforeEach(() => {
   vi.spyOn(api, "getFriends").mockImplementation(async () => friends);
   vi.spyOn(api, "listNotifications").mockResolvedValue([]);
   vi.spyOn(api, "listChallenges").mockResolvedValue([]);
+  vi.spyOn(api, "findPeople").mockResolvedValue([]);
   vi.spyOn(api, "listSharedSets").mockResolvedValue([]);
 });
 afterEach(() => {
@@ -61,35 +61,34 @@ function open(path: string) {
 }
 const section = (name: string | RegExp) => within(screen.getByRole("heading", { name }).closest("section") as HTMLElement);
 
-it("asks for a username first, and suggests one", async () => {
+it("changes the username they were given", async () => {
   const user = userEvent.setup();
-  friends = { username: null, friends: [], received: [], sent: [], blocked: [] };
   const save = vi
     .spyOn(api, "setUsername")
     .mockRejectedValueOnce(new ApiError(409, "conflict", "Someone already has this username."))
     .mockImplementation(async (username) => ({ username }));
-  open("/friends");
+  open("/settings");
   const input = await screen.findByLabelText<HTMLInputElement>("Username");
-  expect(input.value).toBe("ana_reyes");
-  await user.click(screen.getByRole("button", { name: "Use this username" }));
-  expect(await screen.findByText("Someone already has this username.")).toBeTruthy();
-  await user.clear(input);
-  await user.type(input, "1x");
-  await user.click(screen.getByRole("button", { name: "Use this username" }));
-  expect(await screen.findByText("Use at least 3 characters.")).toBeTruthy();
-  await user.clear(input);
-  await user.type(input, "Ana_1");
-  await user.click(screen.getByRole("button", { name: "Use this username" }));
-  expect(await screen.findByText("@ana_1")).toBeTruthy();
-  expect(save.mock.calls.map(([name]) => name)).toEqual(["ana_reyes", "ana_1"]);
-  expect(["李雷", "  7up Fan ", "X"].map(suggestUsername)).toEqual(["", "up_fan", ""]);
+  const form = within(input.closest("form") as HTMLElement);
+  expect(input.value).toBe("ana");
+  const change = async (name: string) => {
+    await user.clear(input);
+    await user.type(input, name);
+    await user.click(form.getByRole("button", { name: "Save" }));
+  };
+  await change("ben");
+  expect(await form.findByText("Someone already has this username.")).toBeTruthy();
+  await change("1x");
+  expect(await form.findByText("Use at least 3 characters.")).toBeTruthy();
+  await change("Ana_1");
+  expect(await form.findByText("Saved")).toBeTruthy();
+  expect(save.mock.calls.map(([name]) => name)).toEqual(["ben", "ana_1"]);
 });
 
 it("lists friends and requests, and answers, adds and removes them", async () => {
   const user = userEvent.setup();
-  const add = vi.spyOn(api, "addFriend").mockImplementation(async (username) => {
-    if (username === "nobody") throw new ApiError(404, "not_found", "Nobody has this username. Check the spelling.");
-    if (username === "cy") friends = { ...friends, received: [], friends: [ben, cy] };
+  vi.spyOn(api, "addFriend").mockImplementation(async () => {
+    friends = { ...friends, received: [], friends: [ben, cy] };
     return null;
   });
   const remove = vi.spyOn(api, "removeFriend").mockImplementation(async () => {
@@ -103,20 +102,11 @@ it("lists friends and requests, and answers, adds and removes them", async () =>
   expect(section("Waiting for an answer").getByRole("button", { name: "Cancel the request to Dan" })).toBeTruthy();
   expect(section("Blocked").getByRole("button", { name: "Unblock Eve" })).toBeTruthy();
 
-  const input = screen.getByLabelText<HTMLInputElement>("Add a friend");
-  await user.type(input, "nobody{Enter}");
-  expect(await screen.findByText("Nobody has this username. Check the spelling.")).toBeTruthy();
-  await user.clear(input);
-  await user.type(input, "@Fay{Enter}");
-  expect(await screen.findByText("Sent to @fay.")).toBeTruthy();
-  expect(add.mock.lastCall?.[0]).toBe("fay");
-  expect(input.value).toBe("");
-
   await user.click(screen.getByRole("button", { name: "More for Ben" }));
   await user.click(await screen.findByRole("menuitem", { name: "Remove friend" }));
   expect(remove).not.toHaveBeenCalled();
   await user.click(within(await screen.findByRole("alertdialog", { name: "Remove Ben as a friend?" })).getByRole("button", { name: "Remove" }));
-  await waitFor(() => expect(screen.queryByRole("link", { name: /Ben/ })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("button", { name: "More for Ben" })).toBeNull());
   expect(remove.mock.lastCall?.[0]).toBe("ben");
   await user.click(screen.getByRole("link", { name: "Battle Cy" }));
   await waitFor(() => expect(router.state.location.href).toBe("/battles?friend=cy"));
@@ -192,4 +182,52 @@ it("adds what a friend shared, and sends a quiz to a friend", async () => {
   await user.click(await screen.findByRole("button", { name: "Send to Ben" }));
   expect(await screen.findByRole("button", { name: "Sent to Ben" })).toBeTruthy();
   expect(share).toHaveBeenCalledWith({ kind: "quiz", setId: id, username: "ben" });
+});
+
+it("suggests people and close matches, who can only be added from their profile", async () => {
+  const user = userEvent.setup();
+  friends = { username: "ana", listed: true, friends: [], received: [], sent: [], blocked: [] };
+  const [freddie, freddy] = [person("Freddie"), person("Freddy")];
+  const find = vi.mocked(api.findPeople).mockImplementation(async (search) => (search === "" ? [{ ...ben, banner: "sunset" as const }] : search === "freddie" ? [freddie, freddy] : []));
+  let relation: Relation = "none";
+  vi.spyOn(api, "getPerson").mockImplementation(async (username) => ({ relation, card: { ...card, username, name: "Freddie" } }));
+  const add = vi.spyOn(api, "addFriend").mockImplementation(async () => {
+    relation = "sent";
+    friends = { ...friends, sent: [freddie] };
+    return null;
+  });
+  open("/friends");
+  const suggested = await screen.findByRole("button", { name: /Ben/ });
+  expect(suggested.querySelector("[data-banner=sunset]")).toBeTruthy();
+  await user.type(screen.getByRole("searchbox", { name: "Find people" }), "freddie");
+  const results = within(await screen.findByRole("list", { name: "Search results" }));
+  expect(results.getAllByRole("button")).toHaveLength(2);
+  // One request for the whole word, not one for every letter.
+  expect(find.mock.calls.map(([search]) => search)).toEqual(["", "freddie"]);
+  expect(screen.queryByRole("button", { name: "Add friend" })).toBeNull();
+
+  await user.click(results.getByRole("button", { name: /@freddie/ }));
+  const window = within(await screen.findByRole("dialog", { name: "Profile" }));
+  expect(await window.findByRole("heading", { level: 1, name: "Freddie" })).toBeTruthy();
+  expect(window.getByRole("button", { name: "Block" })).toBeTruthy();
+  await user.click(window.getByRole("button", { name: "Add friend" }));
+  expect(await window.findByRole("button", { name: "Cancel the request to Freddie" })).toBeTruthy();
+  expect(add.mock.lastCall?.[0]).toBe("freddie");
+  await user.click(window.getByRole("button", { name: "Close profile" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+  await user.clear(screen.getByRole("searchbox", { name: "Find people" }));
+  await user.type(screen.getByRole("searchbox", { name: "Find people" }), "zzz");
+  expect(await screen.findByText("Nobody found. Check the spelling.")).toBeTruthy();
+});
+
+it("lets a student stay out of the suggestions", async () => {
+  const user = userEvent.setup();
+  const save = vi.spyOn(api, "setListed").mockImplementation(async (listed) => ({ listed }));
+  open("/settings");
+  const choice = await screen.findByRole<HTMLInputElement>("checkbox", { name: /Suggest me to others/ });
+  expect(choice.checked).toBe(true);
+  await user.click(choice);
+  await waitFor(() => expect(choice.checked).toBe(false));
+  expect(save.mock.lastCall?.[0]).toBe(false);
 });

@@ -1,13 +1,81 @@
 import type { Person } from "@budlearn/contracts";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "../../infra/db/client.ts";
 import { picture, studentLook, user, username } from "../../infra/db/schema.ts";
 
+/** How alike a search and a name must be, from 0 to 1. Finds Freddy for Freddie, but not Fred for Frida. */
+const ALIKE = 0.4;
+
+const bannerPicture = alias(picture, "banner_picture");
+
 export function createPeopleRepository(db: Database) {
+  /** What shows of a student in a list. */
+  const selectPeople = () =>
+    db
+      .select({
+        id: user.id,
+        person: {
+          username: username.username,
+          name: user.name,
+          border: studentLook.border,
+          avatar: picture.id,
+          banner: studentLook.banner,
+          bannerPicture: bannerPicture.id,
+        },
+      })
+      .from(user)
+      .innerJoin(username, eq(username.userId, user.id))
+      .leftJoin(studentLook, eq(studentLook.userId, user.id))
+      .leftJoin(picture, and(eq(picture.userId, user.id), eq(picture.kind, "avatar")))
+      .leftJoin(bannerPicture, and(eq(bannerPicture.userId, user.id), eq(bannerPicture.kind, "banner")));
+
   return {
-    async username(userId: string): Promise<string | null> {
-      const [row] = await db.select({ username: username.username }).from(username).where(eq(username.userId, userId));
-      return row?.username ?? null;
+    async own(userId: string): Promise<{ username: string; listed: boolean } | null> {
+      const [row] = await db
+        .select({ username: username.username, listed: username.listed })
+        .from(username)
+        .where(eq(username.userId, userId));
+      return row ?? null;
+    },
+
+    async nameOf(userId: string): Promise<string | null> {
+      const [row] = await db.select({ name: user.name }).from(user).where(eq(user.id, userId));
+      return row?.name ?? null;
+    },
+
+    /** Gives a student without a username this one, unless someone else has it. */
+    async give(userId: string, name: string): Promise<void> {
+      await db.insert(username).values({ userId, username: name }).onConflictDoNothing();
+    },
+
+    async setListed(userId: string, listed: boolean): Promise<void> {
+      await db.update(username).set({ listed }).where(eq(username.userId, userId));
+    },
+
+    /** People picked at random. */
+    async random(leaveOut: string[], limit: number): Promise<Person[]> {
+      const rows = await selectPeople()
+        .where(and(eq(username.listed, true), notInArray(user.id, leaveOut)))
+        .orderBy(sql`random()`)
+        .limit(limit);
+      return rows.map(({ person }) => person);
+    },
+
+    /** People whose name or username contains or resembles the text, the closest first. Expects it in small letters. */
+    async search(text: string, leaveOut: string[], limit: number): Promise<Person[]> {
+      const name = sql`lower(${user.name})`;
+      const isExact = eq(username.username, text);
+      const contains = sql<boolean>`(position(${text} in ${name}) > 0 or position(${text} in ${username.username}) > 0)`;
+      const starts = sql<boolean>`(starts_with(${name}, ${text}) or starts_with(${username.username}, ${text}))`;
+      const likeness = sql<number>`greatest(word_similarity(${text}, ${name}), word_similarity(${text}, ${username.username}))`;
+      const rows = await selectPeople()
+        .where(
+          and(notInArray(user.id, leaveOut), or(isExact, and(eq(username.listed, true), or(contains, sql`${likeness} >= ${ALIKE}`)))),
+        )
+        .orderBy(desc(isExact), desc(starts), desc(contains), desc(likeness), user.name)
+        .limit(limit);
+      return rows.map(({ person }) => person);
     },
 
     /** Whose username this is. */
@@ -18,28 +86,16 @@ export function createPeopleRepository(db: Database) {
 
     /** False when someone else has it. */
     async setUsername(userId: string, name: string): Promise<boolean> {
-      return db.transaction(async (tx) => {
-        const [taken] = await tx.select({ userId: username.userId }).from(username).where(eq(username.username, name));
-        if (taken) return taken.userId === userId;
-        const changed = await tx.update(username).set({ username: name }).where(eq(username.userId, userId)).returning();
-        if (changed.length === 0) await tx.insert(username).values({ userId, username: name });
-        return true;
-      });
+      const [taken] = await db.select({ userId: username.userId }).from(username).where(eq(username.username, name));
+      if (taken) return taken.userId === userId;
+      await db.update(username).set({ username: name }).where(eq(username.userId, userId));
+      return true;
     },
 
-    /** What shows of these students in a list, by id. Those without a username are left out. */
+    /** These students by id. Those without a username are left out. */
     async find(userIds: string[]): Promise<Map<string, Person>> {
       if (userIds.length === 0) return new Map();
-      const rows = await db
-        .select({
-          id: user.id,
-          person: { username: username.username, name: user.name, border: studentLook.border, avatar: picture.id },
-        })
-        .from(user)
-        .innerJoin(username, eq(username.userId, user.id))
-        .leftJoin(studentLook, eq(studentLook.userId, user.id))
-        .leftJoin(picture, and(eq(picture.userId, user.id), eq(picture.kind, "avatar")))
-        .where(inArray(user.id, userIds));
+      const rows = await selectPeople().where(inArray(user.id, userIds));
       return new Map(rows.map(({ id, person }) => [id, person]));
     },
   };
