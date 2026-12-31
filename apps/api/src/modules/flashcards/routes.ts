@@ -1,14 +1,14 @@
 import { cardInputSchema, createDeckSchema, createOwnDeckSchema, reviewSchema } from "@budlearn/contracts";
 import { orNotFound, parseBody, parseId } from "../../http/parse.ts";
 import { createRouter } from "../../http/router.ts";
-import type { StudyRepository } from "../study/index.ts";
+import type { StudyService } from "../study/index.ts";
 import type { FlashcardRepository } from "./repository.ts";
 import type { FlashcardService } from "./service.ts";
 
 export function createFlashcardRoutes(
   service: FlashcardService,
   flashcards: FlashcardRepository,
-  sets: StudyRepository,
+  study: StudyService,
 ) {
   return createRouter()
     .get("/decks", async (c) => c.json(await flashcards.list(c.get("user").id)))
@@ -20,11 +20,11 @@ export function createFlashcardRoutes(
     })
     .get("/decks/:id", async (c) => c.json(orNotFound(await flashcards.find(c.get("user").id, parseId(c)))))
     .delete("/decks/:id", async (c) => {
-      orNotFound(await sets.delete(c.get("user").id, "deck", parseId(c)));
+      orNotFound(await study.remove(c.get("user").id, "deck", parseId(c)));
       return c.json(null);
     })
     .post("/decks/:id/retry", async (c) => {
-      orNotFound(await sets.retry(c.get("user").id, "deck", parseId(c)));
+      orNotFound(await study.retry(c.get("user").id, "deck", parseId(c)));
       return c.json(null, 202);
     })
     .post("/decks/:id/cards", async (c) => {

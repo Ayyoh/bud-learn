@@ -34,9 +34,7 @@ export function createDocumentRoutes(
       });
     })
     .post("/documents/:id/guide", async (c) => {
-      const [userId, id] = [c.get("user").id, parseId(c)];
-      orNotFound(await documents.find(userId, id));
-      await documents.requestGuide(userId, id);
+      orNotFound(await service.requestGuide(c.get("user").id, parseId(c)));
       return c.json(null, 202);
     })
     .delete("/documents/:id", async (c) => {

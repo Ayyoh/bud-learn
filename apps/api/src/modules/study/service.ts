@@ -2,6 +2,7 @@ import type { NewStudySet, StudySource } from "@budlearn/contracts";
 import { AppError, notFound } from "../../core/errors.ts";
 import type { Transaction } from "../../infra/db/client.ts";
 import type { DocumentRepository } from "../documents/index.ts";
+import type { NotificationService } from "../notifications/index.ts";
 import type { SubjectRepository } from "../subjects/index.ts";
 import type { NewSet, StudyJob, StudyKind, StudyRepository } from "./repository.ts";
 
@@ -12,6 +13,7 @@ interface StudyDependencies {
   sets: StudyRepository;
   documents: DocumentRepository;
   subjects: SubjectRepository;
+  notifications: NotificationService;
 }
 
 /** What a student has too many of. */
@@ -24,7 +26,7 @@ type OwnSet = Omit<NewSet, "source" | "focus" | "topicId"> & { topicId: string |
 
 const LIMITS = { kept: SETS_PER_STUDENT, processing: SETS_AT_ONCE };
 
-export function createStudyService({ sets, documents, subjects }: StudyDependencies) {
+export function createStudyService({ sets, documents, subjects, notifications }: StudyDependencies) {
   /** Names the set after what it is about, or returns null when the student has no such document or topic. */
   async function titleFor(userId: string, { source, focus }: NewStudySet): Promise<string | null> {
     let name: string | undefined;
@@ -49,6 +51,13 @@ export function createStudyService({ sets, documents, subjects }: StudyDependenc
       if ((await sets.countProcessing(userId)) < SETS_AT_ONCE) throw tooMany(set.kind);
       throw new AppError("rate_limited", `${SETS_AT_ONCE} are already being written. Wait for one to finish.`);
     },
+
+    remove: (userId: string, kind: StudyKind, id: string): Promise<boolean> =>
+      sets.delete(userId, kind, id, (tx) => notifications.forget(tx, userId, id, kind)),
+
+    /** Has a failed set written again. False when it doesn't exist or hasn't failed. */
+    retry: (userId: string, kind: StudyKind, id: string): Promise<boolean> =>
+      sets.retry(userId, kind, id, (tx) => notifications.forget(tx, userId, id, kind)),
 
     /** Saves a quiz or deck the student wrote, ready to use. */
     async createOwn(

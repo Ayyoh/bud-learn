@@ -28,21 +28,21 @@ import { createTutorFeature } from "./modules/tutor/index.ts";
  */
 export function createFeatures(platform: Platform): Feature[] {
   const profile = createProfileFeature(platform);
+  const people = createPeopleFeature(platform);
+  const notifications = createNotificationsFeature(platform, { people });
   const subjects = createSubjectsFeature(platform);
-  const documents = createDocumentsFeature(platform);
+  const documents = createDocumentsFeature(platform, { notifications });
   const drawings = createDrawingsFeature(platform);
   const notes = createNotesFeature(platform);
   const ordering = createOrderingFeature(platform);
   const statistics = createStatisticsFeature(platform);
-  const rewards = createRewardsFeature(platform);
+  const rewards = createRewardsFeature(platform, { notifications });
   const shop = createShopFeature(platform, { rewards });
   const pictures = createPicturesFeature(platform, { shop });
-  const people = createPeopleFeature(platform);
-  const notifications = createNotificationsFeature(platform, { people });
   const friends = createFriendsFeature(platform, { people, notifications });
-  const battles = createBattlesFeature(platform, { rewards, shop, pictures, friends, people });
+  const battles = createBattlesFeature(platform, { rewards, shop, pictures, friends, people, notifications });
 
-  const study = createStudyFeature(platform, { profile, subjects, documents });
+  const study = createStudyFeature(platform, { profile, subjects, documents, notifications });
   const quizzes = createQuizzesFeature(platform, { study, rewards });
   const flashcards = createFlashcardsFeature(platform, { study, rewards });
   const sharing = createSharingFeature(platform, { people, notifications, friends, subjects, study, quizzes, flashcards });
@@ -55,6 +55,8 @@ export function createFeatures(platform: Platform): Feature[] {
 
   return [
     profile,
+    people,
+    notifications,
     subjects,
     documents,
     drawings,
@@ -64,8 +66,6 @@ export function createFeatures(platform: Platform): Feature[] {
     rewards,
     shop,
     pictures,
-    people,
-    notifications,
     friends,
     battles,
     quizzes,

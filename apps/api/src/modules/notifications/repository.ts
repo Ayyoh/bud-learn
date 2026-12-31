@@ -1,7 +1,9 @@
-import type { NotificationKind } from "@budlearn/contracts";
+import type { NotificationKind, PersonNews } from "@budlearn/contracts";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import type { Database, Transaction } from "../../infra/db/client.ts";
 import { notification } from "../../infra/db/schema.ts";
+
+export type NotificationRow = typeof notification.$inferSelect;
 
 /** Older ones are no longer news. */
 const SHOWN = 30;
@@ -11,17 +13,11 @@ export function createNotificationRepository(db: Database) {
     /** Newest first. */
     list: (userId: string) =>
       db
-        .select({
-          id: notification.id,
-          kind: notification.kind,
-          personId: notification.actorId,
-          detail: notification.detail,
-          readAt: notification.readAt,
-          createdAt: notification.createdAt,
-        })
+        .select()
         .from(notification)
         .where(eq(notification.userId, userId))
-        .orderBy(desc(notification.createdAt))
+        // The id keeps those of the same moment in one order.
+        .orderBy(desc(notification.createdAt), desc(notification.id))
         .limit(SHOWN),
 
     async markRead(userId: string): Promise<void> {
@@ -31,13 +27,12 @@ export function createNotificationRepository(db: Database) {
         .where(and(eq(notification.userId, userId), isNull(notification.readAt)));
     },
 
-    /** Part of the change it tells about, so there is never one without the other. */
-    async add(tx: Transaction, row: { userId: string; actorId: string; kind: NotificationKind; detail?: string }): Promise<void> {
+    async add(tx: Transaction, row: typeof notification.$inferInsert): Promise<void> {
       await tx.insert(notification).values(row);
     },
 
-    /** Takes back what `actorId` caused, because it no longer applies. */
-    async remove(tx: Transaction, userId: string, actorId: string, ...kinds: NotificationKind[]): Promise<void> {
+    /** Those `actorId` caused: of these kinds, or all of them. */
+    async remove(tx: Transaction, userId: string, actorId: string, ...kinds: PersonNews["kind"][]): Promise<void> {
       await tx
         .delete(notification)
         .where(
@@ -47,6 +42,12 @@ export function createNotificationRepository(db: Database) {
             kinds.length > 0 ? inArray(notification.kind, kinds) : undefined,
           ),
         );
+    },
+
+    async removeAbout(tx: Transaction, userId: string, targetId: string, kinds: NotificationKind[]): Promise<void> {
+      await tx
+        .delete(notification)
+        .where(and(eq(notification.userId, userId), eq(notification.targetId, targetId), inArray(notification.kind, kinds)));
     },
   };
 }

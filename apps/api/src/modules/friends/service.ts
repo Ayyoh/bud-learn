@@ -58,6 +58,8 @@ export function createFriendService({ db, friends, people, notifications }: Frie
       return new Set((await friends.list(userId)).filter(({ accepted }) => accepted).map(({ personId }) => personId));
     },
 
+    areFriends: async (one: string, other: string, tx: Transaction) => Boolean((await friends.find(one, other, tx))?.acceptedAt),
+
     /** The id of a friend, for what only friends may do. */
     async friend(userId: string, username: string): Promise<string> {
       const id = await find(userId, username);

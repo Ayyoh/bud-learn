@@ -150,7 +150,10 @@ Website:
   and pictures with `people.withPeople`.
 - `modules/friends` keeps one row per pair of students: a request until `acceptedAt` is set. If both ask, they are friends.
   Declining, removing and blocking are quiet. For someone who is blocked, the other doesn't exist.
-- `modules/notifications` keeps the news behind the bell. A feature adds to it in the transaction that makes the change.
+- `modules/notifications` keeps the news behind the bell: what other students did, quizzes, decks, documents and study guides
+  that are ready or failed, and new levels, ranks and achievements. A feature adds to it in the transaction that makes the change.
+- A challenge nobody answered becomes a notification once the challenger stops waiting. If they closed the browser, that is
+  noticed the next time the other student is around.
 - `modules/sharing` sends quizzes and decks. A friend who adds one gets their own copy, filed under the same subject and
   topic. The passages it was written from stay behind, because they come from private documents.
 - `/people/<username>` is a student's profile, put together by `modules/showcase` from their privacy choices. Looking at it

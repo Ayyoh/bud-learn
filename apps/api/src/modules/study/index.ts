@@ -1,5 +1,6 @@
 import type { Platform, Processor } from "../../core/feature.ts";
 import type { DocumentsFeature } from "../documents/index.ts";
+import type { NotificationsFeature } from "../notifications/index.ts";
 import type { ProfileFeature } from "../profile/index.ts";
 import type { SubjectsFeature } from "../subjects/index.ts";
 import { createMaterialReader } from "./material.ts";
@@ -16,15 +17,16 @@ interface BuildsOn {
   profile: ProfileFeature;
   subjects: SubjectsFeature;
   documents: DocumentsFeature;
+  notifications: NotificationsFeature;
 }
 
 /** What quizzes and flashcard decks share. It has no routes of its own. */
-export function createStudyFeature({ db, embedder }: Platform, { profile, subjects, documents }: BuildsOn) {
+export function createStudyFeature({ db, embedder }: Platform, { profile, subjects, documents, notifications }: BuildsOn) {
   const repository = createStudyRepository(db);
   const sources = { documents: documents.repository, subjects: subjects.repository };
   return {
     repository,
-    service: createStudyService({ sets: repository, ...sources }),
+    service: createStudyService({ sets: repository, ...sources, notifications: notifications.service }),
     /** Writes waiting sets of every kind, given who writes each. */
     createProcessor: (writers: Record<StudyKind, Writer>): Processor => ({
       name: "quizzes and flashcards",
@@ -33,6 +35,7 @@ export function createStudyFeature({ db, embedder }: Platform, { profile, subjec
         subjects: subjects.repository,
         readMaterial: createMaterialReader({ ...sources, profiles: profile.repository, embedder }),
         writers,
+        notifications: notifications.service,
       }),
     }),
   };

@@ -2,6 +2,7 @@ import { type Document, DOCUMENT_EXTENSIONS, type Source } from "@budlearn/contr
 import type { Embedder } from "../../ai/embedder.ts";
 import { AppError } from "../../core/errors.ts";
 import type { FileStorage } from "../../infra/storage/storage.ts";
+import type { NotificationService } from "../notifications/index.ts";
 import { cleanName, contentTypes, detectFormat } from "./format.ts";
 import type { DocumentRepository } from "./repository.ts";
 
@@ -14,9 +15,10 @@ interface DocumentDependencies {
   documents: DocumentRepository;
   storage: FileStorage;
   embedder: Embedder;
+  notifications: NotificationService;
 }
 
-export function createDocumentService({ documents, storage, embedder }: DocumentDependencies) {
+export function createDocumentService({ documents, storage, embedder, notifications }: DocumentDependencies) {
   return {
     async upload(userId: string, file: File): Promise<Document> {
       const content = new Uint8Array(await file.arrayBuffer());
@@ -52,7 +54,14 @@ export function createDocumentService({ documents, storage, embedder }: Document
       if (!(await documents.find(userId, id))) return false;
       // The file goes first: if that fails, the document is still listed and can be deleted again.
       await storage.delete(storageKey(userId, id));
-      await documents.delete(userId, id);
+      await documents.delete(userId, id, (tx) => notifications.forget(tx, userId, id, "document", "guide"));
+      return true;
+    },
+
+    /** Has a study guide written, unless one exists or is on its way. False when there is no such document. */
+    async requestGuide(userId: string, id: string): Promise<boolean> {
+      if (!(await documents.find(userId, id))) return false;
+      await documents.requestGuide(userId, id, (tx) => notifications.forget(tx, userId, id, "guide"));
       return true;
     },
 

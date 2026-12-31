@@ -17,7 +17,7 @@ import {
 } from "@budlearn/contracts";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
-import { picture, friendship, quizQuestion, studentLook, streakFreeze, studyDay, user, username as usernames, wallet } from "../src/infra/db/schema.ts";
+import { battleQueue, picture, friendship, quizQuestion, studentLook, streakFreeze, studyDay, user, username as usernames, wallet } from "../src/infra/db/schema.ts";
 import { makeUsername } from "../src/modules/people/make-username.ts";
 import { createTestApp } from "./harness.ts";
 import { createSet, type Student } from "./study.ts";
@@ -98,7 +98,7 @@ it("asks, accepts, declines and ends a friendship", async () => {
   expect(await status(a.as("PUT", "/api/friends/f_ben"))).toBe(200);
   expect(names((await friendsOf(a.as)).sent)).toEqual(["f_ben"]);
   expect(names((await friendsOf(b.as)).received)).toEqual(["f_ana"]);
-  expect((await newsOf(b.as)).map(({ kind, person, read }) => [kind, person.username, read])).toEqual([["friend_request", "f_ana", false]]);
+  expect((await newsOf(b.as))).toMatchObject([{ kind: "friend_request", person: { username: "f_ana" }, read: false }]);
   await b.as("POST", "/api/notifications/read");
   expect((await newsOf(b.as))[0]?.read).toBe(true);
 
@@ -247,6 +247,50 @@ it("challenges a friend, who can say no or join, and nobody else can", async () 
   expect(await status(b.as("POST", "/api/battles/join", { code: next.code, timeZone }))).toBe(201);
   expect(await challengesFor(b.as)).toEqual([]);
   expect((battleSearchSchema.parse(await json(search(a.as, "f_ben")))).battleId).not.toBeNull();
+});
+
+it("tells a friend about a challenge they missed, once, until they play or part", async () => {
+  const [a, b] = await joinFriends();
+  const search = async (as: Student, challenge: string, subject = "history") =>
+    battleSearchSchema.parse(await json(as("POST", "/api/battles/search", { subject, friend: true, challenge, timeZone })));
+  const leave = (as: Student) => as("DELETE", "/api/battles/search");
+  const missed = async (as: Student) => (await newsOf(as)).filter(({ kind }) => kind === "challenge_missed");
+
+  // Not while it can still be answered, and not twice.
+  await search(a.as, "f_ben");
+  expect(await missed(b.as)).toEqual([]);
+  await leave(a.as);
+  expect(await missed(b.as)).toMatchObject([{ person: { username: "f_ana" }, detail: "history", read: false }]);
+  await search(a.as, "f_ben", "math");
+  expect(await missed(b.as)).toEqual([]);
+  await leave(a.as);
+  expect(await missed(b.as)).toMatchObject([{ detail: "math" }]);
+  expect(await missed(a.as)).toEqual([]);
+
+  // Someone who said no knows about it.
+  const { code } = await search(a.as, "f_ben");
+  await b.as("DELETE", `/api/battles/challenges/${code}`);
+  await leave(a.as);
+  expect(await missed(b.as)).toEqual([]);
+
+  // A closed browser says nothing, so it is noticed when the friend comes by.
+  await search(a.as, "f_ben");
+  await db.update(battleQueue).set({ seenAt: new Date(Date.now() - 3 * 60 * 1000) }).where(eq(battleQueue.userId, a.id));
+  expect(await json(b.as("GET", "/api/battles/challenges"))).toEqual([]);
+  expect(await missed(b.as)).toHaveLength(1);
+
+  // Challenging back and playing settles it.
+  const back = await search(b.as, "f_ana");
+  expect(await status(a.as("POST", "/api/battles/join", { code: back.code, timeZone }))).toBe(201);
+  expect([...(await missed(a.as)), ...(await missed(b.as))]).toEqual([]);
+});
+
+it("says nothing about a challenge once they are no longer friends", async () => {
+  const [a, b] = await joinFriends();
+  await a.as("POST", "/api/battles/search", { subject: "history", friend: true, challenge: "f_ben", timeZone });
+  await b.as("PUT", "/api/blocks/f_ana");
+  await a.as("DELETE", "/api/battles/search");
+  expect(await newsOf(b.as)).toEqual([]);
 });
 
 it("never matches someone with a person they blocked", async () => {

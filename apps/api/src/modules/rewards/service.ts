@@ -17,6 +17,7 @@ import { dayIn } from "../../core/days.ts";
 import { AppError } from "../../core/errors.ts";
 import type { Database, Transaction } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
+import type { NotificationService } from "../notifications/index.ts";
 import { questsFor } from "./quests.ts";
 import type { Earned, RewardRepository, Tally } from "./repository.ts";
 import { bestStreakOf, coverMissedDays, streakOf } from "./streak.ts";
@@ -25,7 +26,7 @@ const WEEK = 7;
 
 const usedDays = (freezes: { usedOn: string | null }[]) => freezes.flatMap(({ usedOn }) => usedOn ?? []);
 
-export function createRewardService(db: Pick<Database, "transaction">, rewards: RewardRepository) {
+export function createRewardService(db: Pick<Database, "transaction">, rewards: RewardRepository, notifications: NotificationService) {
   /** How far a student is with everything achievements count. */
   async function reached(userId: string, from?: Transaction): Promise<Record<Achievement["metric"], number>> {
     const totals = await rewards.totals(userId, from);
@@ -53,8 +54,10 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
     const have = await reached(userId, tx);
     for (;;) {
       const keys = achievements.filter(({ metric, target }) => have[metric] >= target).map(({ key }) => key);
-      const coins = (await rewards.unlock(tx, userId, keys)).length * COINS.achievement;
-      if (coins === 0) return;
+      const unlocked = await rewards.unlock(tx, userId, keys);
+      if (unlocked.length === 0) return;
+      for (const key of unlocked) await notifications.reached(tx, userId, "achievement", key);
+      const coins = unlocked.length * COINS.achievement;
       await rewards.addCoins(tx, userId, coins);
       // Those coins may be just what the next one needs.
       have.coins += coins;
@@ -169,12 +172,14 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
       const quests = questsFor(userId, today);
       const doneIn = (tally: Tally) => quests.filter(({ metric, target }) => tally[metric] >= target).length;
       const [questsBefore, questsDone] = [doneIn(before), doneIn(after)];
-      const levelsGained = levelOf(totals.xp).level - levelOf(totals.xp - (after.xp - before.xp)).level;
+      const { level } = levelOf(totals.xp);
+      const levelsGained = level - levelOf(totals.xp - (after.xp - before.xp)).level;
       const coins =
         levelsGained * COINS.levelUp +
         (questsDone - questsBefore) * COINS.quest +
         (questsDone === quests.length && questsBefore < questsDone ? COINS.allQuests : 0);
       if (coins > 0) await rewards.addCoins(tx, userId, coins);
+      if (levelsGained > 0) await notifications.reached(tx, userId, "level_up", String(level));
       await unlockReached(tx, userId);
     },
 

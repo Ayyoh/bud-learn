@@ -1,14 +1,14 @@
 import { createOwnQuizSchema, createQuizSchema, submitAttemptSchema } from "@budlearn/contracts";
 import { orNotFound, parseBody, parseId } from "../../http/parse.ts";
 import { createRouter } from "../../http/router.ts";
-import type { StudyRepository } from "../study/index.ts";
+import type { StudyService } from "../study/index.ts";
 import type { QuizRepository } from "./repository.ts";
 import type { QuizService } from "./service.ts";
 
 export function createQuizRoutes(
   service: QuizService,
   quizzes: QuizRepository,
-  sets: StudyRepository,
+  study: StudyService,
 ) {
   return createRouter()
     .get("/quizzes", async (c) => c.json(await quizzes.list(c.get("user").id)))
@@ -22,11 +22,11 @@ export function createQuizRoutes(
     .get("/weak-topics", async (c) => c.json(await service.weakTopics(c.get("user").id)))
     .get("/quizzes/:id", async (c) => c.json(orNotFound(await quizzes.find(c.get("user").id, parseId(c)))))
     .delete("/quizzes/:id", async (c) => {
-      orNotFound(await sets.delete(c.get("user").id, "quiz", parseId(c)));
+      orNotFound(await study.remove(c.get("user").id, "quiz", parseId(c)));
       return c.json(null);
     })
     .post("/quizzes/:id/retry", async (c) => {
-      orNotFound(await sets.retry(c.get("user").id, "quiz", parseId(c)));
+      orNotFound(await study.retry(c.get("user").id, "quiz", parseId(c)));
       return c.json(null, 202);
     })
     .post("/quizzes/:id/attempts", async (c) => {

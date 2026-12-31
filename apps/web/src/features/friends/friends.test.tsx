@@ -164,6 +164,38 @@ it("tells what is new, brings the page up to date, and reads it when closed", as
   expect(read).toHaveBeenCalledTimes(1);
 });
 
+it("shows finished work, milestones and a missed challenge that can be returned", async () => {
+  const user = userEvent.setup();
+  const item = { read: false, createdAt: new Date().toISOString() };
+  const idAt = (index: number) => id.replace("0001", `000${index}`);
+  vi.mocked(api.listNotifications).mockResolvedValue([
+    { ...item, id: idAt(1), kind: "challenge_missed", person: ben, detail: "math" },
+    { ...item, id: idAt(2), kind: "quiz_ready", targetId: id, detail: "Cells" },
+    { ...item, id: idAt(3), kind: "guide_failed", targetId: id, detail: "Notes.pdf" },
+    { ...item, id: idAt(4), kind: "level_up", detail: "5" },
+    { ...item, id: idAt(5), kind: "rank_up", detail: "134" },
+    { ...item, id: idAt(6), kind: "achievement", detail: "first_quiz" },
+  ]);
+  vi.spyOn(api, "markNotificationsRead").mockResolvedValue(null);
+  vi.spyOn(api, "getBattles").mockResolvedValue({ record: { mmr: 0, best: 0, wins: 0, losses: 0, draws: 0 }, activeId: null, recent: [] });
+  vi.spyOn(api, "getPerson").mockResolvedValue({ relation: "friends", card });
+  const { router } = open("/friends");
+  const [bell] = await screen.findAllByRole("button", { name: "Notifications, 6 new" });
+  await user.click(bell as HTMLElement);
+  const list = within(await screen.findByRole("dialog", { name: "Notifications" }));
+  const leadsTo = (name: RegExp) => list.getByRole("link", { name }).getAttribute("href");
+  expect(leadsTo(/Your quiz “Cells” is ready/)).toBe(`/quizzes/${id}`);
+  expect(leadsTo(/The study guide for “Notes.pdf” couldn't be written/)).toBe(`/documents/${id}`);
+  expect(leadsTo(/You reached level 5/)).toBe("/rewards");
+  expect(leadsTo(/You reached Apprentice II/)).toBe("/battles");
+  expect(leadsTo(/Achievement unlocked: First steps/)).toBe("/achievements");
+  expect(list.getByText(/challenged you to a battle in Math/)).toBeTruthy();
+  await user.click(list.getByRole("button", { name: "Challenge Ben back" }));
+  expect(await screen.findByRole("dialog", { name: "Challenge" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Challenge Ben" })).toBeTruthy();
+  expect(router.state.location.pathname).toBe("/friends");
+});
+
 it("adds what a friend shared, and sends a quiz to a friend", async () => {
   const user = userEvent.setup();
   vi.mocked(api.listSharedSets).mockResolvedValue([{ id, kind: "quiz", title: "Cells", size: 1, from: ben, sharedAt: new Date().toISOString() }]);

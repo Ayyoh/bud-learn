@@ -1,6 +1,6 @@
 import type { Document, DocumentDetail } from "@budlearn/contracts";
 import { and, asc, cosineDistance, count, desc, eq, inArray, lte, sql } from "drizzle-orm";
-import type { Database } from "../../infra/db/client.ts";
+import type { Database, Transaction } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
 import { document, documentChunk, documentJob } from "../../infra/db/schema.ts";
 import type { Chunk } from "./chunk.ts";
@@ -25,6 +25,9 @@ export interface NewDocument {
   size: number;
 }
 
+/** Happens in the same transaction, and only if the document still exists. */
+type Alongside = (tx: Transaction, document: Pick<Row, "userId" | "name">) => Promise<void>;
+
 type Row = typeof document.$inferSelect;
 const toDocument = ({ id, name, size, status, error, pageCount, createdAt }: Row): Document => ({
   id,
@@ -41,6 +44,8 @@ export function createDocumentRepository(db: Database) {
   // Transactions touch the document before its job, the order a deletion uses, so they can't deadlock.
   const isJob = ({ documentId, kind }: Pick<Job, "documentId" | "kind">) =>
     and(eq(documentJob.documentId, documentId), eq(documentJob.kind, kind));
+
+  const owner = { userId: document.userId, name: document.name };
 
   return {
     async list(userId: string): Promise<Document[]> {
@@ -83,21 +88,26 @@ export function createDocumentRepository(db: Database) {
       });
     },
 
-    async delete(userId: string, id: string): Promise<void> {
-      await db.delete(document).where(owned(userId, id));
+    async delete(userId: string, id: string, alongside: Alongside): Promise<void> {
+      await db.transaction(async (tx) => {
+        const [row] = await tx.delete(document).where(owned(userId, id)).returning(owner);
+        if (row) await alongside(tx, row);
+      });
     },
 
     /** Queues a study guide, unless one exists or is on its way. */
-    async requestGuide(userId: string, id: string): Promise<void> {
+    async requestGuide(userId: string, id: string, alongside: Alongside): Promise<void> {
       await db.transaction(async (tx) => {
-        const rows = await tx
+        const [row] = await tx
           .update(document)
           .set({ guideStatus: "processing", guideError: null })
           .where(
             and(owned(userId, id), eq(document.status, "ready"), inArray(document.guideStatus, ["none", "failed"])),
           )
-          .returning({ id: document.id });
-        if (rows.length > 0) await tx.insert(documentJob).values({ documentId: id, kind: "guide" });
+          .returning(owner);
+        if (!row) return;
+        await tx.insert(documentJob).values({ documentId: id, kind: "guide" });
+        await alongside(tx, row);
       });
     },
 
@@ -156,14 +166,15 @@ export function createDocumentRepository(db: Database) {
         .where(isJob(job));
     },
 
-    async failJob(job: Job, message: string): Promise<void> {
+    async failJob(job: Job, message: string, alongside: Alongside): Promise<void> {
       const failure: Partial<Row> =
         job.kind === "index"
           ? { status: "failed", error: message }
           : { guideStatus: "failed", guideError: message };
       await db.transaction(async (tx) => {
-        await tx.update(document).set(failure).where(eq(document.id, job.documentId));
+        const [row] = await tx.update(document).set(failure).where(eq(document.id, job.documentId)).returning(owner);
         await tx.delete(documentJob).where(isJob(job));
+        if (row) await alongside(tx, row);
       });
     },
 
@@ -187,15 +198,16 @@ export function createDocumentRepository(db: Database) {
       job: Job,
       pageCount: number | null,
       chunks: (Chunk & { embedding: number[] })[],
+      alongside: Alongside,
     ): Promise<void> {
       await db.transaction(async (tx) => {
         // Finds nothing if the student deleted the document while it was being processed.
-        const rows = await tx
+        const [row] = await tx
           .update(document)
           .set({ status: "ready", error: null, pageCount })
           .where(eq(document.id, job.documentId))
-          .returning({ id: document.id });
-        if (rows.length === 0) return;
+          .returning(owner);
+        if (!row) return;
         await tx.delete(documentChunk).where(eq(documentChunk.documentId, job.documentId));
         for (let start = 0; start < chunks.length; start += INSERT_BATCH) {
           const batch = chunks.slice(start, start + INSERT_BATCH);
@@ -204,16 +216,19 @@ export function createDocumentRepository(db: Database) {
             .values(batch.map((chunk, index) => ({ ...chunk, documentId: job.documentId, position: start + index })));
         }
         await tx.delete(documentJob).where(isJob(job));
+        await alongside(tx, row);
       });
     },
 
-    async saveGuide(job: Job, guide: string, guideCoverage: string | null): Promise<void> {
+    async saveGuide(job: Job, guide: string, guideCoverage: string | null, alongside: Alongside): Promise<void> {
       await db.transaction(async (tx) => {
-        await tx
+        const [row] = await tx
           .update(document)
           .set({ guideStatus: "ready", guide, guideCoverage, guideError: null })
-          .where(eq(document.id, job.documentId));
+          .where(eq(document.id, job.documentId))
+          .returning(owner);
         await tx.delete(documentJob).where(isJob(job));
+        if (row) await alongside(tx, row);
       });
     },
   };

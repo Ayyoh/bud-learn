@@ -133,8 +133,8 @@ export function createBattleRepository(db: Database) {
       await tx.insert(battleQueue).values(row).onConflictDoUpdate({ target: battleQueue.userId, set: row });
     },
 
-    async stopWaiting(tx: Transaction, ...userIds: string[]): Promise<void> {
-      await tx.delete(battleQueue).where(inArray(battleQueue.userId, userIds));
+    async stopWaiting(tx: Transaction, userId: string): Promise<void> {
+      await tx.delete(battleQueue).where(eq(battleQueue.userId, userId));
     },
 
     /** Others waiting for anyone in this subject, with their MMR. */
@@ -165,12 +165,12 @@ export function createBattleRepository(db: Database) {
       return row ?? null;
     },
 
-    /** Friends waiting for this student to say yes. */
-    challenges: (userId: string, seenSince: Date) =>
+    /** Friends who asked this student for a battle and got no answer yet, including those who have left since. */
+    challenges: (userId: string) =>
       db
-        .select({ personId: battleQueue.userId, code: battleQueue.code, subject: battleQueue.subject })
+        .select({ personId: battleQueue.userId, code: battleQueue.code, subject: battleQueue.subject, seenAt: battleQueue.seenAt })
         .from(battleQueue)
-        .where(and(eq(battleQueue.challengedId, userId), eq(battleQueue.declined, false), gt(battleQueue.seenAt, seenSince)))
+        .where(and(eq(battleQueue.challengedId, userId), eq(battleQueue.declined, false)))
         .orderBy(asc(battleQueue.joinedAt)),
 
     async decline(userId: string, code: string): Promise<void> {

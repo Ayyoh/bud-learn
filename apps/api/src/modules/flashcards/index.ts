@@ -19,7 +19,7 @@ export function createFlashcardsFeature({ db, models }: Platform, { study, rewar
   return {
     copyCards,
     writer: createDeckWriter(models.author),
-    routes: createFlashcardRoutes(service, repository, study.repository),
+    routes: createFlashcardRoutes(service, repository, study.service),
   };
 }
 

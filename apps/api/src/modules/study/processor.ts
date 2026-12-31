@@ -1,5 +1,7 @@
 import { describeAiError } from "../../ai/errors.ts";
 import { UnusableOutputError } from "../../ai/structured.ts";
+import type { Transaction } from "../../infra/db/client.ts";
+import type { NotificationService } from "../notifications/index.ts";
 import type { SubjectRepository } from "../subjects/index.ts";
 import { type MaterialReader, StudyMaterialError } from "./material.ts";
 import type { StudyJob, StudyKind, StudyRepository } from "./repository.ts";
@@ -15,11 +17,17 @@ interface ProcessorDependencies {
   subjects: SubjectRepository;
   readMaterial: MaterialReader;
   writers: Record<StudyKind, Writer>;
+  notifications: NotificationService;
 }
 
 const failureMessage = { quiz: "The quiz couldn't be written. Try again.", deck: "The flashcards couldn't be written. Try again." };
 
-export function createStudyProcessor({ sets, subjects, readMaterial, writers }: ProcessorDependencies) {
+export function createStudyProcessor({ sets, subjects, readMaterial, writers, notifications }: ProcessorDependencies) {
+  /** The student may be anywhere by now, so they are told. */
+  const tell = (tx: Transaction, { id, userId, kind, title }: StudyJob, failed: boolean) =>
+    notifications.finished(tx, { userId, work: kind, targetId: id, detail: title, failed });
+  const fail = (job: StudyJob, message: string) => sets.fail(job.id, message, (tx) => tell(tx, job, true));
+
   async function write(job: StudyJob) {
     const material = await readMaterial(job);
     const written = await writers[job.kind](job, material);
@@ -27,7 +35,10 @@ export function createStudyProcessor({ sets, subjects, readMaterial, writers }: 
     // A chosen topic is kept; anything else is filed where the model says it belongs.
     const topicId =
       job.topicId ?? (subject && topic ? await subjects.findOrCreateTopic(job.userId, subject, topic) : null);
-    await sets.finish(job.id, { topicId, coverage: material.coverage }, written.save);
+    await sets.finish(job.id, { topicId, coverage: material.coverage }, async (tx) => {
+      await written.save(tx);
+      await tell(tx, job, false);
+    });
   }
 
   return {
@@ -35,7 +46,7 @@ export function createStudyProcessor({ sets, subjects, readMaterial, writers }: 
     async runNext(): Promise<boolean> {
       const job = await sets.claim(CLAIM_MS);
       if (!job) return false;
-      const giveUp = (error: unknown) => sets.fail(job.id, describeAiError(error, failureMessage[job.kind]));
+      const giveUp = (error: unknown) => fail(job, describeAiError(error, failureMessage[job.kind]));
       // Reaching this means earlier attempts died without reporting.
       if (job.attempts > MAX_ATTEMPTS) {
         await giveUp(null);
@@ -45,7 +56,7 @@ export function createStudyProcessor({ sets, subjects, readMaterial, writers }: 
         await write(job);
       } catch (error) {
         if (error instanceof StudyMaterialError) {
-          await sets.fail(job.id, error.message);
+          await fail(job, error.message);
           return true;
         }
         console.error(`Writing a ${job.kind} failed (attempt ${job.attempts}):`, error instanceof Error ? error.message : error);

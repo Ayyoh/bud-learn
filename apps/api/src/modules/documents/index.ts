@@ -1,5 +1,6 @@
 import { DOCUMENT_MAX_BYTES } from "@budlearn/contracts";
 import type { Platform } from "../../core/feature.ts";
+import type { NotificationsFeature } from "../notifications/index.ts";
 import { createImageReader } from "./image.ts";
 import { createDocumentProcessor } from "./processor.ts";
 import { createDocumentRepository } from "./repository.ts";
@@ -12,15 +13,19 @@ export type { DocumentService } from "./service.ts";
 /** Room for the form fields wrapped around the file. */
 const MAX_UPLOAD_BYTES = DOCUMENT_MAX_BYTES + 64 * 1024;
 
-export function createDocumentsFeature({ db, models, embedder, storage }: Platform) {
+export function createDocumentsFeature(
+  { db, models, embedder, storage }: Platform,
+  { notifications }: { notifications: NotificationsFeature },
+) {
   const repository = createDocumentRepository(db);
-  const service = createDocumentService({ documents: repository, storage, embedder });
+  const service = createDocumentService({ documents: repository, storage, embedder, notifications: notifications.service });
   const processor = createDocumentProcessor({
     documents: repository,
     storage,
     embedder,
     summaryModel: models.summary,
     readImage: createImageReader(models.vision),
+    notifications: notifications.service,
   });
   return {
     repository,

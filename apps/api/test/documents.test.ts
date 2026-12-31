@@ -3,6 +3,7 @@ import {
   conversationListSchema,
   documentDetailSchema,
   documentListSchema,
+  notificationListSchema,
   documentSchema,
   DOCUMENT_MAX_BYTES,
 } from "@budlearn/contracts";
@@ -11,6 +12,8 @@ import sharp from "sharp";
 import { afterAll, beforeEach, expect, it, vi } from "vitest";
 import { documentChunk, documentJob } from "../src/infra/db/schema.ts";
 import { createImageReader } from "../src/modules/documents/image.ts";
+import { createNotificationsFeature } from "../src/modules/notifications/index.ts";
+import { createPeopleFeature } from "../src/modules/people/index.ts";
 import { createDocumentProcessor } from "../src/modules/documents/processor.ts";
 import { createDocumentRepository } from "../src/modules/documents/repository.ts";
 import { createTestApp, origin, streamOf, textReply, toolCall } from "./harness.ts";
@@ -22,7 +25,9 @@ const [ana, ben] = ["documents-ana@example.com", "documents-ben@example.com"] as
 type Student = Awaited<ReturnType<typeof signUpWithCookie>>;
 
 const documents = createDocumentRepository(db);
+const notifications = createNotificationsFeature(dependencies, { people: createPeopleFeature(dependencies) }).service;
 const readers = {
+  notifications,
   summaryModel: dependencies.models.summary,
   readImage: createImageReader(dependencies.models.vision),
 };
@@ -56,6 +61,8 @@ async function uploadReady(student: Student, name = "Biology.pdf", content: Uint
 }
 const detail = async ({ as }: Student, id: string) =>
   documentDetailSchema.parse(await (await as("GET", `/api/documents/${id}`)).json());
+const newsOf = async ({ as }: Student) =>
+  notificationListSchema.parse(await (await as("GET", "/api/notifications")).json()).map(({ kind, detail }) => [kind, detail]);
 async function ask({ as }: Student, text: string, extra: object = {}) {
   const conversationId = crypto.randomUUID();
   const response = await as("POST", "/api/tutor/messages", { conversationId, messageId: crypto.randomUUID(), text, ...extra });
@@ -114,6 +121,7 @@ it("tells the student why a document couldn't be read", async () => {
   const student = await signUpWithCookie(ana);
   const id = await uploadReady(student, "scan.pdf", makePdf(""));
   expect(await detail(student, id)).toMatchObject({ status: "failed", error: expect.stringContaining("scanned") });
+  expect(await newsOf(student)).toEqual([["document_failed", "scan.pdf"]]);
   expect((await ask(student, "What is it about?", { documentId: id })).status).toBe(404);
 });
 
@@ -200,6 +208,7 @@ it("writes a study guide once", async () => {
     coverage: null,
     error: null,
   });
+  expect(await newsOf(student)).toEqual([["guide_ready", "Biology.pdf"], ["document_ready", "Biology.pdf"]]);
   await student.as("POST", path);
   await process();
   expect(summaryModel.doGenerateCalls).toHaveLength(1);

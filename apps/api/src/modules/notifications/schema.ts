@@ -9,10 +9,10 @@ export const notification = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     userId: ownerId(),
     kind: text("kind", { enum: notificationKinds }).notNull(),
-    /** Who caused it. */
-    actorId: text("actor_id")
-      .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+    /** The student who caused it, if it was someone else. */
+    actorId: text("actor_id").references(() => user.id, { onDelete: "cascade" }),
+    /** The quiz, deck or document it is about. Deleting that removes this too, which its feature takes care of. */
+    targetId: uuid("target_id"),
     detail: text("detail").notNull().default(""),
     readAt: timestamp("read_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

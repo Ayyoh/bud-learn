@@ -1,24 +1,16 @@
-import type { Notification, NotificationKind } from "@budlearn/contracts";
+import type { Notification } from "@budlearn/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
 import { Bell } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { friendKeys } from "@/features/friends";
-import { Avatar } from "@/features/look";
 import { api } from "@/lib/api";
-import { formatMoment } from "@/lib/days";
 import { cn } from "@/lib/utils";
 import { notificationsQuery } from "./queries";
+import { NotificationRow } from "./row";
 
-const texts: Record<NotificationKind, (detail: string) => string> = {
-  friend_request: () => "wants to be your friend",
-  friend_accepted: () => "accepted your friend request",
-  set_shared: (title) => `shared “${title}” with you`,
-};
-
-/** The bell with what other students did. Opening it reads everything. */
+/** The bell with what happened while the student was busy or away. Opening it reads everything. */
 export function NotificationBell({ className }: { className?: string }) {
   const [open, setOpen] = useState(false);
   const queryClient = useQueryClient();
@@ -69,51 +61,19 @@ export function NotificationBell({ className }: { className?: string }) {
           {notifications.length > 0 ? (
             <ul className="divide-y overflow-y-auto overscroll-contain">
               {notifications.map((notification) => (
-                <Row key={notification.id} notification={notification} onOpen={() => change(false)} />
+                <li key={notification.id}>
+                  <NotificationRow notification={notification} onOpen={() => change(false)} />
+                </li>
               ))}
             </ul>
           ) : (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-              {isError ? "Couldn't load your notifications." : "Nothing new. Friend requests and shared quizzes show here."}
+              {isError ? "Couldn't load your notifications." : "Nothing new. Finished quizzes, friends and what you reach show here."}
             </p>
           )}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>
-  );
-}
-
-function Row({ notification: { kind, person, detail, read, createdAt }, onOpen }: { notification: Notification; onOpen: () => void }) {
-  const className =
-    "flex items-start gap-3 px-4 py-3 text-sm outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset";
-  const content = (
-    <>
-      <Avatar name={person.name} border={person.border} picture={person.avatar} />
-      <span className="min-w-0 flex-1">
-        <span className="block wrap-anywhere">
-          <span className="font-medium">{person.name}</span> {texts[kind](detail)}
-        </span>
-        <span className="block text-xs text-muted-foreground">{formatMoment(createdAt)}</span>
-      </span>
-      {!read && (
-        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary">
-          <span className="sr-only">New</span>
-        </span>
-      )}
-    </>
-  );
-  return (
-    <li>
-      {kind === "friend_accepted" ? (
-        <Link to="/people/$username" params={{ username: person.username }} className={className} onClick={onOpen}>
-          {content}
-        </Link>
-      ) : (
-        <Link to="/friends" {...(kind === "set_shared" && { hash: "shared" })} className={className} onClick={onOpen}>
-          {content}
-        </Link>
-      )}
-    </li>
   );
 }
 

@@ -12,7 +12,7 @@ import {
   ranks,
   rewardsSchema,
 } from "@budlearn/contracts";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, ne } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { createFeatures } from "../src/features.ts";
 import { battleQuestion, battleQuestionRequest, battleRating, user } from "../src/infra/db/schema.ts";
@@ -37,12 +37,13 @@ beforeEach(async () => {
 });
 afterAll(close);
 
-const rewards = createRewardsFeature(dependencies);
-const shop = createShopFeature(dependencies, { rewards });
 const people = createPeopleFeature(dependencies);
-const friends = createFriendsFeature(dependencies, { people, notifications: createNotificationsFeature(dependencies, { people }) });
+const notifications = createNotificationsFeature(dependencies, { people });
+const rewards = createRewardsFeature(dependencies, { notifications });
+const shop = createShopFeature(dependencies, { rewards });
+const friends = createFriendsFeature(dependencies, { people, notifications });
 const pictures = createPicturesFeature(dependencies, { shop });
-const { service } = createBattlesFeature(dependencies, { rewards, shop, pictures, people, friends });
+const { service } = createBattlesFeature(dependencies, { rewards, shop, pictures, people, friends, notifications });
 
 const timeZone = "Asia/Manila";
 const start = new Date("2026-06-01T04:00:00Z");
@@ -172,6 +173,17 @@ it("plays a battle from start to end, and moves MMR once", async () => {
   // Plays every question, which takes a while when all the tests run together.
 }, 20_000);
 
+it("keeps a rank-up in the notifications, and says nothing about a loss", async () => {
+  const [a, b] = [await join(ana, 32), await join(ben, 32)];
+  const battleId = await matched(a.id, b.id);
+  await service.giveUp(b.id, battleId, at(6));
+  const newsOf = async ({ id }: typeof a) => (await notifications.service.list(id)).filter(({ kind }) => kind === "rank_up");
+  const { mmr } = await service.record(a.id);
+  expect(rankOf(mmr).name).toBe("Novice II");
+  expect(await newsOf(a)).toMatchObject([{ kind: "rank_up", detail: String(mmr), read: false }]);
+  expect(await newsOf(b)).toEqual([]);
+});
+
 it("ends when someone gives up or leaves, and decides by points when both do", async () => {
   const [one, two] = [await join(ana, 200), await join(ben, 200)];
   const given = await matched(one.id, two.id);
@@ -265,8 +277,10 @@ it("shows questions the players haven't seen, and asks the worker for more", asy
   }
   expect(seen.size).toBe(2 * BATTLE_QUESTIONS);
 
-  const requests = await db.select().from(battleQuestionRequest);
-  expect(requests.map((row) => row.subject)).toEqual([subject]);
+  // Other test files play battles in the same database, and ask for questions too.
+  await db.delete(battleQuestionRequest).where(ne(battleQuestionRequest.subject, subject));
+  const requests = await db.select().from(battleQuestionRequest).where(eq(battleQuestionRequest.subject, subject));
+  expect(requests).toHaveLength(1);
   const draft = (question: string, options: string[], answer: string) => ({ question, options, answer, explanation: "Because." });
   const options = ["Lima", "Quito", "Bogota", "Caracas"];
   const rivers = ["Nile", "Congo", "Rhine", "Amazon"];

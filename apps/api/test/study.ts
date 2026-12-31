@@ -1,6 +1,8 @@
 import { createdSchema } from "@budlearn/contracts";
 import { createDocumentRepository } from "../src/modules/documents/repository.ts";
 import { createDeckWriter } from "../src/modules/flashcards/writer.ts";
+import { createNotificationsFeature } from "../src/modules/notifications/index.ts";
+import { createPeopleFeature } from "../src/modules/people/index.ts";
 import { createProfileRepository } from "../src/modules/profile/repository.ts";
 import { createQuizWriter } from "../src/modules/quizzes/writer.ts";
 import { createMaterialReader } from "../src/modules/study/material.ts";
@@ -16,12 +18,15 @@ export type Student = Awaited<ReturnType<TestApp["signUp"]>>;
  * The worker's part of making quizzes and decks. Test files share a database and run in parallel, so this takes only
  * the set it is told to, never another file's.
  */
-export function createTestWriter({ db, dependencies: { models, embedder } }: TestApp) {
+export function createTestWriter({ db, dependencies }: TestApp) {
+  const { models, embedder } = dependencies;
   const sets = createStudyRepository(db);
   const subjects = createSubjectRepository(db);
   const documents = createDocumentRepository(db);
   const readMaterial = createMaterialReader({ documents, subjects, profiles: createProfileRepository(db), embedder });
   const writers = { quiz: createQuizWriter(models.author), deck: createDeckWriter(models.author) };
+
+  const notifications = createNotificationsFeature(dependencies, { people: createPeopleFeature(dependencies) }).service;
 
   return {
     async write(id: string) {
@@ -40,7 +45,7 @@ export function createTestWriter({ db, dependencies: { models, embedder } }: Tes
           waiting = true;
         },
       };
-      const processor = createStudyProcessor({ sets: only, subjects, readMaterial, writers });
+      const processor = createStudyProcessor({ sets: only, subjects, readMaterial, writers, notifications });
       while (await processor.runNext());
       return attempts;
     },

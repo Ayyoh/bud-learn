@@ -23,7 +23,7 @@ export function createQuizzesFeature({ db, models }: Platform, { study, rewards 
     repository,
     copyQuestions,
     writer: createQuizWriter(models.author),
-    routes: createQuizRoutes(service, repository, study.repository),
+    routes: createQuizRoutes(service, repository, study.service),
   };
 }
 
