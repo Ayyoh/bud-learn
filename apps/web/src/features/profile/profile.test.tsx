@@ -47,6 +47,7 @@ beforeEach(() => {
   vi.spyOn(api, "getRewards").mockRejectedValue(new Error("not needed"));
   vi.spyOn(api, "getWardrobe").mockResolvedValue({ owned: ["gold"], look: own.look });
   vi.spyOn(api, "getStatistics").mockResolvedValue(statistics);
+  vi.spyOn(api, "getPrivacy").mockResolvedValue(DEFAULT_PRIVACY);
   vi.spyOn(api, "getProfile").mockResolvedValue({ level: null, about: "" });
 });
 afterEach(() => {
@@ -65,6 +66,7 @@ function open(path: string) {
       </ThemeProvider>
     </QueryClientProvider>,
   );
+  return router;
 }
 
 it("shows the profile, pins achievements, and shows it as someone else sees it", async () => {
@@ -75,7 +77,7 @@ it("shows the profile, pins achievements, and shows it as someone else sees it",
     card = { ...own, achievements: { pins, unlocked: own.achievements?.unlocked ?? [] } };
     return { pins };
   });
-  open("/profile");
+  open("/achievements?window=profile");
   const highlights = await screen.findByLabelText("Highlights");
   expect(highlights.textContent).toContain("Biology");
   expect(highlights.textContent).toContain("9 days");
@@ -105,7 +107,47 @@ it("shows the profile, pins achievements, and shows it as someone else sees it",
     expect(screen.queryByRole("heading", { name })).toBeNull();
   }
   expect(screen.queryByRole("button", { name: /^Change (banner|profile picture)$/ })).toBeNull();
-  expect(screen.getByRole("link", { name: "Change who sees what" }).getAttribute("href")).toBe("/settings#privacy");
+  expect(screen.getByRole("link", { name: "Change who sees what" }).getAttribute("href")).toBe("/achievements?window=settings#privacy");
+  await user.click(screen.getByRole("link", { name: "Change who sees what" }));
+  expect(await screen.findByRole("dialog", { name: "Settings" })).toBeTruthy();
+  expect(screen.queryByRole("dialog", { name: "Profile" })).toBeNull();
+  // Straight to the section it is about.
+  expect(screen.getByRole("button", { name: "Privacy", current: true })).toBeTruthy();
+});
+
+it("opens the profile and settings over the page the student is on", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(api, "getProfileCard").mockResolvedValue(own);
+  const router = open("/achievements");
+  const at = () => router.state.location.href;
+  const choose = async (name: string) => {
+    await user.click((await screen.findAllByRole("button", { name: /Ana Reyes/ }))[0] as HTMLElement);
+    await user.click(await screen.findByRole("menuitem", { name }));
+  };
+  await choose("Profile");
+  const profile = within(await screen.findByRole("dialog", { name: "Profile" }));
+  expect(await profile.findByRole("heading", { level: 1, name: "Ana Reyes" })).toBeTruthy();
+  expect(at()).toBe("/achievements?window=profile");
+  await user.click(profile.getByRole("button", { name: "Change banner" }));
+  await user.click(await screen.findByRole("button", { name: "Close banner picture" }));
+  expect(at()).toBe("/achievements?window=profile");
+  await user.click(await screen.findByRole("button", { name: "Close profile" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(at()).toBe("/achievements");
+  await choose("Settings");
+  expect(await screen.findByRole("dialog", { name: "Settings" })).toBeTruthy();
+  expect(at()).toBe("/achievements?window=settings");
+  expect(screen.getByRole("button", { name: "Profile", current: true })).toBeTruthy();
+  // Everything is on one page, and choosing a section slides to it.
+  for (const name of ["Profile", "How you learn", "Who can see your profile", "Theme", "Sign out"]) {
+    expect(screen.getByRole("region", { name })).toBeTruthy();
+  }
+  const slide = vi.spyOn(Element.prototype, "scrollTo");
+  await user.click(screen.getByRole("button", { name: "Theme" }));
+  expect(slide).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).toBe(screen.getByRole("region", { name: "Theme" }));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(at()).toBe("/achievements"));
 });
 
 it("saves who sees what right away, and puts it back when that fails", async () => {

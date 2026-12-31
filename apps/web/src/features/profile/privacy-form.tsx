@@ -5,6 +5,7 @@ import { NativeSelect } from "@/components/native-select";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { showWindow } from "@/lib/windows";
 import { privacyQuery } from "./queries";
 
 const audienceNames: Record<Audience, string> = { everyone: "Everyone", friends: "Friends", me: "Only me" };
@@ -95,7 +96,13 @@ function Choices({ privacy }: { privacy: Privacy }) {
         ))}
       </ul>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <Link to="/profile" search={{ as: "friends" }} className="underline underline-offset-4 hover:text-foreground">
+        <Link
+          to="."
+          search={showWindow("profile", "friends")}
+          replace
+          resetScroll={false}
+          className="underline underline-offset-4 hover:text-foreground"
+        >
           See your profile as a friend would
         </Link>
         <p role="status">

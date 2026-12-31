@@ -1,15 +1,8 @@
-import { type Audience, audienceSchema } from "@budlearn/contracts";
-import { createFileRoute } from "@tanstack/react-router";
-import { ProfilePage } from "@/features/profile";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
+/** The profile is a window now. This keeps older links working. */
 export const Route = createFileRoute("/_app/profile")({
-  validateSearch: (search: Record<string, unknown>): { as?: Audience | undefined } => ({
-    /** Whose eyes to look at it through. */
-    as: audienceSchema.safeParse(search.as).data,
-  }),
-  component: Page,
+  beforeLoad: ({ search: { as } }) => {
+    throw redirect({ to: "/", search: { window: "profile", as }, replace: true });
+  },
 });
-
-function Page() {
-  return <ProfilePage viewer={Route.useSearch().as ?? "me"} />;
-}

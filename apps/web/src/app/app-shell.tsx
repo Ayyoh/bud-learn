@@ -13,6 +13,7 @@ import { Reminders } from "@/features/planner";
 import { Celebrations } from "@/features/rewards";
 import { Sidebar } from "./sidebar";
 import { useOpenTools } from "./use-open-tools";
+import { Windows } from "./windows";
 
 /** The frame around every page: the sidebar, reminders and the tools that stay open between pages. */
 export function AppShell({ user, children }: { user: CurrentUser; children: ReactNode }) {
@@ -56,6 +57,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
         <Reminders />
         <Celebrations />
         <Challenges />
+        <Windows />
         {openTools.includes("blackboard") && <Blackboard board={board} {...controls("blackboard")} />}
         {openTools.includes("calculator") && <Calculator calculator={calculator} {...controls("calculator")} />}
       </div>

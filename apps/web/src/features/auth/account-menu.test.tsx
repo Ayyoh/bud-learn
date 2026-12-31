@@ -50,7 +50,7 @@ it("switches accounts from a menu that opens on hover", async () => {
   const user = userEvent.setup();
   show(<AccountMenu user={ana} />);
   await user.click(screen.getByRole("button", { name: /Ana Reyes/ }));
-  expect(screen.getByRole("menuitem", { name: "Profile" }).getAttribute("href")).toBe("/profile");
+  expect(screen.getByRole("menuitem", { name: "Profile" }).getAttribute("href")).toBe("/?window=profile");
   expect(screen.queryByRole("menuitemradio")).toBeNull();
 
   await user.hover(screen.getByRole("menuitem", { name: "Switch account" }));

@@ -32,10 +32,11 @@ After pulling changes, run `pnpm install`, `pnpm env:init` (adds new settings, k
 
 - `apps/web`: React website
   - `features/`: one folder per feature, with its pages, forms and data
-  - `app/`: the frame around every page: the sidebar, and the tools that stay open between pages
+  - `app/`: the frame around every page: the sidebar, the tools that stay open between pages, and the profile and settings
+    windows, which `?window=profile` or `?window=settings` opens over any page
   - `components/`, `lib/`: what features share. Nothing here knows about a feature.
-  - `routes/`: one small file per address, which picks the page to show. Home and Settings bring several features
-    together, so they are written here.
+  - `routes/`: one small file per address, which picks the page to show. Home brings several features together,
+    so it is written here.
 - `apps/api`: Hono API. `server.ts` answers requests. `worker.ts` is a second process for slow work, such as reading
   documents and writing quizzes. Both run the features listed in `features.ts`.
   - `modules/`: one folder per feature
@@ -214,7 +215,7 @@ Students can also write their own, which are saved ready to use without AI (`sou
 - Up to five accounts can stay signed in on one browser, through Better Auth's multi-session plugin. Switching reloads
   every open tab, so one account's data never shows under another's name.
 - "Sign out" in Settings ends only the current account's session. "Sign out of all accounts" ends every one.
-- The numbers on the Profile page come from `modules/statistics`, which counts the student's saved records on each visit.
+- The numbers in the Profile window come from `modules/statistics`, which counts the student's saved records on each visit.
 
 ## Progress and planner
 

@@ -26,7 +26,9 @@ export const hasDetails = ({ streak, achievements, subjects, results }: ProfileC
  * beside the header instead of below it, so that most of it is in view at once.
  */
 export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) {
-  const { streak, achievements, subjects, results } = card;
+  const { streak, achievements, subjects: all, results } = card;
+  // Only the student is told why there are none.
+  const subjects = own || all?.length ? all : null;
   return (
     <div className="@container">
       <div className={cn(hasDetails(card) && "@4xl:grid @4xl:grid-cols-[5fr_7fr] @4xl:items-start @4xl:gap-5")}>
@@ -36,7 +38,7 @@ export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) 
         </div>
         <div className="@4xl:grid @4xl:grid-cols-2 @4xl:gap-4">
           {achievements && <PinnedAchievements {...achievements} own={own} />}
-          {subjects && (own || subjects.length > 0) && (
+          {subjects && (
             <Section title="Strongest subjects" className={cn(!streak && "col-span-full")}>
               {subjects.length > 0 ? (
                 <ul className="divide-y rounded-xl border bg-card">
@@ -53,7 +55,7 @@ export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) 
             </Section>
           )}
           {streak && (
-            <Section title="Activity" className={cn(!subjects?.length && "col-span-full")}>
+            <Section title="Activity" className={cn(!subjects && "col-span-full")}>
               <ActivityCalendar days={streak.days} />
             </Section>
           )}

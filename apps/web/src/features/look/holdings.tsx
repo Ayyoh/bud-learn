@@ -63,12 +63,6 @@ export const holdings = {
       <path d="M-3 7h6v7h7v6h-20v-6h7z" fill="#d99a1c" />
     </>
   ),
-  wrench: (
-    <g transform="rotate(35)">
-      <path d="M-5-2h10v20a5 5 0 0 1-10 0z" fill="#7b8794" />
-      <path d="M-5-24v11h10v-11a13 13 0 0 1 0 24H-5a13 13 0 0 1 0-24z" fill="#9aa5b1" />
-    </g>
-  ),
 } satisfies Record<string, ReactNode>;
 
 export type Holding = keyof typeof holdings;

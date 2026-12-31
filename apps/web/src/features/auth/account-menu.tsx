@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, useLook, usePictures } from "@/features/look";
+import { showWindow } from "@/lib/windows";
 import { accountsQuery, switchAccount } from "./accounts";
 
 interface AccountMenuProps {
@@ -51,13 +52,13 @@ export function AccountMenu({ user, compact = false, onNavigate }: AccountMenuPr
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to="/profile" onClick={onNavigate}>
+          <Link to="." search={showWindow("profile")} resetScroll={false} onClick={onNavigate}>
             <UserRound aria-hidden />
             Profile
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <Link to="/settings" onClick={onNavigate}>
+          <Link to="." search={showWindow("settings")} resetScroll={false} onClick={onNavigate}>
             <Settings aria-hidden />
             Settings
           </Link>

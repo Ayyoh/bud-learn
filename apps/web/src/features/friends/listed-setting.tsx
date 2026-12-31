@@ -15,7 +15,7 @@ export function ListedSetting() {
   });
   if (!data) return null;
   return (
-    <div className="mt-6">
+    <div>
       <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-card px-4 py-3">
         <input
           type="checkbox"
