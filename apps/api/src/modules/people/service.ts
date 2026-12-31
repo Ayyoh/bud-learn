@@ -40,6 +40,7 @@ export function createPeopleService(people: PeopleRepository) {
     search: (text: string, leaveOut: string[]) => people.search(text, leaveOut, PEOPLE_SHOWN),
     random: people.random,
     idOf: people.idOf,
+    idsOf: people.idsOf,
     find: people.find,
 
     /** Puts the people into rows that carry their ids, and leaves out rows whose person can't be shown. */

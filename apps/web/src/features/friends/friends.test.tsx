@@ -2,7 +2,7 @@ import { type Friends, NO_PICTURES, type Notification, type Person, PLAIN_LOOK, 
 import { ApiError } from "@budlearn/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/features/theme";
@@ -267,6 +267,26 @@ it("suggests people and close matches, who can only be added from their profile"
   await user.clear(screen.getByRole("searchbox", { name: "Find people" }));
   await user.type(screen.getByRole("searchbox", { name: "Find people" }), "zzz");
   expect(await screen.findByText("Nobody found. Check the spelling.")).toBeTruthy();
+});
+
+it("suggests someone again as soon as their request is declined", async () => {
+  const user = userEvent.setup();
+  friends = { ...friends, friends: [], received: [ben], sent: [], blocked: [] };
+  const suggest = vi.mocked(api.suggestFriends).mockImplementation(async () =>
+    friends.received.length > 0 ? [{ ...dan, mutual: 0 }] : [{ ...ben, mutual: 0 }, { ...dan, mutual: 0 }],
+  );
+  vi.spyOn(api, "removeFriend").mockImplementation(async () => {
+    friends = { ...friends, received: [] };
+    return null;
+  });
+  const { router } = open("/friend-suggestions");
+  await screen.findByRole("button", { name: /Dan/ });
+  expect(screen.queryByRole("button", { name: /Ben/ })).toBeNull();
+  await act(() => router.navigate({ to: "/friends" }));
+  await user.click(await screen.findByRole("button", { name: /Decline/ }));
+  await waitFor(() => expect(suggest).toHaveBeenLastCalledWith(["ben", "dan"]));
+  await act(() => router.navigate({ to: "/friend-suggestions" }));
+  expect(await screen.findByRole("button", { name: /Ben/ })).toBeTruthy();
 });
 
 it("lets a student stay out of the suggestions", async () => {

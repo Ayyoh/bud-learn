@@ -49,6 +49,21 @@ The browser sends API requests to `/api` on the website's own address. Vite forw
 web server needs the same rule. The API runs with `pnpm --filter @budlearn/api start` and reads its settings from
 environment variables.
 
+## Live updates
+
+Pages show changes without a refresh, also when another student, the worker or another tab made them:
+
+1. A database trigger announces the change with `pg_notify`, as a topic and the student it concerns (`announce_change` in
+   migration `0023_live_changes.sql`). It is sent when the transaction commits.
+2. `infra/db/changes.ts` listens to that, and `GET /api/changes` passes the topic on to the student's open pages. No data goes
+   along, so pages load it through the usual requests, with the usual checks.
+3. `app/live-updates.tsx` in the website lists what each topic shows on, and loads that again. A hidden page disconnects, and
+   catches up when it is opened again.
+
+For a new table, add a trigger in a migration (`drizzle-kit generate --custom`) and a topic in `packages/contracts/src/changes.ts`,
+or use one that is there. In production, `DATABASE_URL` has to reach Postgres itself, because a connection pooler such as PgBouncer
+in transaction mode drops what is listened to, and the web server must not buffer `/api/changes`.
+
 ## Adding a feature
 
 Server:
@@ -147,7 +162,8 @@ Website:
 
 - `modules/people` keeps usernames. Every new account gets one made from its name, which can be changed in Settings. The
   Friends page searches names and usernames for close matches, with Postgres' `pg_trgm`, and `/friend-suggestions` shows
-  people with friends in common first, then random ones.
+  people with friends in common first, then random ones. The list renews when something changes between students (`keep` holds the
+  others in place), so someone whose request was declined is suggested again at once.
   Students who turn suggestions off (`listed`) are found by their exact username only. Other features turn ids into names
   and pictures with `people.withPeople`.
 - While BudLearn is in view, the website says so every 30 seconds (`/presence`). Friends see a student as online until 75

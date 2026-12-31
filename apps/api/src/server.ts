@@ -26,6 +26,8 @@ function shutDown() {
   server.close(() => {
     void database.close().finally(() => process.exit(0));
   });
+  // Open pages keep a connection for as long as this runs, which would keep the server from closing.
+  void platform.changes.close();
 }
 process.on("SIGINT", shutDown);
 process.on("SIGTERM", shutDown);

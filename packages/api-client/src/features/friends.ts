@@ -16,8 +16,9 @@ export const friends = ({ request }: Http) => ({
     request("/api/username/requests", takesRequestsSchema, { method: "PUT", body: { takesRequests } }),
   /** Says that the student is here. They count as online for a while after it. */
   sayOnline: (signal?: AbortSignal) => request("/api/presence", noContent, { method: "PUT", signal }),
-  /** People to get to know: those with friends in common first, then random ones. */
-  suggestFriends: (signal?: AbortSignal) => request("/api/friend-suggestions", suggestionListSchema, { signal }),
+  /** People to get to know: those with friends in common first, then random ones. Those in `keep` stay if they still fit. */
+  suggestFriends: (keep: string[] = [], signal?: AbortSignal) =>
+    request(`/api/friend-suggestions${keep.length > 0 ? `?${new URLSearchParams({ keep: keep.join(",") })}` : ""}`, suggestionListSchema, { signal }),
   /** People whose name or username is close to the search. */
   findPeople: (search: string, signal?: AbortSignal) =>
     request(`/api/people?${new URLSearchParams({ search })}`, personListSchema, { signal }),

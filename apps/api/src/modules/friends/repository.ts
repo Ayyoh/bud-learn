@@ -57,14 +57,14 @@ export function createFriendRepository(db: Database) {
       return new Set(rows.map(({ id }) => id));
     },
 
-    /** Those with the most friends among `friendIds`, and how many. */
-    async mutual(friendIds: string[], leaveOut: string[], limit: number): Promise<Map<string, number>> {
+    /** Those with the most friends among `friendIds`, from everyone or from `among`, and how many. */
+    async mutual(friendIds: string[], leaveOut: string[], limit: number, among?: string[]): Promise<Map<string, number>> {
       if (friendIds.length === 0) return new Map();
       const side = (one: typeof friendship.userId | typeof friendship.friendId, other: typeof one) =>
         db
           .select({ id: sql<string>`${other}`.as("id") })
           .from(friendship)
-          .where(and(inArray(one, friendIds), notInArray(other, leaveOut), isNotNull(friendship.acceptedAt)));
+          .where(and(inArray(one, friendIds), notInArray(other, leaveOut), among && inArray(other, among), isNotNull(friendship.acceptedAt)));
       const sides = side(friendship.userId, friendship.friendId).unionAll(side(friendship.friendId, friendship.userId)).as("sides");
       const rows = await db
         .select({ id: sides.id, count: count() })

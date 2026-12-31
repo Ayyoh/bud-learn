@@ -128,6 +128,13 @@ export function createPeopleRepository(db: Database) {
       return rows.map(({ person }) => person);
     },
 
+    /** Whose usernames these are. Those that nobody has are left out. */
+    async idsOf(names: string[]): Promise<Map<string, string>> {
+      if (names.length === 0) return new Map();
+      const rows = await db.select().from(username).where(inArray(username.username, names));
+      return new Map(rows.map((row) => [row.username, row.userId]));
+    },
+
     /** Whose username this is. */
     async idOf(name: string): Promise<string | null> {
       const [row] = await db.select({ userId: username.userId }).from(username).where(eq(username.username, name));

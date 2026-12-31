@@ -110,18 +110,30 @@ export function createFriendService({ db, friends, people, notifications }: Frie
 
     /**
      * People the student has nothing to do with yet and could ask. First some with friends in common, those with the most of
-     * them on top, and random ones for the places that are left.
+     * them on top, and random ones for the places that are left. Those in `keep` who still fit come before anyone else, so a
+     * list that is already on screen can be brought up to date without changing all of it.
      */
-    async suggest(userId: string): Promise<Suggestion[]> {
+    async suggest(userId: string, keep: string[] = []): Promise<Suggestion[]> {
       const [apart, known, saidNo] = await Promise.all([friends.apart(userId), friends.list(userId), declined(userId)]);
       const leaveOut = [userId, ...apart, ...known.map(({ personId }) => personId), ...saidNo];
       const friendIds = known.filter(({ accepted }) => accepted).map(({ personId }) => personId);
-      const mutual = await friends.mutual(friendIds, leaveOut, MUTUAL_CONSIDERED);
-      const close = mutual.size > 0 ? await people.random(leaveOut, PEOPLE_SHOWN, [...mutual.keys()]) : [];
-      const left = PEOPLE_SHOWN - close.length;
-      const others = left > 0 ? await people.random([...leaveOut, ...mutual.keys()], left) : [];
-      return [...close, ...others]
-        .map(({ id, person }) => ({ ...person, mutual: mutual.get(id) ?? 0 }))
+      const wanted = keep.slice(0, 2 * PEOPLE_SHOWN);
+      const keepIds = [...(await people.idsOf(wanted)).values()];
+      const [mutual, keptMutual, stillFit] = await Promise.all([
+        friends.mutual(friendIds, leaveOut, MUTUAL_CONSIDERED),
+        friends.mutual(friendIds, leaveOut, keepIds.length, keepIds),
+        keepIds.length > 0 ? people.random(leaveOut, keepIds.length, keepIds) : [],
+      ]);
+      const place = ({ person }: { person: Person }) => wanted.indexOf(person.username);
+      const picked = stillFit.sort((a, b) => place(a) - place(b)).slice(0, PEOPLE_SHOWN);
+      const pick = async (from?: string[]) => {
+        const left = PEOPLE_SHOWN - picked.length;
+        if (left > 0) picked.push(...(await people.random([...leaveOut, ...picked.map(({ id }) => id)], left, from)));
+      };
+      if (mutual.size > 0) await pick([...mutual.keys()]);
+      await pick();
+      return picked
+        .map(({ id, person }) => ({ ...person, mutual: keptMutual.get(id) ?? mutual.get(id) ?? 0 }))
         .sort((a, b) => b.mutual - a.mutual);
     },
 

@@ -1,9 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
-const CHECK_MS = 5_000;
+const CHECK_MS = 30_000;
 
-/** Asked for again every few seconds while the page is in view, so news shows by itself. */
+/** News comes in by itself (`app/live-updates.tsx`). Asking now and then helps when that connection fails. */
 export const notificationsQuery = queryOptions({
   queryKey: ["notifications"],
   queryFn: ({ signal }) => api.listNotifications(signal),

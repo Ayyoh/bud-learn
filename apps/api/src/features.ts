@@ -1,5 +1,6 @@
 import type { Feature, Platform } from "./core/feature.ts";
 import { createBattlesFeature } from "./modules/battles/index.ts";
+import { createChangesFeature } from "./modules/changes/index.ts";
 import { createDocumentsFeature } from "./modules/documents/index.ts";
 import { createDrawingsFeature } from "./modules/drawings/index.ts";
 import { createFlashcardsFeature } from "./modules/flashcards/index.ts";
@@ -54,6 +55,7 @@ export function createFeatures(platform: Platform): Feature[] {
   const tutor = createTutorFeature(platform, { profile, subjects, documents, progress, planner });
 
   return [
+    createChangesFeature(platform),
     profile,
     people,
     notifications,

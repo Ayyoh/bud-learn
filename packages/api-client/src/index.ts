@@ -1,5 +1,6 @@
 import { auth } from "./features/auth.ts";
 import { battles } from "./features/battles.ts";
+import { changes } from "./features/changes.ts";
 import { documents } from "./features/documents.ts";
 import { drawings } from "./features/drawings.ts";
 import { flashcards } from "./features/flashcards.ts";
@@ -28,6 +29,7 @@ export function createApiClient(options?: ApiClientOptions) {
   const http = createHttp(options);
   return {
     ...auth(http),
+    ...changes(http),
     ...profile(http),
     ...rewards(http),
     ...pictures(http),

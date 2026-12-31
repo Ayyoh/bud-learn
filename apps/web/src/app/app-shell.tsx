@@ -12,6 +12,7 @@ import { Presence } from "@/features/friends";
 import { NotificationBell, ReadOnPage } from "@/features/notifications";
 import { Reminders } from "@/features/planner";
 import { Celebrations } from "@/features/rewards";
+import { LiveUpdates } from "./live-updates";
 import { Sidebar } from "./sidebar";
 import { useOpenTools } from "./use-open-tools";
 import { Windows } from "./windows";
@@ -56,6 +57,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
         <main className="mx-auto w-full max-w-3xl px-5 py-8 has-data-wide:max-w-[92rem] md:px-10 md:py-12">
           {children}
         </main>
+        <LiveUpdates />
         <Presence />
         <ReadOnPage />
         <Reminders />

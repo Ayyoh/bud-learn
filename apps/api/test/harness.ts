@@ -4,6 +4,7 @@ import { inArray } from "drizzle-orm";
 import { type Embedder, EMBEDDING_DIMENSIONS } from "../src/ai/embedder.ts";
 import type { Models } from "../src/ai/models.ts";
 import { createApp } from "../src/app.ts";
+import { createChangeFeed } from "../src/infra/db/changes.ts";
 import { createDatabase } from "../src/infra/db/client.ts";
 import { user } from "../src/infra/db/schema.ts";
 import type { FileStorage } from "../src/infra/storage/storage.ts";
@@ -53,6 +54,7 @@ const embedder: Embedder = {
 /** An app on the test database with scripted AI models. Test files run in parallel, so each uses its own emails. */
 export function createTestApp({ dailyLimit = 100 } = {}) {
   const database = createDatabase(testDatabaseUrl());
+  const changes = createChangeFeed(testDatabaseUrl());
   const auth = createAuth({ db: database.db, secret, webOrigin: origin, onSignUp: createPeopleFeature(database).service.own });
   const script: { reply: () => Promise<StreamResult> } = { reply: async () => streamOf(textReply("Hello!")) };
   const tutorModel = new MockLanguageModelV4({ doStream: () => script.reply() });
@@ -98,6 +100,7 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
   const dependencies = {
     auth,
     db: database.db,
+    changes,
     models,
     embedder,
     storage,
@@ -141,7 +144,10 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
     visionScript,
     /** Uploaded files by storage key. */
     files,
-    close: database.close,
+    close: async () => {
+      await changes.close();
+      await database.close();
+    },
     send,
     removeUsers: (...emails: string[]) => database.db.delete(user).where(inArray(user.email, emails)),
     signUpWithCookie,
