@@ -86,5 +86,5 @@ export function FlashcardsPage({ search }: { search: StudySearch }) {
   );
 }
 
-const describe = ({ own, topic, cardCount }: Deck) =>
-  [topic?.name, own && "Written by you", `${cardCount} ${cardCount === 1 ? "card" : "cards"}`].filter(Boolean).join(" · ");
+const describe = ({ own, sharedBy, topic, cardCount }: Deck) =>
+  [topic?.name, own && "Written by you", sharedBy && `From ${sharedBy}`, `${cardCount} ${cardCount === 1 ? "card" : "cards"}`].filter(Boolean).join(" · ");

@@ -3,7 +3,7 @@ import { AppError, notFound } from "../../core/errors.ts";
 import type { Transaction } from "../../infra/db/client.ts";
 import type { DocumentRepository } from "../documents/index.ts";
 import type { SubjectRepository } from "../subjects/index.ts";
-import type { NewSet, StudyKind, StudyRepository } from "./repository.ts";
+import type { NewSet, StudyJob, StudyKind, StudyRepository } from "./repository.ts";
 
 const SETS_PER_STUDENT = 100;
 const SETS_AT_ONCE = 3;
@@ -59,6 +59,28 @@ export function createStudyService({ sets, documents, subjects }: StudyDependenc
       if (set.topicId && !(await subjects.ownsTopic(userId, set.topicId))) throw notFound();
       const id = await sets.create(userId, { ...set, source: { kind: "own" }, focus: "" }, LIMITS, saveContents);
       if (!id) throw tooMany(set.kind);
+      return { id };
+    },
+
+    /** Saves a copy of a friend's quiz or deck. Nothing in it leads back to the friend's documents. */
+    async addCopy(
+      userId: string,
+      { kind, title, count, difficulty, questionTypes }: StudyJob,
+      { topicId, from }: { topicId: string | null; from: string },
+      saveContents: (tx: Transaction, id: string) => Promise<void>,
+    ): Promise<{ id: string }> {
+      const copy: NewSet = {
+        kind,
+        title,
+        count,
+        topicId,
+        focus: "",
+        source: { kind: "shared", from },
+        ...(difficulty && { difficulty }),
+        ...(questionTypes && { questionTypes }),
+      };
+      const id = await sets.create(userId, copy, LIMITS, saveContents);
+      if (!id) throw tooMany(kind);
       return { id };
     },
   };

@@ -9,8 +9,11 @@ export const createShowcaseRoutes = (showcases: ShowcaseService) =>
     .get("/profile-card", async (c) => {
       const viewer = audienceSchema.safeParse(c.req.query("as"));
       if (!viewer.success) throw new AppError("bad_request", "Choose who is looking.");
-      return c.json(await showcases.card(c.get("user").id, viewer.data, parseTimeZone(c)));
+      return c.json(await showcases.preview(c.get("user").id, viewer.data, parseTimeZone(c)));
     })
+    .get("/people/:username", async (c) =>
+      c.json(await showcases.visit(c.get("user").id, c.req.param("username").toLowerCase(), parseTimeZone(c))),
+    )
     .get("/profile-privacy", async (c) => c.json(await showcases.privacy(c.get("user").id)))
     .put("/profile-privacy", async (c) => {
       const privacy = await parseBody(c, privacySchema);

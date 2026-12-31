@@ -45,6 +45,14 @@ export async function insertCards(tx: Transaction, setId: string, cards: NewCard
   await tx.insert(flashcard).values(cards.map((card, position) => ({ ...card, position, setId })));
 }
 
+/** Copies the cards of one deck into another as new ones, without the passages they came from, which may be private. */
+export async function copyCards(tx: Transaction, fromId: string, toId: string): Promise<void> {
+  const { front, back, difficulty } = flashcard;
+  const cards = await tx.select({ front, back, difficulty }).from(flashcard).where(eq(flashcard.setId, fromId)).orderBy(asc(flashcard.position));
+  // Every card of a deck can be deleted.
+  if (cards.length > 0) await insertCards(tx, toId, cards);
+}
+
 export function createFlashcardRepository(db: Database) {
   const isDeck = (userId: string, id?: string) =>
     and(eq(studySet.userId, userId), eq(studySet.kind, "deck"), id ? eq(studySet.id, id) : undefined);

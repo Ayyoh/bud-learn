@@ -165,6 +165,21 @@ export function createBattleRepository(db: Database) {
       return row ?? null;
     },
 
+    /** Friends waiting for this student to say yes. */
+    challenges: (userId: string, seenSince: Date) =>
+      db
+        .select({ personId: battleQueue.userId, code: battleQueue.code, subject: battleQueue.subject })
+        .from(battleQueue)
+        .where(and(eq(battleQueue.challengedId, userId), eq(battleQueue.declined, false), gt(battleQueue.seenAt, seenSince)))
+        .orderBy(asc(battleQueue.joinedAt)),
+
+    async decline(userId: string, code: string): Promise<void> {
+      await db
+        .update(battleQueue)
+        .set({ declined: true })
+        .where(and(eq(battleQueue.code, code), eq(battleQueue.challengedId, userId)));
+    },
+
     async mmr(userId: string, from: Reader = db): Promise<number> {
       const [row] = await from.select({ mmr: battleRating.mmr }).from(battleRating).where(eq(battleRating.userId, userId));
       return row?.mmr ?? 0;

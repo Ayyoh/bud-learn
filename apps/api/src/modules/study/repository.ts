@@ -25,6 +25,7 @@ export const setColumns = {
   id: studySet.id,
   title: studySet.title,
   own: sql<boolean>`${studySet.source}->>'kind' = 'own'`,
+  sharedBy: sql<string | null>`${studySet.source}->>'from'`,
   topicId: topic.id,
   topicName: topic.name,
   subjectName: subject.name,
@@ -40,6 +41,7 @@ interface SetRow {
   id: string;
   title: string;
   own: boolean;
+  sharedBy: string | null;
   topicId: string | null;
   topicName: string | null;
   subjectName: string | null;
@@ -55,6 +57,7 @@ export const toStudySet = (row: SetRow): StudySet => ({
   id: row.id,
   title: row.title,
   own: row.own,
+  sharedBy: row.sharedBy,
   topic: toTopicRef(row),
   document: row.documentId && row.documentName ? { id: row.documentId, name: row.documentName } : null,
   status: row.status,

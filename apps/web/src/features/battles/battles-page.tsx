@@ -28,12 +28,12 @@ import { battlesQuery } from "./queries";
 import { RankCard } from "./rank-card";
 import { SubjectChoices } from "./subject-choices";
 
-/** `code` is from a link a friend sent. */
-export function BattlesPage({ code }: { code: string | undefined }) {
+/** `code` is from a link a friend sent, and `friend` the username of one to battle. */
+export function BattlesPage({ code, friend }: { code: string | undefined; friend: string | undefined }) {
   // What happened in a battle since the last visit has to show.
   const battles = useQuery({ ...battlesQuery, refetchOnMount: "always" });
   const [isSearching, setSearching] = useState(false);
-  const [withFriend, setWithFriend] = useState(code !== undefined);
+  const [withFriend, setWithFriend] = useState(code !== undefined || friend !== undefined);
   // One battle at a time, and one way of finding it.
   const isFree = battles.data !== undefined && battles.data.activeId === null;
   return (
@@ -58,7 +58,7 @@ export function BattlesPage({ code }: { code: string | undefined }) {
       ) : (
         <Loading label="Loading battles…" />
       )}
-      <FriendBattle open={withFriend && isFree} onClose={() => setWithFriend(false)} code={code} />
+      <FriendBattle open={withFriend && isFree} onClose={() => setWithFriend(false)} code={code} friend={friend} />
     </>
   );
 }

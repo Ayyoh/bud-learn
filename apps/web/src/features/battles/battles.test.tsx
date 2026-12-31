@@ -89,7 +89,7 @@ it("shows the rank, every rank there is, and past battles", async () => {
 
 it("waits for an opponent and opens the battle, or stops looking", async () => {
   const user = userEvent.setup();
-  const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234" });
+  const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
   const leave = vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
   vi.spyOn(api, "getBattle").mockResolvedValue(battle());
   const router = open("/battles");
@@ -113,14 +113,14 @@ it("waits for an opponent and opens the battle, or stops looking", async () => {
   expect(screen.getByRole<HTMLButtonElement>("button", { name: "Battle a friend" }).disabled).toBe(true);
   await user.click(screen.getByRole("button", { name: "Cancel the search" }));
   await user.click(await screen.findByRole("button", { name: "Find an opponent" }));
-  search.mockResolvedValue({ battleId: id, code: null });
+  search.mockResolvedValue({ battleId: id, code: null, declined: false });
   await waitFor(() => expect(router.state.location.pathname).toBe(`/battles/${id}`), { timeout: 4000 });
   expect(await screen.findByText("Get ready")).toBeTruthy();
 });
 
 it("keeps the code while waiting, even when React mounts twice, and leaves with the page", async () => {
   const user = userEvent.setup();
-  vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234" });
+  vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
   const leave = vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
   const router = open("/battles", true);
   const friend = await screen.findByRole<HTMLButtonElement>("button", { name: "Battle a friend" });
@@ -189,4 +189,50 @@ it("asks both the same question, waits for the other, and ends with the new rank
   expect(await screen.findByRole("heading", { name: "Victory" })).toBeTruthy();
   expect(screen.getByText("Rank up: Apprentice I")).toBeTruthy();
   expect(screen.getByText(/^\+11 MMR/).textContent).toContain("now 106");
+});
+
+it("challenges a friend, and hears when they can't", async () => {
+  const user = userEvent.setup();
+  const ben = { username: "ben", name: "Ben", border: null, avatar: null };
+  vi.spyOn(api, "getFriends").mockResolvedValue({ username: "ana", friends: [{ ...ben, username: "abe", name: "Abe" }, ben], received: [], sent: [], blocked: [] });
+  const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
+  vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
+  open("/battles?friend=ben");
+  const window = within(await screen.findByRole("dialog", { name: "Battle a friend" }));
+  // The one they came for is on top.
+  expect((await window.findAllByRole("button", { name: /^Challenge/ })).map((button) => button.getAttribute("aria-label"))).toEqual(["Challenge Ben", "Challenge Abe"]);
+  await user.click(window.getByRole("button", { name: "Challenge Ben" }));
+  expect(await window.findByText("Waiting for Ben…")).toBeTruthy();
+  expect(window.queryByText("ABC234")).toBeNull();
+  expect(search.mock.lastCall?.[0]).toMatchObject({ friend: true, challenge: "ben" });
+  search.mockResolvedValue({ battleId: null, code: "ABC234", declined: true });
+  expect(await window.findByText("Ben can't battle right now", {}, { timeout: 4000 })).toBeTruthy();
+  await user.click(window.getByRole("button", { name: "Back" }));
+  expect(await window.findByRole("button", { name: "Get a code" })).toBeTruthy();
+});
+
+it("shows a friend's challenge on any page, and joins or declines it", async () => {
+  const user = userEvent.setup();
+  const challenge = { code: "ABC234", subject: "history" as const, from: { username: "ben", name: "Ben", border: null, avatar: null } };
+  const list = vi.spyOn(api, "listChallenges").mockResolvedValue([challenge]);
+  const decline = vi.spyOn(api, "declineChallenge").mockImplementation(async () => {
+    list.mockResolvedValue([]);
+    return null;
+  });
+  const join = vi.spyOn(api, "joinBattle").mockResolvedValue({ battleId: id });
+  vi.spyOn(api, "getBattle").mockResolvedValue(battle());
+  open("/progress");
+  expect((await screen.findByText(/wants to battle/)).textContent).toContain("Ben wants");
+  await user.click(screen.getByRole("button", { name: "Not now" }));
+  await waitFor(() => expect(screen.queryByText(/wants to battle/)).toBeNull());
+  expect(decline).toHaveBeenCalledWith("ABC234");
+  cleanup();
+
+  list.mockResolvedValue([challenge]);
+  const router = open("/progress");
+  await user.click(await screen.findByRole("button", { name: "Accept" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe(`/battles/${id}`));
+  expect(join.mock.lastCall?.[0]).toMatchObject({ code: "ABC234" });
+  // A battle isn't interrupted.
+  expect(screen.queryByText(/wants to battle/)).toBeNull();
 });

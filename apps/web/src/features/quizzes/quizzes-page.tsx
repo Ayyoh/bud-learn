@@ -84,8 +84,8 @@ export function QuizzesPage({ search }: { search: StudySearch }) {
   );
 }
 
-const describe = ({ own, topic, difficulty, questionCount }: Quiz) =>
-  [topic?.name, own && "Written by you", difficultyLabels[difficulty], questionsLabel(questionCount)].filter(Boolean).join(" · ");
+const describe = ({ own, sharedBy, topic, difficulty, questionCount }: Quiz) =>
+  [topic?.name, own && "Written by you", sharedBy && `From ${sharedBy}`, difficultyLabels[difficulty], questionsLabel(questionCount)].filter(Boolean).join(" · ");
 
 function WeakTopics() {
   const { data: topics = [] } = useQuery(weakTopicsQuery);

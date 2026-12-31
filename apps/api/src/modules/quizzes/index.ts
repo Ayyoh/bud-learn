@@ -2,7 +2,7 @@ import type { Platform } from "../../core/feature.ts";
 import type { RewardsFeature } from "../rewards/index.ts";
 import type { StudyFeature } from "../study/index.ts";
 import { createGrader } from "./grading.ts";
-import { createQuizRepository } from "./repository.ts";
+import { copyQuestions, createQuizRepository } from "./repository.ts";
 import { createQuizRoutes } from "./routes.ts";
 import { createQuizService } from "./service.ts";
 import { createQuizWriter } from "./writer.ts";
@@ -21,6 +21,7 @@ export function createQuizzesFeature({ db, models }: Platform, { study, rewards 
   });
   return {
     repository,
+    copyQuestions,
     writer: createQuizWriter(models.author),
     routes: createQuizRoutes(service, repository, study.repository),
   };

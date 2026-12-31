@@ -1,0 +1,239 @@
+import {
+  addedSetSchema,
+  battleSearchSchema,
+  challengeListSchema,
+  deckDetailSchema,
+  DEFAULT_PRIVACY,
+  friendsSchema,
+  MAX_FRIENDS,
+  notificationListSchema,
+  quizDetailSchema,
+  sharedSetListSchema,
+  subjectListSchema,
+  usernameSchema,
+  visitSchema,
+} from "@budlearn/contracts";
+import { eq, like } from "drizzle-orm";
+import { afterAll, beforeEach, expect, it } from "vitest";
+import { friendship, quizQuestion, streakFreeze, studyDay, user, wallet } from "../src/infra/db/schema.ts";
+import { createTestApp } from "./harness.ts";
+import { createSet, type Student } from "./study.ts";
+
+const { db, close, signUp, removeUsers } = createTestApp();
+const [ana, ben, cy] = ["friends-ana@example.com", "friends-ben@example.com", "friends-cy@example.com"] as const;
+const crowd = "friends-crowd-%";
+beforeEach(async () => {
+  await removeUsers(ana, ben, cy);
+  await db.delete(user).where(like(user.email, crowd));
+});
+afterAll(close);
+
+const timeZone = "Asia/Manila";
+const json = async (response: Response | Promise<Response>) => (await response).json();
+const status = async (response: Response | Promise<Response>) => (await response).status;
+const friendsOf = async (as: Student) => friendsSchema.parse(await json(as("GET", "/api/friends")));
+const newsOf = async (as: Student) => notificationListSchema.parse(await json(as("GET", "/api/notifications")));
+const visit = async (as: Student, username: string) =>
+  visitSchema.parse(await json(as("GET", `/api/people/${username}?timeZone=${timeZone}`)));
+const names = (people: { username: string }[]) => people.map(({ username }) => username);
+
+async function join(email: string, username: string) {
+  const as = await signUp(email);
+  expect(await status(as("PUT", "/api/username", { username }))).toBe(200);
+  const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
+  if (!row) throw new Error("No such student");
+  return { as, id: row.id };
+}
+async function joinFriends() {
+  const [a, b] = [await join(ana, "f_ana"), await join(ben, "f_ben")];
+  await a.as("PUT", "/api/friends/f_ben");
+  await b.as("PUT", "/api/friends/f_ana");
+  return [a, b] as const;
+}
+
+it("gives every username to one student only", async () => {
+  expect(usernameSchema.parse(" @Ana_1 ")).toBe("ana_1");
+  for (const wrong of ["ab", "1abc", "has space", "a".repeat(21), "émile"]) expect(usernameSchema.safeParse(wrong).success).toBe(false);
+  const { as } = await join(ana, "F_Ana");
+  expect((await friendsOf(as)).username).toBe("f_ana");
+  const other = await signUp(ben);
+  expect((await friendsOf(other)).username).toBeNull();
+  expect(await status(other("PUT", "/api/username", { username: "f_ana" }))).toBe(409);
+  // Asking needs a username, and both at once can't get the same one.
+  expect(await status(other("PUT", "/api/friends/f_ana"))).toBe(409);
+  const both = await Promise.all([as, other].map((student) => status(student("PUT", "/api/username", { username: "f_new" }))));
+  expect(both.sort()).toEqual([200, 409]);
+  // Keeping one's own is fine.
+  const owner = (await friendsOf(as)).username === "f_new" ? as : other;
+  expect(await status(owner("PUT", "/api/username", { username: "f_new" }))).toBe(200);
+});
+
+it("asks, accepts, declines and ends a friendship", async () => {
+  const [a, b] = [await join(ana, "f_ana"), await join(ben, "f_ben")];
+  expect(await status(a.as("PUT", "/api/friends/f_nobody"))).toBe(404);
+  expect(await status(a.as("PUT", "/api/friends/f_ana"))).toBe(400);
+  expect(await status(a.as("PUT", "/api/friends/F_BEN"))).toBe(200);
+  expect(await status(a.as("PUT", "/api/friends/f_ben"))).toBe(200);
+  expect(names((await friendsOf(a.as)).sent)).toEqual(["f_ben"]);
+  expect(names((await friendsOf(b.as)).received)).toEqual(["f_ana"]);
+  expect((await newsOf(b.as)).map(({ kind, person, read }) => [kind, person.username, read])).toEqual([["friend_request", "f_ana", false]]);
+  await b.as("POST", "/api/notifications/read");
+  expect((await newsOf(b.as))[0]?.read).toBe(true);
+
+  // Declining is quiet, and asking again is possible.
+  await b.as("DELETE", "/api/friends/f_ana");
+  expect(await friendsOf(a.as)).toMatchObject({ sent: [], friends: [] });
+  expect(await newsOf(a.as)).toEqual([]);
+  expect(await newsOf(b.as)).toEqual([]);
+
+  // Both ask at the same moment, which makes them friends.
+  await Promise.all([a.as("PUT", "/api/friends/f_ben"), b.as("PUT", "/api/friends/f_ana")]);
+  for (const [{ as }, other] of [[a, "f_ben"], [b, "f_ana"]] as const) {
+    expect(await friendsOf(as)).toMatchObject({ friends: [{ username: other, name: "Test" }], sent: [], received: [] });
+  }
+  expect([...(await newsOf(a.as)), ...(await newsOf(b.as))].map(({ kind }) => kind)).toEqual(["friend_accepted"]);
+  await a.as("DELETE", "/api/friends/f_ben");
+  expect((await friendsOf(b.as)).friends).toEqual([]);
+});
+
+it("limits how many friends and requests someone can have", async () => {
+  const a = await join(ana, "f_ana");
+  await join(ben, "f_ben");
+  const others = Array.from({ length: MAX_FRIENDS }, (_, index) => ({ id: crypto.randomUUID(), name: "Crowd", email: crowd.replace("%", `${index}`) }));
+  await db.insert(user).values(others);
+  await db.insert(friendship).values(others.map(({ id }) => ({ userId: a.id, friendId: id })));
+  expect(await status(a.as("PUT", "/api/friends/f_ben"))).toBe(409);
+});
+
+it("shows a profile as far as its owner allows, and nothing to someone who is blocked", async () => {
+  const [a, b] = [await join(ana, "f_ana"), await join(ben, "f_ben")];
+  await db.insert(wallet).values({ userId: a.id, coins: 40 });
+  const stranger = await visit(b.as, "f_ana");
+  expect(stranger.relation).toBe("none");
+  expect(stranger.card).toMatchObject({ username: "f_ana", level: { xp: 0 }, streak: null, results: null, coins: null });
+  await a.as("PUT", "/api/friends/f_ben");
+  expect((await visit(b.as, "f_ana")).relation).toBe("received");
+  expect((await visit(a.as, "f_ben")).relation).toBe("sent");
+  await b.as("PUT", "/api/friends/f_ana");
+  const friend = await visit(b.as, "F_Ana");
+  expect(friend.relation).toBe("friends");
+  expect(friend.card.streak).not.toBeNull();
+  expect(friend.card.coins).toBeNull();
+  await a.as("PUT", "/api/profile-privacy", { ...DEFAULT_PRIVACY, streak: "me" });
+  expect((await visit(b.as, "f_ana")).card.streak).toBeNull();
+  expect((await visit(a.as, "f_ana")).relation).toBe("self");
+
+  await a.as("PUT", "/api/blocks/f_ben");
+  expect(await status(b.as("GET", `/api/people/f_ana?timeZone=${timeZone}`))).toBe(404);
+  expect(await status(b.as("PUT", "/api/friends/f_ana"))).toBe(404);
+  expect((await friendsOf(b.as)).friends).toEqual([]);
+  expect(await newsOf(a.as)).toEqual([]);
+  expect((await visit(a.as, "f_ben")).relation).toBe("blocked");
+  expect(names((await friendsOf(a.as)).blocked)).toEqual(["f_ben"]);
+  expect(await status(a.as("PUT", "/api/friends/f_ben"))).toBe(409);
+  await a.as("DELETE", "/api/blocks/f_ben");
+  expect((await visit(b.as, "f_ana")).relation).toBe("none");
+});
+
+it("doesn't use up a streak freeze when a friend looks", async () => {
+  const [a, b] = await joinFriends();
+  const day = (ago: number) => new Date(Date.now() - ago * 24 * 60 * 60 * 1000).toLocaleDateString("en-CA", { timeZone });
+  await db.insert(studyDay).values([3, 2].map((ago) => ({ userId: a.id, date: day(ago), xp: 20 })));
+  await db.insert(streakFreeze).values({ id: crypto.randomUUID(), userId: a.id, boughtOn: day(3) });
+  expect((await visit(b.as, "f_ana")).card.streak?.current).toBeGreaterThanOrEqual(2);
+  expect((await db.select().from(streakFreeze).where(eq(streakFreeze.userId, a.id)))[0]?.usedOn).toBeNull();
+});
+
+const ownQuiz = {
+  title: "Cells",
+  topicId: null as string | null,
+  difficulty: "easy",
+  questions: [{ type: "true_false", prompt: "Cells are alive.", answer: "True", explanation: "They are." }],
+};
+
+it("shares a copy of a quiz or deck with a friend", async () => {
+  const [a, b] = await joinFriends();
+  const c = await join(cy, "f_cy");
+  await a.as("POST", "/api/subjects", { name: "Biology" });
+  const [subject] = subjectListSchema.parse(await json(a.as("GET", "/api/subjects")));
+  await a.as("POST", `/api/subjects/${subject?.id}/topics`, { name: "The cell" });
+  const topicId = subjectListSchema.parse(await json(a.as("GET", "/api/subjects")))[0]?.topics[0]?.id ?? null;
+  const quizId = await createSet(a.as, "/api/quizzes/own", { ...ownQuiz, topicId });
+  // Where a question came from may be private, so it must not travel along.
+  await db.update(quizQuestion).set({ origin: { documentId: crypto.randomUUID(), documentName: "Diary.pdf", page: 1, excerpt: "Secret" } as never }).where(eq(quizQuestion.setId, quizId));
+
+  const share = (as: Student, username: string, kind = "quiz", setId = quizId) => as("POST", "/api/shared-sets", { kind, setId, username });
+  expect(await status(share(a.as, "f_cy"))).toBe(409);
+  expect(await status(share(b.as, "f_ana"))).toBe(404);
+  expect(await status(share(a.as, "f_ben", "deck"))).toBe(404);
+  expect(await status(share(a.as, "f_ben"))).toBe(201);
+  expect(await status(share(a.as, "f_ben"))).toBe(201);
+  const inbox = async () => sharedSetListSchema.parse(await json(b.as("GET", "/api/shared-sets")));
+  const [shared, ...rest] = await inbox();
+  expect(rest).toEqual([]);
+  expect(shared).toMatchObject({ kind: "quiz", title: "Cells", size: 1, from: { username: "f_ana" } });
+  expect((await newsOf(b.as))[0]).toMatchObject({ kind: "set_shared", detail: "Cells" });
+
+  expect(await status(c.as("POST", `/api/shared-sets/${shared?.id}/add`))).toBe(404);
+  const added = await Promise.all([1, 2].map(() => b.as("POST", `/api/shared-sets/${shared?.id}/add`)));
+  expect(added.map((response) => response.status).sort()).toEqual([201, 404]);
+  const copy = addedSetSchema.parse(await added.find(({ status }) => status === 201)?.json());
+  expect(copy.id).not.toBe(quizId);
+  expect(await inbox()).toEqual([]);
+  const quiz = quizDetailSchema.parse(await json(b.as("GET", `/api/quizzes/${copy.id}`)));
+  expect(quiz).toMatchObject({ title: "Cells", own: false, sharedBy: "Test", difficulty: "easy", topic: { name: "The cell", subjectName: "Biology" } });
+  expect((await db.select().from(quizQuestion).where(eq(quizQuestion.setId, copy.id)))[0]).toMatchObject({ answer: "True", origin: null });
+  // The copy stays when the original goes.
+  await a.as("DELETE", `/api/quizzes/${quizId}`);
+  expect(await status(b.as("GET", `/api/quizzes/${copy.id}`))).toBe(200);
+
+  const deckId = await createSet(a.as, "/api/decks/own", { title: "Words", topicId: null, cards: [{ front: "Hola", back: "Hello", difficulty: "easy" }] });
+  await share(a.as, "f_ben", "deck", deckId);
+  const [deck] = await inbox();
+  const deckCopy = addedSetSchema.parse(await json(b.as("POST", `/api/shared-sets/${deck?.id}/add`)));
+  expect(deckDetailSchema.parse(await json(b.as("GET", `/api/decks/${deckCopy.id}`)))).toMatchObject({ sharedBy: "Test", topic: null, cards: [{ front: "Hola", reviewCount: 0 }] });
+
+  // Nothing is left of what someone sent once they are no longer a friend.
+  await share(a.as, "f_ben", "deck", deckId);
+  const [again] = await inbox();
+  await b.as("DELETE", "/api/friends/f_ana");
+  expect(await inbox()).toEqual([]);
+  expect(await status(b.as("POST", `/api/shared-sets/${again?.id}/add`))).toBe(404);
+});
+
+it("challenges a friend, who can say no or join, and nobody else can", async () => {
+  const [a, b] = await joinFriends();
+  const c = await join(cy, "f_cy");
+  const search = async (as: Student, challenge: string) => as("POST", "/api/battles/search", { subject: "history", friend: true, challenge, timeZone });
+  const challengesFor = async (as: Student) => challengeListSchema.parse(await json(as("GET", "/api/battles/challenges")));
+  expect(await status(search(a.as, "f_cy"))).toBe(409);
+  const { code } = battleSearchSchema.parse(await json(search(a.as, "f_ben")));
+  expect(await challengesFor(b.as)).toMatchObject([{ code, subject: "history", from: { username: "f_ana" } }]);
+  expect(await challengesFor(c.as)).toEqual([]);
+  expect(await status(c.as("POST", "/api/battles/join", { code, timeZone }))).toBe(404);
+  // Nobody else can turn it down either.
+  await c.as("DELETE", `/api/battles/challenges/${code}`);
+  expect(await json(search(a.as, "f_ben"))).toMatchObject({ code, declined: false });
+  await b.as("DELETE", `/api/battles/challenges/${code}`);
+  expect(await json(search(a.as, "f_ben"))).toMatchObject({ code, declined: true });
+  expect(await challengesFor(b.as)).toEqual([]);
+
+  // Leaving takes a challenge back, and a new one starts over.
+  await a.as("DELETE", "/api/battles/search");
+  const next = battleSearchSchema.parse(await json(search(a.as, "f_ben")));
+  expect(next.declined).toBe(false);
+  expect(await status(b.as("POST", "/api/battles/join", { code: next.code, timeZone }))).toBe(201);
+  expect(await challengesFor(b.as)).toEqual([]);
+  expect((battleSearchSchema.parse(await json(search(a.as, "f_ben")))).battleId).not.toBeNull();
+});
+
+it("never matches someone with a person they blocked", async () => {
+  const [a, b] = [await join(ana, "f_ana"), await join(ben, "f_ben")];
+  await b.as("PUT", "/api/blocks/f_ana");
+  const search = async ({ as }: typeof a) =>
+    battleSearchSchema.parse(await json(as("POST", "/api/battles/search", { subject: "technology", friend: false, timeZone })));
+  await search(a);
+  expect((await search(b)).battleId).toBeNull();
+  await b.as("DELETE", "/api/blocks/f_ana");
+  expect((await search(b)).battleId).not.toBeNull();
+});

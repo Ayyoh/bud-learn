@@ -3,6 +3,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { isNotFound } from "@/lib/errors";
 
+const CHALLENGE_MS = 4000;
 const SEARCH_MS = 1500;
 const BATTLE_MS = 1000;
 /** While only the other player still has to answer. */
@@ -19,11 +20,18 @@ export const searchQuery = (search: SearchBattle) =>
   queryOptions({
     queryKey: ["battle-search", search],
     queryFn: ({ signal }) => api.searchBattle(search, signal),
-    refetchInterval: ({ state }) => (state.data?.battleId ? false : SEARCH_MS),
+    refetchInterval: ({ state }) => (state.data?.battleId || state.data?.declined ? false : SEARCH_MS),
     refetchIntervalInBackground: true,
     staleTime: 0,
     gcTime: 0,
   });
+
+/** Friends who are waiting for the student. Checked on every page while it is in view. */
+export const challengesQuery = queryOptions({
+  queryKey: ["battle-challenges"],
+  queryFn: ({ signal }) => api.listChallenges(signal),
+  refetchInterval: CHALLENGE_MS,
+});
 
 /** How long to wait before asking again. Right when the next question opens, so both players see it at the same time. */
 function untilNews({ now, nextAt, question }: Battle): number {

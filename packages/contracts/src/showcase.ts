@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { battleRecordSchema } from "./battles.ts";
+import { relationSchema } from "./friends.ts";
 import { daySchema } from "./progress.ts";
 import { picturesSchema } from "./pictures.ts";
 import { type AchievementKey, achievements } from "./rewards.ts";
@@ -50,6 +51,7 @@ const percent = z.number().int().nullable();
 /** Each part is null when the person looking may not see it. */
 export const profileCardSchema = z.object({
   name: z.string(),
+  username: z.string().nullable(),
   joinedAt: z.iso.datetime(),
   look: lookSchema,
   pictures: picturesSchema,
@@ -84,3 +86,7 @@ export const profileCardSchema = z.object({
   coins: total.nullable(),
 });
 export type ProfileCard = z.infer<typeof profileCardSchema>;
+
+/** Someone's profile, as the student may see it. */
+export const visitSchema = z.object({ relation: relationSchema, card: profileCardSchema });
+export type Visit = z.infer<typeof visitSchema>;

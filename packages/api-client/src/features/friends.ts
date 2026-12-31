@@ -1,0 +1,16 @@
+import { friendsSchema, setUsernameSchema } from "@budlearn/contracts";
+import { type Http, noContent } from "../http.ts";
+
+const at = (list: "friends" | "blocks", username: string) => `/api/${list}/${encodeURIComponent(username)}`;
+
+export const friends = ({ request }: Http) => ({
+  /** Friends, requests and blocked people, with the student's own username. */
+  getFriends: (signal?: AbortSignal) => request("/api/friends", friendsSchema, { signal }),
+  setUsername: (username: string) => request("/api/username", setUsernameSchema, { method: "PUT", body: { username } }),
+  /** Sends a request, or accepts theirs. */
+  addFriend: (username: string) => request(at("friends", username), noContent, { method: "PUT" }),
+  /** Also declines a request or takes one back. */
+  removeFriend: (username: string) => request(at("friends", username), noContent, { method: "DELETE" }),
+  blockPerson: (username: string) => request(at("blocks", username), noContent, { method: "PUT" }),
+  unblockPerson: (username: string) => request(at("blocks", username), noContent, { method: "DELETE" }),
+});

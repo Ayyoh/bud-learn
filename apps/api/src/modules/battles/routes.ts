@@ -11,6 +11,11 @@ export const createBattleRoutes = (battles: BattleService) =>
     .post("/battles/join", async (c) =>
       c.json({ battleId: await battles.join(c.get("user").id, await parseBody(c, joinBattleSchema)) }, 201),
     )
+    .get("/battles/challenges", async (c) => c.json(await battles.challenges(c.get("user").id)))
+    .delete("/battles/challenges/:code", async (c) => {
+      await battles.decline(c.get("user").id, c.req.param("code"));
+      return c.json(null);
+    })
     .get("/battles/:id", async (c) => c.json(await battles.find(c.get("user").id, parseId(c))))
     .post("/battles/:id/answers", async (c) =>
       c.json(await battles.answer(c.get("user").id, parseId(c), await parseBody(c, answerBattleSchema))),

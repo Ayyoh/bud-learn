@@ -8,6 +8,7 @@ import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Unavailable } from "@/components/unavailable";
 import { PageBud } from "@/features/rewards";
+import { ShareButton } from "@/features/sharing";
 import { difficultyLabels, SetProgress } from "@/features/study";
 import { api } from "@/lib/api";
 import { isNotFound } from "@/lib/errors";
@@ -48,15 +49,18 @@ export function QuizPage({ id }: { id: string }) {
           {quiz.title}
           <PageBud small holding="pencil" />
         </h1>
-        <ConfirmDelete
-          title="Delete this quiz?"
-          description="Its questions and your results will be removed for good, and no longer count toward your topics to work on."
-          onConfirm={() => remove.mutate()}
-        >
-          <Button variant="ghost" size="icon" aria-label="Delete quiz" disabled={remove.isPending}>
-            <Trash2 aria-hidden />
-          </Button>
-        </ConfirmDelete>
+        <div className="flex">
+          {quiz.status === "ready" && <ShareButton kind="quiz" setId={id} />}
+          <ConfirmDelete
+            title="Delete this quiz?"
+            description="Its questions and your results will be removed for good, and no longer count toward your topics to work on."
+            onConfirm={() => remove.mutate()}
+          >
+            <Button variant="ghost" size="icon" aria-label="Delete quiz" disabled={remove.isPending}>
+              <Trash2 aria-hidden />
+            </Button>
+          </ConfirmDelete>
+        </div>
       </div>
       {remove.isError && (
         <p role="alert" className="mt-3 text-sm text-destructive">
@@ -127,7 +131,11 @@ function ReadyQuiz({ quiz }: { quiz: QuizDetail }) {
           </ul>
         </section>
       )}
-      {!quiz.own && <p className="mt-10 text-xs text-muted-foreground">Written by AI. Check important facts.</p>}
+      {!quiz.own && (
+        <p className="mt-10 text-xs text-muted-foreground">
+          {quiz.sharedBy ? `Shared by ${quiz.sharedBy}.` : "Written by AI."} Check important facts.
+        </p>
+      )}
     </>
   );
 }

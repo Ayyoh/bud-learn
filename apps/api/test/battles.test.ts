@@ -20,6 +20,9 @@ import { mmrChange } from "../src/modules/battles/rating.ts";
 import { createBattleRepository } from "../src/modules/battles/repository.ts";
 import { createBattlesFeature } from "../src/modules/battles/index.ts";
 import { starterQuestions } from "../src/modules/battles/starter.ts";
+import { createFriendsFeature } from "../src/modules/friends/index.ts";
+import { createNotificationsFeature } from "../src/modules/notifications/index.ts";
+import { createPeopleFeature } from "../src/modules/people/index.ts";
 import { createPicturesFeature } from "../src/modules/pictures/index.ts";
 import { createRewardsFeature } from "../src/modules/rewards/index.ts";
 import { createShopFeature } from "../src/modules/shop/index.ts";
@@ -36,7 +39,10 @@ afterAll(close);
 
 const rewards = createRewardsFeature(dependencies);
 const shop = createShopFeature(dependencies, { rewards });
-const { service } = createBattlesFeature(dependencies, { rewards, shop, pictures: createPicturesFeature(dependencies, { shop }) });
+const people = createPeopleFeature(dependencies);
+const friends = createFriendsFeature(dependencies, { people, notifications: createNotificationsFeature(dependencies, { people }) });
+const pictures = createPicturesFeature(dependencies, { shop });
+const { service } = createBattlesFeature(dependencies, { rewards, shop, pictures, people, friends });
 
 const timeZone = "Asia/Manila";
 const start = new Date("2026-06-01T04:00:00Z");
@@ -190,7 +196,7 @@ it("ends when someone gives up or leaves, and decides by points when both do", a
 
 it("looks for someone close in MMR first, and for anyone after a while", async () => {
   const [one, two, three] = [await join(ana), await join(ben, 350), await join(cy, 60)];
-  expect(await search(one.id, 0)).toEqual({ battleId: null, code: null });
+  expect(await search(one.id, 0)).toEqual({ battleId: null, code: null, declined: false });
   expect((await search(two.id, 1)).battleId).toBeNull();
   // In another subject.
   expect((await search(three.id, 1, "science")).battleId).toBeNull();

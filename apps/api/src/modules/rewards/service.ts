@@ -70,6 +70,48 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
     }
   }
 
+  /** Where a student stands, without changing anything. */
+  async function read(userId: string, today: string): Promise<Rewards> {
+    const [day, have, goalDays, held, coins, unlocked] = await Promise.all([
+      rewards.day(userId, today),
+      reached(userId),
+      rewards.goalDays(userId),
+      rewards.freezes(userId),
+      rewards.coins(userId),
+      rewards.unlocked(userId),
+    ]);
+    // Freezes that will be used on the next visit already count.
+    const covered = new Map(coverMissedDays(goalDays, held, today).map(({ id, usedOn }) => [id, usedOn]));
+    const freezes = held.map((freeze) => ({ ...freeze, usedOn: covered.get(freeze.id) ?? freeze.usedOn }));
+    const frozenDays = usedDays(freezes);
+    const streak = streakOf(goalDays, frozenDays, today);
+    const [reachedDays, frozen] = [new Set(goalDays), new Set(frozenDays)];
+    const unlockedAt = new Map(unlocked.map((row) => [row.key, row.unlockedAt.toISOString()]));
+    return {
+      xp: have.xp,
+      coins,
+      todayXp: day.xp,
+      streak: {
+        ...streak,
+        week: Array.from({ length: WEEK }, (_, index) => {
+          const date = addDays(today, index - WEEK + 1);
+          return { date, done: reachedDays.has(date), frozen: frozen.has(date) };
+        }),
+        freezes: freezes.filter(({ usedOn }) => usedOn === null).length,
+      },
+      quests: questsFor(userId, today).map(({ metric, target }) => ({
+        metric,
+        target,
+        progress: Math.min(target, day[metric]),
+      })),
+      achievements: achievements.map(({ key, metric, target }) => ({
+        key,
+        progress: Math.min(target, have[metric]),
+        unlockedAt: unlockedAt.get(key) ?? null,
+      })),
+    };
+  }
+
   /** Takes coins inside the transaction that hands over what they buy. */
   async function spend(tx: Transaction, userId: string, price: number): Promise<void> {
     await lockStudent(tx, userId, "rewards");
@@ -144,42 +186,11 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
         // For achievements that are newer than what reached them.
         await unlockReached(tx, userId);
       });
-      const [day, have, goalDays, freezes, coins, unlocked] = await Promise.all([
-        rewards.day(userId, today),
-        reached(userId),
-        rewards.goalDays(userId),
-        rewards.freezes(userId),
-        rewards.coins(userId),
-        rewards.unlocked(userId),
-      ]);
-      const frozenDays = usedDays(freezes);
-      const streak = streakOf(goalDays, frozenDays, today);
-      const [reachedDays, frozen] = [new Set(goalDays), new Set(frozenDays)];
-      const unlockedAt = new Map(unlocked.map((row) => [row.key, row.unlockedAt.toISOString()]));
-      return {
-        xp: have.xp,
-        coins,
-        todayXp: day.xp,
-        streak: {
-          ...streak,
-          week: Array.from({ length: WEEK }, (_, index) => {
-            const date = addDays(today, index - WEEK + 1);
-            return { date, done: reachedDays.has(date), frozen: frozen.has(date) };
-          }),
-          freezes: freezes.filter(({ usedOn }) => usedOn === null).length,
-        },
-        quests: questsFor(userId, today).map(({ metric, target }) => ({
-          metric,
-          target,
-          progress: Math.min(target, day[metric]),
-        })),
-        achievements: achievements.map(({ key, metric, target }) => ({
-          key,
-          progress: Math.min(target, have[metric]),
-          unlockedAt: unlockedAt.get(key) ?? null,
-        })),
-      };
+      return read(userId, today);
     },
+
+    /** For someone else's eyes. Another student's visit, maybe from another time zone, must not use up a freeze. */
+    peek: (userId: string, timeZone: string, now = new Date()) => read(userId, dayIn(timeZone)(now)),
   };
 }
 

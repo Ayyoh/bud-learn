@@ -71,8 +71,8 @@ Server:
 - Features use each other only through `index.ts`. Queries may join another feature's tables, but only its owner should
   write to them; sorting lists is the one exception. `pnpm lint` checks the imports.
 - Limits that parallel requests could slip past use `lockStudent` from `infra/db/locks.ts`.
-- Live updates, such as for chat between friends, don't exist yet. When a feature needs them, the connection belongs in
-  `infra/`, passed to features through `Platform` like file storage is.
+- What other students do shows up because open pages ask again every few seconds, which works on any host. If a feature
+  needs a lasting connection, it belongs in `infra/`, passed to features through `Platform` like file storage is.
 
 Website:
 
@@ -141,6 +141,19 @@ Website:
 - Finding an opponent takes one request at a time, so nobody ends up in two battles.
 - Questions come from a bank everyone shares. It starts with those in `starter.ts`. When a subject is played, the worker adds
   some: one model writes them, another judges every choice, and only those with exactly one right choice are kept.
+
+## Friends
+
+- `modules/people` keeps usernames. A student chooses one before anyone can find them, and people are found by their exact
+  username only. Other features turn ids into names and pictures with `people.withPeople`.
+- `modules/friends` keeps one row per pair of students: a request until `acceptedAt` is set. If both ask, they are friends.
+  Declining, removing and blocking are quiet. For someone who is blocked, the other doesn't exist.
+- `modules/notifications` keeps the news behind the bell. A feature adds to it in the transaction that makes the change.
+- `modules/sharing` sends quizzes and decks. A friend who adds one gets their own copy, filed under the same subject and
+  topic. The passages it was written from stay behind, because they come from private documents.
+- `/people/<username>` is a student's profile, put together by `modules/showcase` from their privacy choices. Looking at it
+  changes nothing for its owner, such as using up a streak freeze.
+- A challenge is a place in the battle queue that only one friend can take, so it is gone as soon as the challenger leaves.
 
 ## The tutor
 

@@ -5,8 +5,10 @@ import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { followOtherTabs } from "@/features/auth";
+import { Challenges } from "@/features/battles";
 import { Blackboard, useBoard } from "@/features/blackboard";
 import { Calculator, useCalculator } from "@/features/calculator";
+import { NotificationBell } from "@/features/notifications";
 import { Reminders } from "@/features/planner";
 import { Celebrations } from "@/features/rewards";
 import { Sidebar } from "./sidebar";
@@ -27,6 +29,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
       </aside>
       <header className="sticky top-0 z-10 flex items-center justify-between border-b bg-background px-4 py-3 md:hidden">
         <Logo />
+        <NotificationBell className="ml-auto" />
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="Open menu">
@@ -48,6 +51,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
       <main className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-12">{children}</main>
       <Reminders />
       <Celebrations />
+      <Challenges />
       {openTools.includes("blackboard") && <Blackboard board={board} {...controls("blackboard")} />}
       {openTools.includes("calculator") && <Calculator calculator={calculator} {...controls("calculator")} />}
     </div>

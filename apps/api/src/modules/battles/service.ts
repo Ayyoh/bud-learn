@@ -7,6 +7,7 @@ import {
   type BattlePlayer,
   type BattleSearch,
   type BattleSubject,
+  type Challenge,
   type JoinBattle,
   QUESTION_SECONDS,
   RATED_FRIEND_BATTLES,
@@ -18,7 +19,9 @@ import {
 import { AppError, notFound } from "../../core/errors.ts";
 import type { Database, Transaction } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
+import type { FriendService } from "../friends/index.ts";
 import type { PictureService } from "../pictures/index.ts";
+import type { PeopleService } from "../people/index.ts";
 import type { RewardService } from "../rewards/index.ts";
 import type { ShopService } from "../shop/index.ts";
 import { mmrChange } from "./rating.ts";
@@ -55,6 +58,8 @@ interface BattleDependencies {
   rewards: RewardService;
   shop: ShopService;
   pictures: PictureService;
+  friends: FriendService;
+  people: PeopleService;
 }
 
 /** A battle as it is while its row is locked. */
@@ -83,7 +88,7 @@ function opensAt({ battle, answers }: Situation, position: number): number {
   return Math.max(...before.map(({ closedAt }) => closedAt?.getTime() ?? Infinity)) + REVEAL;
 }
 
-export function createBattleService({ db, battles, rewards, shop, pictures }: BattleDependencies) {
+export function createBattleService({ db, battles, rewards, shop, pictures, friends, people }: BattleDependencies) {
   async function read(tx: Transaction, id: string): Promise<Situation | null> {
     const battle = await battles.lock(tx, id);
     return battle && { battle, players: await battles.players(tx, id), answers: await battles.answers(tx, id) };
@@ -291,26 +296,32 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
     },
 
     /** Looks for an opponent, or waits for a friend. Asked again and again until there is a battle. */
-    search: (userId: string, { subject, friend, timeZone }: SearchBattle, now = new Date()): Promise<BattleSearch> =>
-      matching(async (tx) => {
+    async search(userId: string, { subject, friend, challenge, timeZone }: SearchBattle, now = new Date()): Promise<BattleSearch> {
+      const challengedId = friend && challenge ? await friends.friend(userId, challenge) : null;
+      return matching(async (tx) => {
         const battleId = await active(tx, userId, now);
-        if (battleId) return { battleId, code: null };
+        if (battleId) return { battleId, code: null, declined: false };
         const before = await battles.waiting(tx, userId);
-        const same = before?.subject === subject && (before.code !== null) === friend ? before : null;
+        const isSame = before?.subject === subject && (before.code !== null) === friend && before.challengedId === challengedId;
+        const same = isSame ? before : null;
         const me = {
           userId,
           subject,
           timeZone,
           code: friend ? (same?.code ?? newCode()) : null,
+          challengedId,
+          declined: same?.declined ?? false,
           // Waiting only counts while they were there.
           joinedAt: same && now.getTime() - same.seenAt.getTime() < SEARCH_ALIVE ? same.joinedAt : now,
           seenAt: now,
         };
         await battles.wait(tx, me);
-        if (friend) return { battleId: null, code: me.code };
+        if (friend) return { battleId: null, code: me.code, declined: me.declined };
 
         const mmr = await battles.mmr(userId, tx);
+        const apart = await friends.apart(userId, tx);
         const reachable = (await battles.opponents(tx, userId, subject, new Date(now.getTime() - SEARCH_ALIVE)))
+          .filter((other) => !apart.has(other.userId))
           .map((other) => ({
             ...other,
             apart: Math.abs(other.mmr - mmr),
@@ -322,9 +333,18 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
           )
           .sort((a, b) => a.apart - b.apart);
         const [opponent] = reachable;
-        if (!opponent) return { battleId: null, code: null };
-        return { battleId: await start(tx, { subject, friend: false, rated: true }, [me, opponent], now), code: null };
-      }),
+        if (!opponent) return { battleId: null, code: null, declined: false };
+        return { battleId: await start(tx, { subject, friend: false, rated: true }, [me, opponent], now), code: null, declined: false };
+      });
+    },
+
+    /** Friends who are on their battle page, waiting for this student. */
+    async challenges(userId: string, now = new Date()): Promise<Challenge[]> {
+      const rows = await people.withPeople(await battles.challenges(userId, new Date(now.getTime() - SEARCH_ALIVE)));
+      return rows.flatMap(({ code, subject, person }) => (code ? [{ code, subject, from: person }] : []));
+    },
+
+    decline: (userId: string, code: string) => battles.decline(userId, code),
 
     /** Returns the battle if someone was found just before. */
     leave: (userId: string, now = new Date()): Promise<string | null> =>
@@ -337,7 +357,8 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
       matching(async (tx) => {
         if (await active(tx, userId, now)) throw new AppError("conflict", "Finish the battle you are in first.");
         const host = await battles.byCode(tx, code, new Date(now.getTime() - CODE_ALIVE));
-        if (!host) throw notFound("That code isn't open. Ask your friend to keep the battle page open, and check the code.");
+        // A code for one friend says no more to anyone else than a wrong one.
+        if (!host || (host.challengedId && host.challengedId !== userId)) throw notFound("That code isn't open. Ask your friend to keep the battle page open, and check the code.");
         if (host.userId === userId) throw new AppError("bad_request", "This is your own code. Send it to a friend.");
         const played = await battles.ratedBetween(tx, userId, host.userId, new Date(now.getTime() - DAY));
         const rated = played < RATED_FRIEND_BATTLES;

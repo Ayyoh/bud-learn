@@ -56,7 +56,7 @@ function Choices({ privacy }: { privacy: Privacy }) {
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        Everyone means anyone signed in to BudLearn. Your name, avatar, border, banner and Bud always show. Your email, documents,
+        Everyone means anyone signed in to BudLearn. Your name, username, avatar, border, banner and Bud always show. Your email, documents,
         chats and weak topics never do.
       </p>
       <div role="group" aria-label="Set everything at once" className="mt-4 flex flex-wrap gap-2">
@@ -102,9 +102,6 @@ function Choices({ privacy }: { privacy: Privacy }) {
           {save.isPending ? "Saving…" : save.isError ? <span className="text-destructive">Couldn't save. Try again.</span> : save.isSuccess && "Saved"}
         </p>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Nobody else can open profiles yet. These choices take effect once friends are added to BudLearn.
-      </p>
     </>
   );
 }

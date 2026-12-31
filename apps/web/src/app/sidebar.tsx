@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
 import { Logo } from "@/components/logo";
 import { AccountMenu } from "@/features/auth";
+import { NotificationBell } from "@/features/notifications";
 import { RewardSummary } from "@/features/rewards";
 import { cn } from "@/lib/utils";
 import { NavGroup } from "./nav-group";
@@ -36,8 +37,10 @@ export function Sidebar({ user, openTools, onToggleTool, onNavigate }: SidebarPr
 
   return (
     <div className="flex h-full flex-col p-4">
-      <div className="px-2 py-1">
+      <div className="flex min-h-9 items-center justify-between py-1 pl-2">
         <Logo />
+        {/* In the menu on phones there is one beside the menu already. */}
+        {!onNavigate && <NotificationBell />}
       </div>
       <RewardSummary onNavigate={onNavigate} />
       <nav aria-label="Main" className="my-4 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto">

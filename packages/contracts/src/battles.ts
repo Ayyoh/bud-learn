@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { personSchema, usernameSchema } from "./friends.ts";
 import { idSchema } from "./ids.ts";
 import { picturesSchema } from "./pictures.ts";
 import { timeZoneSchema } from "./progress.ts";
@@ -81,6 +82,8 @@ export const searchBattleSchema = z.object({
   subject: battleSubjectSchema,
   /** Waits for a friend with a code rather than for anyone. */
   friend: z.boolean(),
+  /** Challenges this friend, who is asked on whatever page they are. Nobody else can use the code then. */
+  challenge: usernameSchema.optional(),
   timeZone: timeZoneSchema,
 });
 export type SearchBattle = z.infer<typeof searchBattleSchema>;
@@ -88,8 +91,14 @@ export const battleSearchSchema = z.object({
   /** Set once someone was found. */
   battleId: idSchema.nullable(),
   code: z.string().nullable(),
+  /** Whether the challenged friend said no. */
+  declined: z.boolean(),
 });
 export type BattleSearch = z.infer<typeof battleSearchSchema>;
+
+/** Friends who are waiting for the student right now. */
+export const challengeListSchema = z.array(z.object({ code: z.string(), subject: battleSubjectSchema, from: personSchema }));
+export type Challenge = z.infer<typeof challengeListSchema>[number];
 
 export const BATTLE_CODE_LENGTH = 6;
 export const joinBattleSchema = z.object({

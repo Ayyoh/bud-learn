@@ -11,6 +11,7 @@ import { routeTree } from "@/routeTree.gen";
 
 const own: ProfileCard = {
   name: "Ana Reyes",
+  username: null,
   joinedAt: "2026-01-01T00:00:00.000Z",
   look: { border: "gold", banner: "night", outfits: ["crown"] },
   pictures: NO_PICTURES,

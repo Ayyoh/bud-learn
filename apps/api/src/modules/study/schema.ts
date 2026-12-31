@@ -17,8 +17,11 @@ export const studySet = pgTable(
     userId: ownerId(),
     kind: text("kind", { enum: ["quiz", "deck"] }).notNull(),
     title: text("title").notNull(),
-    /** What the student asked for, kept so a failed set can be tried again. "own" means they wrote it themselves. */
-    source: jsonb("source").$type<StudySource | { kind: "own" }>().notNull(),
+    /**
+     * What the student asked for, kept so a failed set can be tried again. "own" means they wrote it themselves, and
+     * "shared" that it is a copy of a friend's.
+     */
+    source: jsonb("source").$type<StudySource | { kind: "own" } | { kind: "shared"; from: string }>().notNull(),
     focus: text("focus").notNull(),
     /** How many questions or cards were asked for. */
     count: integer("count").notNull(),
