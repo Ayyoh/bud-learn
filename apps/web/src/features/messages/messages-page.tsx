@@ -33,21 +33,23 @@ export function MessagesPage({ chat, profile }: MessagesPageProps) {
   // The same object for as long as the same chat is open.
   const to = useMemo<ChatTarget | null>(() => (groupId ? { groupId } : username ? { username } : null), [groupId, username]);
   return (
-    // As high as the screen allows, so the chat scrolls and not the page.
-    <div data-wide className="mx-auto flex h-[calc(100dvh-8rem)] min-h-96 max-w-5xl flex-col md:h-[calc(100dvh-6rem)]">
-      <div className={cn("mb-5 flex items-center justify-between gap-3", to && "max-md:sr-only")}>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Messages
-          <PageBud holding="bubble" />
-        </h1>
-        <Button variant="outline" size="sm" aria-haspopup="dialog" onClick={() => setIsMaking(true)}>
-          <UsersRound aria-hidden />
-          New group
-        </Button>
-      </div>
-      <div className="grid min-h-0 flex-1 overflow-hidden rounded-xl border bg-card md:grid-cols-[17rem_1fr]">
-        <div className={cn("min-h-0 overflow-y-auto overscroll-contain md:border-r", to && "max-md:hidden")}>
-          <ChatList chats={chats} friends={friends} />
+    // Exactly as high as the screen, below the bar that phones have at the top, so the chat scrolls and not the page.
+    <div data-full className="h-[calc(100dvh-3.8125rem)] min-h-96 md:h-dvh md:p-3">
+      {to && <h1 className="sr-only md:hidden">Messages</h1>}
+      <div className="grid h-full overflow-hidden bg-card md:grid-cols-[17rem_1fr] md:rounded-xl md:border lg:grid-cols-[20rem_1fr]">
+        <div className={cn("flex min-h-0 flex-col md:border-r", to && "max-md:hidden")}>
+          <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-5 pb-2">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Messages
+              <PageBud holding="bubble" />
+            </h1>
+            <Button variant="outline" size="icon-sm" aria-haspopup="dialog" aria-label="New group" title="New group" onClick={() => setIsMaking(true)}>
+              <UsersRound aria-hidden />
+            </Button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <ChatList chats={chats} friends={friends} />
+          </div>
         </div>
         <div className={cn("min-h-0 min-w-0", !to && "max-md:hidden")}>
           {to ? (

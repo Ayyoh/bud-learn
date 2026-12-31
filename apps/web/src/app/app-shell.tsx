@@ -60,8 +60,8 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
                   </SheetContent>
                 </Sheet>
               </header>
-              {/* A page with a lot side by side asks for more room with data-wide. */}
-              <main className="mx-auto w-full max-w-3xl px-5 py-8 has-data-wide:max-w-[92rem] md:px-10 md:py-12">
+              {/* A page with a lot side by side asks for more room with data-wide, and one that is its own frame for all of it with data-full. */}
+              <main className="mx-auto w-full max-w-3xl px-5 py-8 has-data-full:max-w-none has-data-full:p-0 has-data-wide:max-w-[92rem] md:px-10 md:py-12">
                 {children}
               </main>
               <LiveUpdates />

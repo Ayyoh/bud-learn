@@ -234,7 +234,7 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
         {canWrite && person && (
           <Button size="sm" variant="outline" aria-haspopup="dialog" aria-label={`Battle ${name}`} onClick={() => challenge(person.username)}>
             <Swords aria-hidden />
-            <span className="max-sm:hidden">Battle</span>
+            <span className="max-lg:hidden">Battle</span>
           </Button>
         )}
       </header>
