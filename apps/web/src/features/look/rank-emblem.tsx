@@ -117,9 +117,18 @@ const emblems: Record<RankKey, Emblem> = {
   },
 };
 
-/** The sign of a battle rank. Its name is always written near it. */
-export function RankEmblem({ mmr, className }: { mmr: number; className?: string }) {
-  const { key } = rankOf(mmr).rank;
+interface RankEmblemProps {
+  mmr: number;
+  /** Leaves out the division, to show the rank as a whole. */
+  whole?: boolean;
+  className?: string;
+}
+
+/** The sign of a battle rank, with a gem for each division reached in it. Its name is always written near it. */
+export function RankEmblem({ mmr, whole = false, className }: RankEmblemProps) {
+  const { rank, division } = rankOf(mmr);
+  const { key } = rank;
+  const gems = whole ? 0 : (division ?? 0);
   const { colors, frame, wing, crown, sign } = emblems[key];
   const [light, dark] = colors;
   // Every frame is the same on both sides, so one half can be drawn in the darker color.
@@ -137,6 +146,18 @@ export function RankEmblem({ mmr, className }: { mmr: number; className?: string
       <path d={pathOf(frame)} fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="1.500" transform="translate(32 32) scale(0.86) translate(-32 -32)" />
       {crown && <path d={CROWN} fill="#ffd95e" stroke={dark} strokeWidth="1.500" strokeLinejoin="round" />}
       <g fill="#fff">{sign}</g>
+      {Array.from({ length: gems }, (_, index) => (
+        <path
+          key={index}
+          data-gem
+          d="M0-5L4.500 0 0 5-4.500 0z"
+          fill="#fff"
+          stroke={dark}
+          strokeWidth="2"
+          strokeLinejoin="round"
+          transform={`translate(${CENTER + (index - (gems - 1) / 2) * 10} 57.500)`}
+        />
+      ))}
     </svg>
   );
 }

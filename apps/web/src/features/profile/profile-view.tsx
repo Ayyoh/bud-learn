@@ -102,7 +102,7 @@ function Header({ card: { name, joinedAt, look, pictures, level: shownLevel, bat
             <p className="mt-2 flex items-center gap-2 text-sm">
               <RankEmblem mmr={battles.mmr} className="size-9" />
               <span>
-                <span className="font-medium">{rankOf(battles.mmr).rank.name}</span>{" "}
+                <span className="font-medium">{rankOf(battles.mmr).name}</span>{" "}
                 <span className="text-muted-foreground tabular-nums">{battles.mmr.toLocaleString()} MMR</span>
               </span>
             </p>

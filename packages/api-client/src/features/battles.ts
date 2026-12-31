@@ -17,10 +17,8 @@ export const battles = ({ request }: Http) => ({
   /** Returns the battle when someone was found just before. */
   leaveBattleSearch: () => request("/api/battles/search", battleRefSchema, { method: "DELETE" }),
   joinBattle: (join: JoinBattle) => request("/api/battles/join", battleRefSchema, { method: "POST", body: join }),
-  /** Also tells the server that the student is still there. */
+  /** Also tells the server that the student is still there. Questions open by themselves, so keep asking. */
   getBattle: (id: string, signal?: AbortSignal) => request(`/api/battles/${id}`, battleSchema, { signal }),
-  /** Starts the clock of the next question. */
-  nextBattleQuestion: (id: string) => request(`/api/battles/${id}/questions`, battleSchema, { method: "POST" }),
   answerBattle: (id: string, answer: AnswerBattle) =>
     request(`/api/battles/${id}/answers`, battleSchema, { method: "POST", body: answer }),
   giveUpBattle: (id: string) => request(`/api/battles/${id}/give-up`, battleSchema, { method: "POST" }),

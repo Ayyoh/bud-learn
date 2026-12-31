@@ -133,8 +133,9 @@ Website:
 
 - `modules/battles` runs one-on-one quiz battles. The rules and ranks are in `packages/contracts/src/battles.ts`, and
   `features/look/rank-emblem.tsx` draws the ranks. Only battles change MMR; XP and levels are separate.
-- Both players get the same questions, each at their own pace. The server starts every question's clock and keeps the right
-  answer to itself until the question is closed.
+- Both players get the same question at the same moment. The next one opens three seconds after both have answered or run out
+  of time. `advance` in `service.ts` works that out from the times stored, and the server keeps right answers to itself until
+  both are done.
 - Pages ask how the battle stands every second. That also shows the student is still there: `settle` in `service.ts` ends a
   battle when its time is up or someone has left, whenever either player or the Battles page asks.
 - Finding an opponent takes one request at a time, so nobody ends up in two battles.

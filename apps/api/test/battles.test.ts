@@ -54,13 +54,13 @@ const search = (id: string, seconds: number, subject: BattleSubject = "math", fr
   service.search(id, { subject, friend, timeZone }, at(seconds));
 const answerKey = async () => new Map((await db.select().from(battleQuestion)).map(({ prompt, answer }) => [prompt, answer]));
 
-/** Answers the next question, right or wrong, some seconds after it is shown. */
-async function play(id: string, battleId: string, seconds: number, right: boolean, taking = 5): Promise<Battle> {
-  const { question } = await service.next(id, battleId, at(seconds));
+/** Answers the open question, right or wrong. */
+async function play(id: string, battleId: string, seconds: number, right: boolean): Promise<Battle> {
+  const { question } = await service.find(id, battleId, at(seconds));
   if (!question) throw new Error("No question was shown");
   const answer = (await answerKey()).get(question.prompt);
   const response = question.options.find((option) => (option === answer) === right) ?? "";
-  return service.answer(id, battleId, { position: question.position, response }, at(seconds + taking));
+  return service.answer(id, battleId, { position: question.position, response }, at(seconds));
 }
 async function matched(one: string, other: string, seconds = 0, subject: BattleSubject = "math") {
   await search(one, seconds, subject);
@@ -72,8 +72,18 @@ async function matched(one: string, other: string, seconds = 0, subject: BattleS
 it("gives every rank its hundred points, and lets the last go on forever", () => {
   expect(ranks).toHaveLength(10);
   expect([0, 99, 100, 899, 900, 5000].map((mmr) => rankOf(mmr).rank.name)).toEqual(["Novice", "Novice", "Apprentice", "Sage", "Luminary", "Luminary"]);
-  expect(rankOf(950).next).toBeNull();
-  expect(rankOf(150)).toMatchObject({ from: 100, next: { name: "Explorer" } });
+  expect([0, 33, 34, 66, 67, 99, 100].map((mmr) => rankOf(mmr).name)).toEqual([
+    ...["Novice I", "Novice I", "Novice II", "Novice II", "Novice III", "Novice III", "Apprentice I"],
+  ]);
+  expect(rankOf(150)).toMatchObject({ division: 2, from: 134, next: { name: "Apprentice III", from: 167 } });
+  expect(rankOf(899).next).toEqual({ name: "Luminary", from: 900 });
+  expect(rankOf(950)).toMatchObject({ name: "Luminary", division: null, from: 900, next: null });
+  // Every division starts exactly where the one before says it does.
+  for (let mmr = 1; mmr <= 900; mmr += 1) {
+    const [before, after] = [rankOf(mmr - 1), rankOf(mmr)];
+    if (after.step !== before.step) expect(before.next).toEqual({ name: after.name, from: mmr });
+    expect(after.step - before.step).toBe(after.from === mmr ? 1 : 0);
+  }
 });
 
 it("moves between 0 and 20 points, more for beating someone stronger, and never below zero", () => {
@@ -105,29 +115,39 @@ it("plays a battle from start to end, and moves MMR once", async () => {
   const stranger = await join(cy);
   expect((await stranger.as("GET", `/api/battles/${battleId}`)).status).toBe(404);
 
-  expect((await service.next(one.id, battleId, at(2))).question).toBeNull();
-  const shown = await service.next(one.id, battleId, at(6));
-  expect(shown.question?.position).toBe(0);
+  const early = await service.find(one.id, battleId, at(2));
+  expect(early).toMatchObject({ question: null, nextAt: at(5).toISOString() });
+  const shown = await service.find(one.id, battleId, at(6));
+  // It opened at the same time for both, whenever they ask.
+  expect(shown.question).toMatchObject({ position: 0, response: null, closesAt: at(5 + QUESTION_SECONDS).toISOString() });
+  expect((await service.find(two.id, battleId, at(9))).question).toEqual(shown.question);
   expect(JSON.stringify(shown)).not.toContain("correctAnswer");
-  // Asking again doesn't restart the clock.
-  expect((await service.next(one.id, battleId, at(9))).question).toEqual(shown.question);
   await expect(service.answer(one.id, battleId, { position: 0, response: "nonsense" }, at(9))).rejects.toThrow("Choose one");
 
-  const first = await play(one.id, battleId, 9, true, 7);
-  expect(first.me.points).toBe(100 + Math.round(50 * (1 - 10 / QUESTION_SECONDS)));
-  expect(first.answers[0]).toMatchObject({ correct: true, explanation: expect.stringMatching(/./) });
-  const seen = await service.find(two.id, battleId, at(17));
-  expect(seen.opponent).toMatchObject({ marks: [true], points: first.me.points });
-  expect(seen.answers).toEqual([]);
+  // The first to answer waits, and neither learns how it went until both have answered.
+  const first = await play(one.id, battleId, 15, true);
+  expect(first).toMatchObject({ nextAt: null, answers: [], question: { position: 0, response: expect.any(String) } });
+  expect(first.me).toMatchObject({ answered: true, points: 0, marks: [] });
+  const waiting = await service.find(two.id, battleId, at(17));
+  expect(waiting.opponent).toMatchObject({ answered: true, points: 0, marks: [] });
+  expect(waiting.question?.response).toBeNull();
+  expect((await service.answer(one.id, battleId, { position: 1, response: "True" }, at(17))).question?.position).toBe(0);
 
-  // Too late: it closes by itself, and an answer after that changes nothing.
-  await service.next(one.id, battleId, at(20));
-  const late = await service.answer(one.id, battleId, { position: 1, response: "True" }, at(20 + QUESTION_SECONDS + 3));
+  const both = await play(two.id, battleId, 18, false);
+  expect(both).toMatchObject({ question: null, nextAt: at(21).toISOString(), opponent: { marks: [true], points: 125 } });
+  expect(both.answers).toEqual([expect.objectContaining({ correct: false, explanation: expect.stringMatching(/./) })]);
+
+  // Time runs out for one: it closes by itself, and an answer after that changes nothing.
+  await play(two.id, battleId, 22, false);
+  const late = await service.answer(one.id, battleId, { position: 1, response: "True" }, at(21 + QUESTION_SECONDS + 1));
   expect(late.answers[1]).toMatchObject({ response: null, correct: false, points: 0 });
+  expect(late.nextAt).toBe(at(45).toISOString());
 
-  for (let index = 2; index < BATTLE_QUESTIONS; index += 1) await play(one.id, battleId, 45 + index, true, 0);
-  expect((await service.find(one.id, battleId, at(54))).result).toBeNull();
-  for (let index = 0; index < BATTLE_QUESTIONS; index += 1) await play(two.id, battleId, 54 + index, false, 0);
+  for (let index = 2; index < BATTLE_QUESTIONS; index += 1) {
+    const seconds = 45 + (index - 2) * 3;
+    await play(one.id, battleId, seconds, true);
+    expect((await play(two.id, battleId, seconds, false)).question).toBeNull();
+  }
   const end = await service.find(one.id, battleId, at(70));
   const change = mmrChange(0, 40, "win");
   expect(end.result).toEqual({ outcome: "win", mmrChange: change, cutShort: false });
@@ -150,7 +170,10 @@ it("ends when someone gives up or leaves, and decides by points when both do", a
   const [one, two] = [await join(ana, 200), await join(ben, 200)];
   const given = await matched(one.id, two.id);
   await play(one.id, given, 6, true);
-  expect((await service.giveUp(one.id, given, at(12))).result).toEqual({ outcome: "loss", mmrChange: -10, cutShort: true });
+  const quit = await service.giveUp(one.id, given, at(12));
+  // The answer the other was still thinking about counts too.
+  expect(quit.me.marks).toEqual([true]);
+  expect(quit.result).toEqual({ outcome: "loss", mmrChange: -10, cutShort: true });
   expect((await service.find(two.id, given, at(13))).result).toMatchObject({ outcome: "win", mmrChange: 10 });
 
   const left = await matched(one.id, two.id, 100);
@@ -228,10 +251,11 @@ it("shows questions the players haven't seen, and asks the worker for more", asy
   for (let game = 0; game < 2; game += 1) {
     const battleId = await matched(one.id, two.id, game * 100, subject);
     for (let index = 0; index < BATTLE_QUESTIONS; index += 1) {
-      const { answers } = await play(one.id, battleId, game * 100 + 6 + index, true, 0);
-      seen.add(answers.at(-1)?.prompt ?? "");
+      const seconds = game * 100 + 5 + index * 3;
+      seen.add((await service.find(one.id, battleId, at(seconds))).question?.prompt ?? "");
+      await play(one.id, battleId, seconds, true);
+      await play(two.id, battleId, seconds, true);
     }
-    await service.giveUp(two.id, battleId, at(game * 100 + 20));
   }
   expect(seen.size).toBe(2 * BATTLE_QUESTIONS);
 

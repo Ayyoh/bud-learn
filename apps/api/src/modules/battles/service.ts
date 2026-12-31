@@ -33,10 +33,10 @@ const CODE_ALIVE = 2 * 60 * SECOND;
 const LEFT_AFTER = 45 * SECOND;
 /** Time to see who the opponent is. */
 const COUNTDOWN = 5 * SECOND;
-/** To read why an answer was right, on average for each question. */
-const READING = 15 * SECOND;
+/** Between two questions, to see what was right. The end shows all explanations again. */
+const REVEAL = 3 * SECOND;
 /** For answers that were sent in time but arrive late. */
-const GRACE = 2 * SECOND;
+const GRACE = SECOND;
 /** The furthest apart two players' MMR can be, and how that widens for every second one of them waits. */
 const MMR_WINDOW = { start: 100, perSecond: 10, anyoneAfter: 40 };
 /** Enough that players rarely see the same question twice. */
@@ -65,11 +65,23 @@ interface Situation {
 }
 
 const answersOf = ({ answers }: Situation, { userId }: Player) => answers.filter((answer) => answer.userId === userId);
-const closedOf = (situation: Situation, player: Player) => answersOf(situation, player).filter(({ closedAt }) => closedAt);
 const pointsOf = (situation: Situation, player: Player) =>
   answersOf(situation, player).reduce((sum, { points }) => sum + points, 0);
-const closesAt = ({ endsAt }: BattleRow, { shownAt }: Answer) =>
-  Math.min(endsAt.getTime(), shownAt.getTime() + QUESTION_SECONDS * SECOND);
+const closesAt = ({ shownAt }: Answer) => shownAt.getTime() + QUESTION_SECONDS * SECOND;
+
+/** How many questions both players have finished. */
+function roundsOver({ battle, players, answers }: Situation): number {
+  const over = battle.questionIds.findIndex(
+    (_, position) => answers.filter((answer) => answer.position === position && answer.closedAt).length < players.length,
+  );
+  return over < 0 ? battle.questionIds.length : over;
+}
+/** When a question opens: once both have finished the one before, with a moment to see how it went. */
+function opensAt({ battle, answers }: Situation, position: number): number {
+  if (position === 0) return battle.startsAt.getTime();
+  const before = answers.filter((answer) => answer.position === position - 1);
+  return Math.max(...before.map(({ closedAt }) => closedAt?.getTime() ?? Infinity)) + REVEAL;
+}
 
 export function createBattleService({ db, battles, rewards, shop, pictures }: BattleDependencies) {
   async function read(tx: Transaction, id: string): Promise<Situation | null> {
@@ -104,22 +116,44 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
     await battles.finish(tx, battle.id, now, quitter !== null || players.length < 2);
   }
 
+  /**
+   * Opens every question for both players at once, and closes those whose time is up. Goes by the times things should have
+   * happened, so it makes no difference who asks, or when.
+   */
+  async function advance(tx: Transaction, situation: Situation, now: Date): Promise<void> {
+    const { battle, players, answers } = situation;
+    for (let position = roundsOver(situation); position < battle.questionIds.length; position += 1) {
+      const shownAt = new Date(opensAt(situation, position));
+      const questionId = battle.questionIds[position];
+      if (!questionId || now < shownAt) return;
+      for (const { userId } of players) {
+        if (answers.some((answer) => answer.userId === userId && answer.position === position)) continue;
+        const opened = { battleId: battle.id, userId, position, questionId, shownAt, closedAt: null, response: null, correct: false, points: 0 };
+        await battles.show(tx, opened);
+        answers.push(opened);
+      }
+      for (const answer of answers) {
+        const deadline = closesAt(answer) + GRACE;
+        if (answer.closedAt || now.getTime() < deadline) continue;
+        const missed = { closedAt: new Date(deadline), response: null, correct: false, points: 0 };
+        await battles.closeAnswer(tx, answer, missed);
+        Object.assign(answer, missed);
+      }
+      if (roundsOver(situation) <= position) return;
+    }
+  }
+
   /** Brings a battle up to date with the clock, and ends it when it is over. Nothing else has to watch over it. */
   async function settle(tx: Transaction, id: string, now: Date): Promise<Situation | null> {
     const situation = await read(tx, id);
     if (!situation || situation.battle.finishedAt) return situation;
-    const { battle, players, answers } = situation;
-    for (const answer of answers) {
-      if (answer.closedAt || now.getTime() < closesAt(battle, answer) + GRACE) continue;
-      const missed = { closedAt: now, response: null, correct: false, points: 0 };
-      await battles.closeAnswer(tx, answer, missed);
-      Object.assign(answer, missed);
-    }
-    const isDone = (player: Player) => closedOf(situation, player).length >= battle.questionIds.length;
-    const gone = players.filter((player) => !isDone(player) && now.getTime() - player.seenAt.getTime() > LEFT_AFTER);
-    // When both are gone, points decide once the time is up.
+    const { battle, players } = situation;
+    if (players.length === 2) await advance(tx, situation, now);
+    const isOver = roundsOver(situation) >= battle.questionIds.length;
+    const gone = isOver ? [] : players.filter((player) => now.getTime() - player.seenAt.getTime() > LEFT_AFTER);
+    // When both are gone, the questions run out and points decide.
     const quitter = players.find(({ gaveUp }) => gaveUp) ?? (gone.length === 1 ? gone[0] : undefined) ?? null;
-    if (!quitter && players.length === 2 && !players.every(isDone) && now < battle.endsAt) return situation;
+    if (!quitter && players.length === 2 && !isOver) return situation;
     await finish(tx, situation, quitter, now);
     return read(tx, id);
   }
@@ -138,7 +172,6 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
   ): Promise<string> {
     const userIds = players.map(({ userId }) => userId);
     const questionIds = await battles.chooseQuestions(tx, subject, userIds);
-    const startsAt = new Date(now.getTime() + COUNTDOWN);
     const id = await battles.create(
       tx,
       {
@@ -147,8 +180,7 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
         rated,
         questionIds,
         createdAt: now,
-        startsAt,
-        endsAt: new Date(startsAt.getTime() + questionIds.length * (QUESTION_SECONDS * SECOND + READING)),
+        startsAt: new Date(now.getTime() + COUNTDOWN),
       },
       await Promise.all(players.map(async (player) => ({ ...player, mmr: await battles.mmr(player.userId, tx) }))),
     );
@@ -160,11 +192,18 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
     return id;
   }
 
-  /** What one player may know. Never the answer to a question that is still open. */
+  /** What one player may know. Nothing about how a question went while either of them can still answer it. */
   async function view(situation: Situation, userId: string, questions: Map<string, Question>, now: Date): Promise<Battle> {
     const { battle, players } = situation;
     const me = players.find((player) => player.userId === userId);
     if (!me) throw notFound();
+    const over = roundsOver(situation);
+    const isOpen = !battle.finishedAt && situation.answers.some(({ position }) => position === over);
+    const shown = {
+      ...situation,
+      answers: situation.answers.filter(({ position, closedAt }) => closedAt && (battle.finishedAt || position < over)),
+    };
+    const current = (player: Player) => answersOf(situation, player).find(({ position }) => isOpen && position === over);
     const show = async (player: Player): Promise<BattlePlayer> => {
       const [look, own] = await Promise.all([shop.look(player.userId), pictures.list(player.userId)]);
       return {
@@ -172,12 +211,13 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
         look,
         pictures: own,
         mmr: player.mmrBefore,
-        points: pointsOf(situation, player),
-        marks: closedOf(situation, player).map(({ correct }) => correct),
+        points: pointsOf(shown, player),
+        marks: answersOf(shown, player).map(({ correct }) => correct),
+        answered: Boolean(current(player)?.closedAt),
       };
     };
     const rival = players.find((player) => player !== me);
-    const open = battle.finishedAt ? undefined : answersOf(situation, me).find(({ closedAt }) => !closedAt);
+    const open = current(me);
     const question = open && questions.get(open.questionId);
     return {
       id: battle.id,
@@ -185,8 +225,7 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
       friend: battle.friend,
       rated: battle.rated,
       now: now.toISOString(),
-      startsAt: battle.startsAt.toISOString(),
-      endsAt: battle.endsAt.toISOString(),
+      nextAt: battle.finishedAt || isOpen ? null : new Date(opensAt(situation, over)).toISOString(),
       me: await show(me),
       opponent: rival ? await show(rival) : null,
       question:
@@ -195,10 +234,11 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
               position: open.position,
               prompt: question.prompt,
               options: question.options,
-              closesAt: new Date(closesAt(battle, open)).toISOString(),
+              closesAt: new Date(closesAt(open)).toISOString(),
+              response: open.response,
             }
           : null,
-      answers: closedOf(situation, me).flatMap(({ questionId, response, correct, points }) => {
+      answers: answersOf(shown, me).flatMap(({ questionId, response, correct, points }) => {
         const asked = questions.get(questionId);
         if (!asked) return [];
         const { prompt, options, answer, explanation } = asked;
@@ -305,17 +345,6 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
       }),
 
     find: (userId: string, id: string, now = new Date()) => act(userId, id, now),
-
-    /** Shows the next question, which starts its clock. Shows the same one again if it is still open. */
-    next: (userId: string, id: string, now = new Date()) =>
-      act(userId, id, now, async (tx, situation, me) => {
-        const { battle } = situation;
-        const position = answersOf(situation, me).length;
-        const questionId = battle.questionIds[position];
-        const isOpen = answersOf(situation, me).some(({ closedAt }) => !closedAt);
-        if (now < battle.startsAt || isOpen || !questionId) return;
-        await battles.show(tx, { battleId: id, userId, position, questionId, shownAt: now });
-      }),
 
     /** Checks an answer. One that comes twice or too late changes nothing. */
     answer: (userId: string, id: string, { position, response }: AnswerBattle, now = new Date()) =>

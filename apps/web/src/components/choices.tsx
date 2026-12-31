@@ -8,12 +8,13 @@ interface ChoicesProps<T extends string | number> {
   onChange: (selected: T[]) => void;
   /** Lets more than one be chosen. */
   multiple?: boolean;
+  disabled?: boolean;
 }
 
 /** A row of choices, built on real radio buttons or checkboxes. */
-export function Choices<T extends string | number>({ legend, name, options, selected, onChange, multiple }: ChoicesProps<T>) {
+export function Choices<T extends string | number>({ legend, name, options, selected, onChange, multiple, disabled }: ChoicesProps<T>) {
   return (
-    <fieldset>
+    <fieldset disabled={disabled} className="disabled:pointer-events-none disabled:opacity-50">
       <legend className="mb-2 text-sm font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-2">
         {options.map(({ value, label }) => (

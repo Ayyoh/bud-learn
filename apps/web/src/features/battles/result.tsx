@@ -28,9 +28,9 @@ export function Result({ battle: { me, rated, answers }, result }: { battle: Bat
         ) : (
           <p className="mt-4 text-sm text-muted-foreground">This one was for fun, so your MMR stays the same.</p>
         )}
-        {after.index !== before.index && (
+        {after.step !== before.step && (
           <p className="mt-2 rounded-full border px-3 py-1 text-sm font-medium">
-            {after.index > before.index ? "Rank up" : "Rank down"}: {after.rank.name}
+            {after.step > before.step ? "Rank up" : "Rank down"}: {after.name}
           </p>
         )}
         <Button asChild className="mt-6">
@@ -48,7 +48,7 @@ export function Result({ battle: { me, rated, answers }, result }: { battle: Bat
 }
 
 /** Finished questions with the right answer and why it is right. */
-export function Answers({ answers }: { answers: Battle["answers"] }) {
+function Answers({ answers }: { answers: Battle["answers"] }) {
   return (
     <ul className="space-y-3">
       {answers.map(({ prompt, response, correctAnswer, correct, explanation }) => (

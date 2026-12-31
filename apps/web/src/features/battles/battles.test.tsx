@@ -10,7 +10,7 @@ import { routeTree } from "@/routeTree.gen";
 import { signed } from "./labels";
 
 const id = "0b0e7a52-3c0c-4c55-9a0e-6d1f7f7f0001";
-const player = { look: PLAIN_LOOK, pictures: NO_PICTURES, points: 0, marks: [] };
+const player = { look: PLAIN_LOOK, pictures: NO_PICTURES, points: 0, marks: [], answered: false };
 const later = (seconds: number) => new Date(Date.now() + seconds * 1000).toISOString();
 const battle = (changes: Partial<Battle> = {}): Battle => ({
   id,
@@ -18,8 +18,7 @@ const battle = (changes: Partial<Battle> = {}): Battle => ({
   friend: false,
   rated: true,
   now: later(0),
-  startsAt: later(-1),
-  endsAt: later(240),
+  nextAt: later(4),
   me: { ...player, name: "Ana", mmr: 95 },
   opponent: { ...player, name: "Ben", mmr: 120 },
   question: null,
@@ -74,8 +73,11 @@ function open(path: string, strict = false) {
 it("shows the rank, every rank there is, and past battles", async () => {
   open("/battles");
   const rank = await screen.findByRole("region", { name: "Your rank" });
-  expect(rank.textContent).toContain("Explorer");
-  expect(rank.textContent).toContain("60 MMR to Thinker");
+  expect(rank.textContent).toContain("Explorer II");
+  expect(rank.querySelectorAll("[data-gem]")).toHaveLength(2);
+  expect(screen.getAllByText("Ana").length).toBeGreaterThan(0);
+  expect(screen.getByText("Opponent")).toBeTruthy();
+  expect(rank.textContent).toContain("27 MMR to Explorer III");
   expect(rank.textContent).toContain("75%");
   const list = screen.getByRole("heading", { name: "Ranks" }).closest("section") as HTMLElement;
   expect(within(list).getAllByRole("listitem")).toHaveLength(ranks.length);
@@ -89,16 +91,28 @@ it("waits for an opponent and opens the battle, or stops looking", async () => {
   const user = userEvent.setup();
   const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234" });
   const leave = vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
-  vi.spyOn(api, "getBattle").mockResolvedValue(battle({ startsAt: later(4) }));
+  vi.spyOn(api, "getBattle").mockResolvedValue(battle());
   const router = open("/battles");
-  await user.click(await screen.findByRole("radio", { name: "History" }));
+  await screen.findByRole("region", { name: "Your rank" });
   await user.click(screen.getByRole("button", { name: "Battle a friend" }));
+  const window = within(await screen.findByRole("dialog", { name: "Battle a friend" }));
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Find an opponent" }).disabled).toBe(true);
+  await user.click(window.getByRole("radio", { name: "History" }));
+  await user.click(window.getByRole("button", { name: "Get a code" }));
   expect(await screen.findByText("ABC234")).toBeTruthy();
   expect(search.mock.calls[0]?.[0]).toMatchObject({ subject: "history", friend: true });
   await user.click(screen.getByRole("button", { name: "Cancel" }));
-  await user.click(await screen.findByRole("button", { name: "Find an opponent" }));
+  expect(await window.findByRole("button", { name: "Get a code" })).toBeTruthy();
   expect(leave).toHaveBeenCalled();
-  expect(await screen.findByText("Looking for an opponent…")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Close battle a friend" }));
+
+  await user.click(screen.getByRole("radio", { name: "Science" }));
+  await user.click(screen.getByRole("button", { name: "Find an opponent" }));
+  expect(await screen.findByText("Searching…")).toBeTruthy();
+  expect(search.mock.lastCall?.[0]).toMatchObject({ subject: "science", friend: false });
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "Battle a friend" }).disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: "Cancel the search" }));
+  await user.click(await screen.findByRole("button", { name: "Find an opponent" }));
   search.mockResolvedValue({ battleId: id, code: null });
   await waitFor(() => expect(router.state.location.pathname).toBe(`/battles/${id}`), { timeout: 4000 });
   expect(await screen.findByText("Get ready")).toBeTruthy();
@@ -109,7 +123,10 @@ it("keeps the code while waiting, even when React mounts twice, and leaves with 
   vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234" });
   const leave = vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
   const router = open("/battles", true);
-  await user.click(await screen.findByRole("button", { name: "Battle a friend" }));
+  const friend = await screen.findByRole<HTMLButtonElement>("button", { name: "Battle a friend" });
+  await waitFor(() => expect(friend.disabled).toBe(false));
+  await user.click(friend);
+  await user.click(await screen.findByRole("button", { name: "Get a code" }));
   expect(await screen.findByText("ABC234")).toBeTruthy();
   expect(leave).not.toHaveBeenCalled();
   await router.navigate({ to: "/settings" });
@@ -119,7 +136,7 @@ it("keeps the code while waiting, even when React mounts twice, and leaves with 
 it("joins with the code from a link, and says why it can't", async () => {
   const user = userEvent.setup();
   const join = vi.spyOn(api, "joinBattle").mockRejectedValueOnce(new ApiError(404, "not_found", "That code isn't open.")).mockResolvedValue({ battleId: id });
-  vi.spyOn(api, "getBattle").mockResolvedValue(battle({ startsAt: later(4) }));
+  vi.spyOn(api, "getBattle").mockResolvedValue(battle());
   const router = open("/battles?code=xyz789");
   const input = await screen.findByLabelText("Got a code from a friend?");
   await user.click(screen.getByRole("button", { name: "Join" }));
@@ -135,31 +152,41 @@ it("joins with the code from a link, and says why it can't", async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe(`/battles/${id}`));
 });
 
-it("asks a question, teaches from the answer, and ends with the new rank", async () => {
+it("asks both the same question, waits for the other, and ends with the new rank", async () => {
   const user = userEvent.setup();
-  const question = { position: 0, prompt: "What is 2 + 2?", options: ["3", "4"], closesAt: later(20) };
+  const question = { position: 0, prompt: "What is 2 + 2?", options: ["3", "4"], closesAt: later(20), response: null };
   const answered = { prompt: question.prompt, options: question.options, response: "3", correctAnswer: "4", correct: false, explanation: "Two and two make four.", points: 0 };
-  let current = battle();
+  let current = battle({ nextAt: later(0.3) });
   vi.spyOn(api, "getBattle").mockImplementation(async () => ({ ...current, now: later(0) }));
-  const next = vi.spyOn(api, "nextBattleQuestion").mockImplementation(async () => (current = battle({ question })));
-  const answer = vi.spyOn(api, "answerBattle").mockImplementation(async () => (current = battle({ answers: [answered], me: { ...battle().me, marks: [false] } })));
-  const giveUp = vi.spyOn(api, "giveUpBattle").mockImplementation(
-    async () => (current = battle({ answers: [answered], result: { outcome: "win", mmrChange: 11, cutShort: true } })),
-  );
+  const answer = vi
+    .spyOn(api, "answerBattle")
+    .mockImplementation(async () => (current = battle({ nextAt: null, question: { ...question, response: "3" }, me: { ...battle().me, answered: true } })));
+  const giveUp = vi
+    .spyOn(api, "giveUpBattle")
+    .mockImplementation(async () => (current = battle({ nextAt: null, answers: [answered], result: { outcome: "win", mmrChange: 11, cutShort: true } })));
   open(`/battles/${id}`);
+  expect(await screen.findByText("Get ready")).toBeTruthy();
+  current = battle({ nextAt: null, question });
   const heading = await screen.findByRole("heading", { name: "What is 2 + 2?" });
   expect(document.activeElement).toBe(heading);
-  expect(next).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "3" }));
-  expect(await screen.findByText("Not quite")).toBeTruthy();
   expect(answer).toHaveBeenCalledWith(id, { position: 0, response: "3" });
+  // Nothing about the right answer, and no way on, until the other has answered.
+  expect(await screen.findByText("Answer sent. Waiting for Ben…")).toBeTruthy();
+  expect(screen.getByText("Answered")).toBeTruthy();
+  expect(screen.getByRole<HTMLButtonElement>("button", { name: "4" }).disabled).toBe(true);
+  expect(screen.queryByText("Not quite")).toBeNull();
+
+  current = battle({ nextAt: later(3), answers: [answered], me: { ...battle().me, marks: [false] } });
+  expect(await screen.findByText("Not quite", {}, { timeout: 2000 })).toBeTruthy();
   expect(screen.getByText("Two and two make four.")).toBeTruthy();
-  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Next question" }));
+  expect(screen.getByText(/^Next question in [1-3]$/)).toBeTruthy();
+  expect(screen.getByLabelText("Right answer").parentElement?.textContent).toBe("4");
 
   await user.click(screen.getByRole("button", { name: "Give up" }));
   expect(giveUp).not.toHaveBeenCalled();
   await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Give up" }));
   expect(await screen.findByRole("heading", { name: "Victory" })).toBeTruthy();
-  expect(screen.getByText("Rank up: Apprentice")).toBeTruthy();
+  expect(screen.getByText("Rank up: Apprentice I")).toBeTruthy();
   expect(screen.getByText(/^\+11 MMR/).textContent).toContain("now 106");
 });

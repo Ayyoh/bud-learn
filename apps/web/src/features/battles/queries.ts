@@ -5,6 +5,9 @@ import { isNotFound } from "@/lib/errors";
 
 const SEARCH_MS = 1500;
 const BATTLE_MS = 1000;
+/** While only the other player still has to answer. */
+const WAITING_MS = 500;
+const MIN_MS = 50;
 
 export const battlesQuery = queryOptions({
   queryKey: ["battles"],
@@ -22,11 +25,20 @@ export const searchQuery = (search: SearchBattle) =>
     gcTime: 0,
   });
 
+/** How long to wait before asking again. Right when the next question opens, so both players see it at the same time. */
+function untilNews({ now, nextAt, question }: Battle): number {
+  if (nextAt) return Math.min(BATTLE_MS, Math.max(MIN_MS, Date.parse(nextAt) - Date.parse(now) + MIN_MS));
+  return question?.response == null ? BATTLE_MS : WAITING_MS;
+}
+
 export const battleQuery = (id: string) =>
   queryOptions({
     queryKey: ["battle", id],
     queryFn: ({ signal }) => api.getBattle(id, signal),
-    refetchInterval: ({ state }) => (state.data?.result || isNotFound(state.error) ? false : BATTLE_MS),
+    refetchInterval: ({ state: { data, error } }) => {
+      if (data?.result || isNotFound(error)) return false;
+      return data ? untilNews(data) : BATTLE_MS;
+    },
     refetchIntervalInBackground: true,
     retry: (failures, error) => !isNotFound(error) && failures < 3,
   });

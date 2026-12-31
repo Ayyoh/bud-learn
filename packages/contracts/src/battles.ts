@@ -45,10 +45,32 @@ export const ranks = [
 export type Rank = (typeof ranks)[number];
 export type RankKey = Rank["key"];
 
+/** Each rank but the last is split into this many, lowest first. */
+export const divisions = ["I", "II", "III"] as const;
+
+/** The rank and division for an MMR, and what comes after it. */
 export function rankOf(mmr: number) {
   const index = Math.min(ranks.length - 1, Math.floor(Math.max(0, mmr) / RANK_SIZE));
-  const next: Rank | null = ranks[index + 1] ?? null;
-  return { index, rank: ranks[index] ?? ranks[0], next, from: index * RANK_SIZE };
+  const isLast = index === ranks.length - 1;
+  const division = isLast ? 0 : Math.floor(((Math.max(0, mmr) % RANK_SIZE) * divisions.length) / RANK_SIZE);
+  /** Counts divisions from the very first one. */
+  const step = index * divisions.length + division;
+  return {
+    index,
+    rank: ranks[index] ?? ranks[0],
+    step,
+    /** 1 to 3, or null in the last rank. */
+    division: isLast ? null : division + 1,
+    name: stepName(step),
+    from: stepStart(step),
+    next: isLast ? null : { name: stepName(step + 1), from: stepStart(step + 1) },
+  };
+}
+const stepStart = (step: number) => Math.ceil((step * RANK_SIZE) / divisions.length);
+function stepName(step: number): string {
+  const index = Math.floor(step / divisions.length);
+  const name = ranks[index]?.name ?? "";
+  return index === ranks.length - 1 ? name : `${name} ${divisions[step % divisions.length]}`;
 }
 
 const total = z.number().int();
@@ -93,6 +115,8 @@ const battlePlayerSchema = z.object({
   points: total,
   /** Whether each finished question was right, in order. */
   marks: z.array(z.boolean()),
+  /** Whether they have answered the open question. How well shows once both have. */
+  answered: z.boolean(),
 });
 export type BattlePlayer = z.infer<typeof battlePlayerSchema>;
 
@@ -104,17 +128,20 @@ export const battleSchema = z.object({
   rated: z.boolean(),
   /** The server's time, which all others here go by. */
   now: z.iso.datetime(),
-  startsAt: z.iso.datetime(),
-  endsAt: z.iso.datetime(),
+  /** When the next question opens for both. Null while one is open, and at the end. */
+  nextAt: z.iso.datetime().nullable(),
   me: battlePlayerSchema,
   /** Null when their account is gone. */
   opponent: battlePlayerSchema.nullable(),
+  /** The same one for both players at the same time. */
   question: z
     .object({
       position: total,
       prompt: z.string(),
       options: z.array(z.string()),
       closesAt: z.iso.datetime(),
+      /** What the student answered, while the other is still thinking. */
+      response: z.string().nullable(),
     })
     .nullable(),
   /** The student's own finished questions, with what they can learn from them. */

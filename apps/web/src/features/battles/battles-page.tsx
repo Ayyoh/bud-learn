@@ -1,10 +1,7 @@
 import {
-  BATTLE_CODE_LENGTH,
   BATTLE_QUESTIONS,
   type BattleOverview,
   type BattleSubject,
-  battleSubjects,
-  joinBattleSchema,
   MAX_MMR_CHANGE,
   QUESTION_SECONDS,
   RANK_SIZE,
@@ -12,58 +9,75 @@ import {
   rankOf,
   ranks,
 } from "@budlearn/contracts";
-import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
-import { Swords, UserRound } from "lucide-react";
-import { type FormEvent, useState } from "react";
-import { Choices } from "@/components/choices";
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { UserRound } from "lucide-react";
+import { type ComponentProps, useState } from "react";
 import { EmptyNote } from "@/components/empty-note";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { RankEmblem } from "@/features/look";
+import { currentUserQuery } from "@/features/auth";
+import { RankEmblem, useLook, usePictures } from "@/features/look";
 import { PageBud } from "@/features/rewards";
-import { api } from "@/lib/api";
-import { formatMoment, timeZone } from "@/lib/days";
-import { errorMessage } from "@/lib/errors";
+import { formatMoment } from "@/lib/days";
 import { cn } from "@/lib/utils";
+import { FriendBattle } from "./friend-battle";
 import { outcomeNames, signed, subjectIcons, subjectName } from "./labels";
+import { Lobby } from "./lobby";
 import { battlesQuery } from "./queries";
 import { RankCard } from "./rank-card";
-import { Search } from "./search";
+import { SubjectChoices } from "./subject-choices";
 
 /** `code` is from a link a friend sent. */
 export function BattlesPage({ code }: { code: string | undefined }) {
   // What happened in a battle since the last visit has to show.
   const battles = useQuery({ ...battlesQuery, refetchOnMount: "always" });
+  const [isSearching, setSearching] = useState(false);
+  const [withFriend, setWithFriend] = useState(code !== undefined);
+  // One battle at a time, and one way of finding it.
+  const isFree = battles.data !== undefined && battles.data.activeId === null;
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">
-        Battles
-        <PageBud holding="trophy" />
-      </h1>
+      <div className="flex items-start justify-between gap-3">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Battles
+          <PageBud holding="trophy" />
+        </h1>
+        <Button variant="outline" disabled={!isFree || isSearching} onClick={() => setWithFriend(true)}>
+          <UserRound aria-hidden />
+          Battle a friend
+        </Button>
+      </div>
       <p className="mt-2 text-muted-foreground">
-        Answer the same {BATTLE_QUESTIONS} questions as another student. Being right matters most, and being fast helps.
+        Answer the same {BATTLE_QUESTIONS} questions at the same time. Being right counts most, then speed.
       </p>
       {battles.data ? (
-        <Overview overview={battles.data} code={code} />
+        <Overview overview={battles.data} isSearching={isSearching} onSearching={setSearching} canSearch={isFree && !withFriend} />
       ) : battles.isError ? (
         <LoadError message="Couldn't load your battles." onRetry={() => void battles.refetch()} />
       ) : (
         <Loading label="Loading battles…" />
       )}
+      <FriendBattle open={withFriend && isFree} onClose={() => setWithFriend(false)} code={code} />
     </>
   );
 }
 
-function Overview({ overview: { record, activeId, recent }, code }: { overview: BattleOverview; code: string | undefined }) {
+interface OverviewProps extends Pick<ComponentProps<typeof Lobby>, "isSearching" | "onSearching" | "canSearch"> {
+  overview: BattleOverview;
+}
+
+function Overview({ overview: { record, activeId, recent }, isSearching, ...lobby }: OverviewProps) {
+  const { data: user } = useSuspenseQuery(currentUserQuery);
+  const me = { name: user?.name ?? "", look: useLook(), pictures: usePictures(), mmr: record.mmr };
   const current = rankOf(record.mmr);
+  const [subject, setSubject] = useState<BattleSubject>("math");
   return (
     <>
-      <div className="mt-8">
-        <RankCard record={record} />
+      <div className="mt-5 mb-3">
+        <Lobby me={me} subject={subject} isSearching={isSearching && !activeId} {...lobby} />
       </div>
+      <RankCard record={record} />
 
       {activeId ? (
         <section className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-foreground bg-card p-5">
@@ -75,7 +89,9 @@ function Overview({ overview: { record, activeId, recent }, code }: { overview: 
           </Button>
         </section>
       ) : (
-        <Start code={code} />
+        <section aria-label="Subject" className="mt-3 rounded-xl border bg-card p-4">
+          <SubjectChoices name="subject" subject={subject} onChange={setSubject} disabled={isSearching} />
+        </section>
       )}
 
       <section className="mt-12">
@@ -118,7 +134,7 @@ function Overview({ overview: { record, activeId, recent }, code }: { overview: 
 
       <section className="mt-12">
         <h2 className="font-medium">Ranks</h2>
-        <p className="mt-1 mb-3 text-sm text-muted-foreground">A new one every {RANK_SIZE} MMR. After the last, MMR keeps going up without a limit.</p>
+        <p className="mt-1 mb-3 text-sm text-muted-foreground">A new one every {RANK_SIZE} MMR, each with the divisions I, II and III. After Luminary, MMR keeps going up without a limit.</p>
         <ol className="grid grid-cols-2 gap-3 sm:grid-cols-5">
           {ranks.map(({ key, name }, index) => (
             <li
@@ -126,8 +142,11 @@ function Overview({ overview: { record, activeId, recent }, code }: { overview: 
               aria-current={index === current.index ? "true" : undefined}
               className={cn("flex flex-col items-center rounded-xl border bg-card p-3 text-center", index === current.index && "border-foreground")}
             >
-              <RankEmblem mmr={index * RANK_SIZE} className={cn("size-16", index > current.index && "opacity-45 grayscale-60")} />
-              <p className="mt-2 text-sm font-medium">{name}</p>
+              <RankEmblem
+                whole={index !== current.index}
+                mmr={index === current.index ? record.mmr : index * RANK_SIZE}
+                className={cn("size-16", index > current.index && "opacity-45 grayscale-60")} />
+              <p className="mt-2 text-sm font-medium">{index === current.index ? current.name : name}</p>
               <p className="text-xs text-muted-foreground tabular-nums">
                 {index * RANK_SIZE}
                 {index === ranks.length - 1 ? "+" : `–${(index + 1) * RANK_SIZE - 1}`}
@@ -142,7 +161,10 @@ function Overview({ overview: { record, activeId, recent }, code }: { overview: 
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground marker:text-foreground">
           <li>Winning brings 1 to {MAX_MMR_CHANGE} MMR and losing costs as much. Beating a stronger player is worth more.</li>
           <li>MMR never goes below zero, and only battles change it.</li>
-          <li>You have {QUESTION_SECONDS} seconds for each question. Take your time to read the explanation after it.</li>
+          <li>
+            You both get each question at the same moment and have {QUESTION_SECONDS} seconds. The next one opens as soon as you have both
+            answered.
+          </li>
           <li>
             Against the same friend, {RATED_FRIEND_BATTLES} battles in 24 hours count for MMR. After that you can keep playing for fun.
           </li>
@@ -151,85 +173,5 @@ function Overview({ overview: { record, activeId, recent }, code }: { overview: 
         </ul>
       </section>
     </>
-  );
-}
-
-function Start({ code }: { code: string | undefined }) {
-  const navigate = useNavigate();
-  const [subject, setSubject] = useState<BattleSubject>("math");
-  const [searching, setSearching] = useState<{ friend: boolean } | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
-  const join = useMutation({
-    mutationFn: api.joinBattle,
-    onSuccess: ({ battleId }) => battleId && navigate({ to: "/battles/$id", params: { id: battleId } }),
-  });
-
-  if (searching) {
-    return <Search search={{ subject, friend: searching.friend, timeZone: timeZone() }} onStop={() => setSearching(null)} />;
-  }
-
-  function handleJoin(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const parsed = joinBattleSchema.safeParse({ code: new FormData(event.currentTarget).get("code"), timeZone: timeZone() });
-    setProblem(parsed.success ? null : (parsed.error.issues[0]?.message ?? "Check the code."));
-    if (parsed.success) join.mutate(parsed.data);
-  }
-  const error = problem ?? (join.isError && errorMessage(join.error, "Couldn't join. Check your connection and try again."));
-
-  return (
-    <section aria-label="Start a battle" className="mt-3 rounded-xl border bg-card p-5">
-      <Choices
-        legend="Subject"
-        name="subject"
-        options={battleSubjects.map(({ key, name }) => {
-          const Icon = subjectIcons[key];
-          return {
-            value: key,
-            label: (
-              <span className="flex items-center gap-2">
-                <Icon aria-hidden className="size-4" />
-                {name}
-              </span>
-            ),
-          };
-        })}
-        selected={[subject]}
-        onChange={([next]) => next && setSubject(next)}
-      />
-      <div className="mt-5 flex flex-wrap gap-2">
-        <Button onClick={() => setSearching({ friend: false })}>
-          <Swords aria-hidden />
-          Find an opponent
-        </Button>
-        <Button variant="outline" onClick={() => setSearching({ friend: true })}>
-          <UserRound aria-hidden />
-          Battle a friend
-        </Button>
-      </div>
-      <form onSubmit={handleJoin} noValidate className="mt-5 border-t pt-5">
-        <Label htmlFor="battle-code">Got a code from a friend?</Label>
-        <div className="mt-2 flex max-w-xs gap-2">
-          <Input
-            id="battle-code"
-            name="code"
-            defaultValue={code}
-            maxLength={BATTLE_CODE_LENGTH + 2}
-            autoComplete="off"
-            autoCapitalize="characters"
-            spellCheck={false}
-            placeholder="ABC234"
-            aria-invalid={Boolean(error)}
-            aria-describedby="battle-code-error"
-            className="font-mono tracking-widest uppercase placeholder:text-muted-foreground/60"
-          />
-          <Button type="submit" variant="outline" disabled={join.isPending}>
-            {join.isPending ? "Joining…" : "Join"}
-          </Button>
-        </div>
-        <p id="battle-code-error" role="alert" className="mt-2 text-sm text-destructive empty:hidden">
-          {error}
-        </p>
-      </form>
-    </section>
   );
 }

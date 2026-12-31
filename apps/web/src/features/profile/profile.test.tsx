@@ -78,7 +78,7 @@ it("shows the profile, pins achievements, and shows it as someone else sees it",
   const highlights = await screen.findByLabelText("Highlights");
   expect(highlights.textContent).toContain("Biology");
   expect(highlights.textContent).toContain("9 days");
-  expect(screen.getByText("Explorer").parentElement?.textContent).toBe("Explorer 240 MMR");
+  expect(screen.getByText("Explorer II").parentElement?.textContent).toBe("Explorer II 240 MMR");
   expect(screen.getByText("50 of 300 XP")).toBeTruthy();
   expect(await screen.findByRole("heading", { name: "Your library" })).toBeTruthy();
   const calendar = screen.getByRole("group", { name: /Days studied/ });
@@ -99,7 +99,7 @@ it("shows the profile, pins achievements, and shows it as someone else sees it",
   await user.click(screen.getByRole("link", { name: "Anyone else" }));
   await waitFor(() => expect(screen.queryByRole("heading", { name: "Achievements" })).toBeNull());
   expect(screen.getByLabelText("Highlights").textContent).toBe("Total XP350");
-  expect(screen.queryByText("Explorer")).toBeNull();
+  expect(screen.queryByText("Explorer II")).toBeNull();
   for (const name of ["Activity", "Strongest subjects", "Quizzes and flashcards", "Your library"]) {
     expect(screen.queryByRole("heading", { name })).toBeNull();
   }

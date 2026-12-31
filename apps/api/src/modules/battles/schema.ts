@@ -48,7 +48,6 @@ export const battle = pgTable("battle", {
   questionIds: jsonb("question_ids").$type<string[]>().notNull(),
   createdAt: moment("created_at").notNull(),
   startsAt: moment("starts_at").notNull(),
-  endsAt: moment("ends_at").notNull(),
   finishedAt: moment("finished_at"),
   cutShort: boolean("cut_short").notNull().default(false),
 });
@@ -71,7 +70,7 @@ export const battlePlayer = pgTable(
   (table) => [primaryKey({ columns: [table.battleId, table.userId] }), index("battle_player_user_idx").on(table.userId)],
 );
 
-/** Added when the question is shown, which starts its clock, and completed by the answer or when time runs out. */
+/** Added for both players when a question opens, which starts its clock, and completed by the answer or when time runs out. */
 export const battleAnswer = pgTable(
   "battle_answer",
   {
