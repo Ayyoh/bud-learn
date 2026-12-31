@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
+import { PageBud } from "@/features/rewards";
 import { formatDay, localToday } from "@/lib/days";
 import { Calendar } from "./calendar";
 import { DayPanel } from "./day-panel";
@@ -48,7 +49,10 @@ export function PlannerPage() {
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Planner</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Planner
+            <PageBud holding="calendar" />
+          </h1>
           <p id="calendar-help" className="mt-2 text-muted-foreground">
             {picking
               ? "Drag mode: drag across the days you want, then plan them below."

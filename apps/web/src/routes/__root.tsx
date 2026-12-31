@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, Link, Outlet, useRouter } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { Bud } from "@/features/look";
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   component: Outlet,
@@ -32,6 +33,7 @@ function Message({ title, description, children }: { title: string; description:
   return (
     <main className="grid min-h-dvh place-items-center p-6 text-center">
       <div>
+        <Bud level={1} mood="sleepy" className="mx-auto mb-4 h-24" />
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="mt-2 mb-6 text-muted-foreground">{description}</p>
         {children}

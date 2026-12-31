@@ -6,6 +6,7 @@ import { useState } from "react";
 import { LoadError, Loading } from "@/components/query-state";
 import { SortableList } from "@/components/sortable-list";
 import { Button } from "@/components/ui/button";
+import { PageBud } from "@/features/rewards";
 import { api } from "@/lib/api";
 import { useListOrder } from "@/lib/use-list-order";
 import { cn } from "@/lib/utils";
@@ -22,7 +23,10 @@ export function SubjectsPage() {
   const colors = subjectColors(subjects ?? []);
   return (
     <>
-      <h1 className="text-2xl font-semibold tracking-tight">Subjects</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Subjects
+        <PageBud holding="book" />
+      </h1>
       <p className="mt-2 text-muted-foreground">The tutor adds subjects here as you chat. You can also add your own.</p>
       {subjects ? (
         <div className="mt-8">

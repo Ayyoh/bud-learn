@@ -4,6 +4,7 @@ import { SquarePen } from "lucide-react";
 import { EmptyNote } from "@/components/empty-note";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
+import { PageBud } from "@/features/rewards";
 import { formatMoment } from "@/lib/days";
 import { conversationsQuery } from "./queries";
 
@@ -13,7 +14,10 @@ export function ChatsPage() {
   return (
     <>
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Recent chats</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Recent chats
+          <PageBud holding="bubble" />
+        </h1>
         <Button asChild variant="outline">
           <Link to="/tutor">
             <SquarePen aria-hidden />

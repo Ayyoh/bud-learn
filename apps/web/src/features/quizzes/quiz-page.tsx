@@ -7,6 +7,7 @@ import { ConfirmDelete } from "@/components/confirm-delete";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Unavailable } from "@/components/unavailable";
+import { PageBud } from "@/features/rewards";
 import { difficultyLabels, SetProgress } from "@/features/study";
 import { api } from "@/lib/api";
 import { isNotFound } from "@/lib/errors";
@@ -43,7 +44,10 @@ export function QuizPage({ id }: { id: string }) {
         </Link>
       </Button>
       <div className="mt-3 flex items-start justify-between gap-3">
-        <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{quiz.title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
+          {quiz.title}
+          <PageBud small holding="pencil" />
+        </h1>
         <ConfirmDelete
           title="Delete this quiz?"
           description="Its questions and your results will be removed for good, and no longer count toward your topics to work on."

@@ -29,6 +29,7 @@
   --xp: oklch(0.54 0.21 292);
   --streak: oklch(0.63 0.2 42);
   --coin: oklch(0.64 0.14 75);
+  --freeze: oklch(0.6 0.13 235);
 }
 
 .dark {
@@ -54,6 +55,7 @@
   --xp: oklch(0.72 0.16 292);
   --streak: oklch(0.74 0.17 50);
   --coin: oklch(0.82 0.15 85);
+  --freeze: oklch(0.77 0.12 230);
 }
 
 @theme inline {
@@ -83,6 +85,7 @@
   --color-xp: var(--xp);
   --color-streak: var(--streak);
   --color-coin: var(--coin);
+  --color-freeze: var(--freeze);
 }
 
 @layer base {
@@ -201,6 +204,33 @@
     to {
       transform: translate(var(--fly-x), var(--fly-y)) rotate(540deg);
       opacity: 0;
+    }
+  }
+}
+
+/* Bud: breathing, blinking, and hopping when something is earned. */
+@theme {
+  --animate-breathe: breathe 3.6s ease-in-out infinite;
+  --animate-blink: blink 4.5s linear infinite;
+  --animate-hop: hop 0.55s ease-in-out infinite;
+  @keyframes breathe {
+    50% {
+      transform: scale(1.015, 0.975);
+    }
+  }
+  @keyframes blink {
+    0%,
+    95%,
+    100% {
+      transform: scaleY(1);
+    }
+    97.5% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes hop {
+    50% {
+      transform: translateY(-9px);
     }
   }
 }

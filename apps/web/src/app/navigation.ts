@@ -11,6 +11,7 @@ import {
   ListChecks,
   MessageCircle,
   Presentation,
+  Swords,
 } from "lucide-react";
 
 /** The sidebar, top to bottom. A new page needs only a line here. */
@@ -26,6 +27,7 @@ export const navigation = [
       { to: "/flashcards", label: "Flashcards", icon: Layers },
     ],
   },
+  { to: "/battles", label: "Battles", icon: Swords },
   { to: "/subjects", label: "Subjects", icon: BookOpen },
   { to: "/planner", label: "Planner", icon: CalendarCheck },
   { to: "/progress", label: "Progress", icon: ChartNoAxesColumn },

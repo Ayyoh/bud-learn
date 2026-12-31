@@ -1,5 +1,5 @@
 import type { AchievementKey } from "@budlearn/contracts";
-import { date, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { date, index, integer, pgTable, primaryKey, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { ownerId } from "../../infra/db/owner.ts";
 
 // None of this points at the quizzes, cards or steps behind it, so deleting those never takes a reward back.
@@ -38,7 +38,22 @@ export const rewardClaim = pgTable(
 export const wallet = pgTable("wallet", {
   userId: ownerId().primaryKey(),
   coins: integer("coins").notNull(),
+  /** All coins ever earned, spent or not. */
+  earned: counter("earned"),
 });
+
+/** Each covers one missed day. */
+export const streakFreeze = pgTable(
+  "streak_freeze",
+  {
+    id: uuid("id").primaryKey(),
+    userId: ownerId(),
+    /** It can't cover a day before this, so a streak that is already lost can't be bought back. */
+    boughtOn: date("bought_on", { mode: "string" }).notNull(),
+    usedOn: date("used_on", { mode: "string" }),
+  },
+  (table) => [index("streak_freeze_user_idx").on(table.userId)],
+);
 
 export const unlockedAchievement = pgTable(
   "unlocked_achievement",

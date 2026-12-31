@@ -1,0 +1,162 @@
+import { levelOf, type ProfileCard, rankOf } from "@budlearn/contracts";
+import { Camera, Coins, Flame, GraduationCap, ListChecks, type LucideIcon, Sparkles, Swords, Trophy } from "lucide-react";
+import { EmptyNote } from "@/components/empty-note";
+import { ScoreBar } from "@/components/score-bar";
+import { StatTiles } from "@/components/stat-tiles";
+import { Avatar, Banner, Bud, RankEmblem } from "@/features/look";
+import { PictureButton } from "@/features/pictures";
+import { Meter } from "@/features/rewards";
+import { plural } from "@/lib/text";
+import { cn } from "@/lib/utils";
+import { ActivityCalendar } from "./activity-calendar";
+import { PinnedAchievements } from "./pinned-achievements";
+import { Section } from "./section";
+
+const SUBJECTS_SHOWN = 5;
+
+/** A dash, not zero, when there is nothing to work a score out from. */
+const percent = (value: number | null) => (value === null ? "–" : `${value}%`);
+
+/** A student's profile. Parts the visitor may not see arrive as null and leave no trace. */
+export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) {
+  const { streak, achievements, subjects, results } = card;
+  return (
+    <>
+      <Header card={card} own={own} />
+      <Highlights card={card} />
+      {achievements && <PinnedAchievements {...achievements} own={own} />}
+      {subjects && (own || subjects.length > 0) && (
+        <Section title="Strongest subjects">
+          {subjects.length > 0 ? (
+            <ul className="divide-y rounded-xl border bg-card">
+              {subjects.slice(0, SUBJECTS_SHOWN).map(({ name, score }) => (
+                <li key={name} className="grid grid-cols-2 items-center gap-4 px-4 py-3">
+                  <span className="truncate text-sm font-medium">{name}</span>
+                  <ScoreBar score={score} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyNote>Subjects show here after about 8 quiz answers in one of them.</EmptyNote>
+          )}
+        </Section>
+      )}
+      {streak && (
+        <Section title="Activity">
+          <ActivityCalendar days={streak.days} />
+        </Section>
+      )}
+      {results && (
+        <Section title="Quizzes and flashcards">
+          <StatTiles
+            label="Quizzes and flashcards"
+            tiles={[
+              ["Average score", percent(results.averageScore)],
+              ["Best score", percent(results.bestScore)],
+              ["Cards remembered", percent(results.rememberedPercent)],
+              ["Cards known", results.cardsKnown.toLocaleString()],
+            ]}
+          />
+        </Section>
+      )}
+    </>
+  );
+}
+
+function Header({ card: { name, joinedAt, look, pictures, level: shownLevel, battles }, own }: { card: ProfileCard; own: boolean }) {
+  const progress = shownLevel && levelOf(shownLevel.xp);
+  return (
+    <header className="relative overflow-hidden rounded-2xl border bg-card">
+      <Banner banner={look.banner} picture={pictures.banner} className="h-32 sm:h-44" />
+      {own && (
+        <PictureButton kind="banner" variant="outline" size="sm" className="absolute top-3 right-3">
+          <Camera aria-hidden />
+          Change banner
+        </PictureButton>
+      )}
+      <div className="px-4 pb-5 sm:px-6">
+        <div className="relative -mt-12 w-fit sm:-mt-14">
+          <Avatar
+            name={name}
+            border={look.border}
+            picture={pictures.avatar}
+            className="size-24 text-3xl ring-4 ring-card sm:size-28"
+          />
+          {own && (
+            <PictureButton
+              kind="avatar"
+              variant="outline"
+              size="icon-sm"
+              aria-label="Change profile picture"
+              title="Change profile picture"
+              className="absolute right-0 bottom-0 rounded-full dark:bg-background dark:hover:bg-accent"
+            />
+          )}
+        </div>
+        <div className="mt-3 pr-28 sm:pr-36">
+          <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">{name}</h1>
+          <p className="text-sm text-muted-foreground">
+            Joined {new Date(joinedAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+          </p>
+          {battles && (
+            <p className="mt-2 flex items-center gap-2 text-sm">
+              <RankEmblem mmr={battles.mmr} className="size-9" />
+              <span>
+                <span className="font-medium">{rankOf(battles.mmr).name}</span>{" "}
+                <span className="text-muted-foreground tabular-nums">{battles.mmr.toLocaleString()} MMR</span>
+              </span>
+            </p>
+          )}
+        </div>
+        {progress && (
+          <div className="mt-4 max-w-sm pr-28 sm:pr-0">
+            <p className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
+              <span className="font-medium">Level {progress.level}</span>
+              <span className="text-xs text-muted-foreground tabular-nums">
+                {progress.earned.toLocaleString()} of {progress.needed.toLocaleString()} XP
+              </span>
+            </p>
+            <Meter value={progress.earned} max={progress.needed} />
+          </div>
+        )}
+      </div>
+      {/* How Bud has grown would give a hidden level away. */}
+      <Bud level={progress?.level ?? 1} mood="happy" outfits={look.outfits} className="absolute right-4 bottom-3 h-28 sm:right-8 sm:h-36" />
+    </header>
+  );
+}
+
+interface Highlight {
+  label: string;
+  value: string;
+  icon: LucideIcon;
+  className?: string;
+}
+
+function Highlights({ card: { level, streak, subjects, results, battles, coins } }: { card: ProfileCard }) {
+  const best = subjects?.[0];
+  const highlights: (Highlight | null)[] = [
+    streak && { label: "Current streak", value: plural(streak.current, "day"), icon: Flame, className: "text-streak" },
+    streak && { label: "Longest streak", value: plural(streak.best, "day"), icon: Trophy, className: "text-coin" },
+    best ? { label: "Best subject", value: best.name, icon: GraduationCap, className: "text-xp" } : null,
+    results && { label: "Quizzes finished", value: results.quizzesTaken.toLocaleString(), icon: ListChecks },
+    battles && { label: "Battles won", value: battles.wins.toLocaleString(), icon: Swords },
+    level && { label: "Total XP", value: level.xp.toLocaleString(), icon: Sparkles, className: "text-xp" },
+    coins === null ? null : { label: "Coins", value: coins.toLocaleString(), icon: Coins, className: "text-coin" },
+  ];
+  const shown = highlights.filter((highlight) => highlight !== null);
+  if (shown.length === 0) return null;
+  return (
+    <dl aria-label="Highlights" className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {shown.map(({ label, value, icon: Icon, className }) => (
+        <div key={label} className="flex items-center gap-3 rounded-xl border bg-card p-4">
+          <Icon aria-hidden className={cn("size-5 shrink-0", className ?? "text-muted-foreground")} />
+          <div className="flex min-w-0 flex-col-reverse">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="font-semibold wrap-anywhere tabular-nums">{value}</dd>
+          </div>
+        </div>
+      ))}
+    </dl>
+  );
+}

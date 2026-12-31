@@ -8,6 +8,7 @@ import { liftedRow, rowLink, rowList } from "@/components/list-row";
 import { LoadError, Loading } from "@/components/query-state";
 import { SortableList } from "@/components/sortable-list";
 import { Button } from "@/components/ui/button";
+import { PageBud } from "@/features/rewards";
 import { CreateWindow, isStudySearch, SetRowText, type StudySearch } from "@/features/study";
 import { useListOrder } from "@/lib/use-list-order";
 import { DeckForm } from "./deck-form";
@@ -32,7 +33,10 @@ export function FlashcardsPage({ search }: { search: StudySearch }) {
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Flashcards</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Flashcards
+            <PageBud holding="cards" />
+          </h1>
           <p className="mt-2 text-muted-foreground">Go over any deck as often as you like.</p>
         </div>
         <div className="flex flex-wrap gap-2">

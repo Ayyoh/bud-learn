@@ -8,6 +8,7 @@ import { liftedRow, rowLink, rowList } from "@/components/list-row";
 import { LoadError, Loading } from "@/components/query-state";
 import { SortableList } from "@/components/sortable-list";
 import { Button } from "@/components/ui/button";
+import { PageBud } from "@/features/rewards";
 import { CreateWindow, difficultyLabels, focusOn, isStudySearch, SetRowText, type StudySearch } from "@/features/study";
 import { useListOrder } from "@/lib/use-list-order";
 import { questionsLabel } from "./labels";
@@ -32,7 +33,10 @@ export function QuizzesPage({ search }: { search: StudySearch }) {
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Quizzes</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">
+            Quizzes
+            <PageBud holding="pencil" />
+          </h1>
           <p className="mt-2 text-muted-foreground">Find out what you know, and what to go over again.</p>
         </div>
         <Button onClick={() => setOpened(true)}>

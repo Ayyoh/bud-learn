@@ -6,6 +6,7 @@ import { Markdown } from "@/components/markdown/markdown";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Unavailable } from "@/components/unavailable";
+import { PageBud } from "@/features/rewards";
 import { focusOn, OriginNote } from "@/features/study";
 import { isNotFound } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ export function ResultsPage({ id }: { id: string }) {
       <h1 className="mt-3 text-4xl font-semibold tracking-tight tabular-nums">
         <span className="sr-only">Your score: </span>
         {score}%
+        <PageBud small holding="pencil" />
       </h1>
       <p className="mt-2 text-muted-foreground">
         {correct} of {answers.length} fully correct

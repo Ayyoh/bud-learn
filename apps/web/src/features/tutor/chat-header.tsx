@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { FileText, SquarePen, Trash2 } from "lucide-react";
 import { ConfirmDelete } from "@/components/confirm-delete";
 import { Button } from "@/components/ui/button";
+import { PageBud } from "@/features/rewards";
 import { api } from "@/lib/api";
 import { conversationQuery, conversationsQuery } from "./queries";
 
@@ -22,7 +23,10 @@ export function ChatHeader({ conversationId, disabled }: { conversationId: strin
   return (
     <header className="mb-8 border-b pb-4">
       <div className="flex items-start gap-1">
-        <h1 className="mr-auto pt-1.5 font-medium wrap-anywhere">{conversation.title}</h1>
+        <h1 className="mr-auto pt-1.5 font-medium wrap-anywhere">
+          {conversation.title}
+          <PageBud small holding="bubble" />
+        </h1>
         <Button asChild variant="ghost" size="icon">
           <Link to="/tutor" aria-label="New chat">
             <SquarePen aria-hidden />

@@ -1,5 +1,20 @@
 import { type Achievement, GOOD_SCORE, type Quest, SCORE_MIN_QUESTIONS } from "@budlearn/contracts";
-import { Brain, CalendarCheck, Flame, Layers, ListChecks, type LucideIcon, Star, Target } from "lucide-react";
+import {
+  Brain,
+  CalendarCheck,
+  CircleUserRound,
+  Flame,
+  Image,
+  Layers,
+  ListChecks,
+  type LucideIcon,
+  Shirt,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Target,
+  Vault,
+} from "lucide-react";
 import { plural } from "@/lib/text";
 
 export function questLabel({ metric, target }: Pick<Quest, "metric" | "target">): string {
@@ -37,4 +52,10 @@ export const achievementIcons: Record<Achievement["metric"], LucideIcon> = {
   tasks: CalendarCheck,
   streak: Flame,
   level: Star,
+  xp: Sparkles,
+  coins: Vault,
+  items: ShoppingBag,
+  outfits: Shirt,
+  borders: CircleUserRound,
+  banners: Image,
 };

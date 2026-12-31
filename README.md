@@ -106,7 +106,41 @@ Website:
 - Each question and card counts once a day, and a planner step once ever. `study_day` holds one row per student per day,
   and levels and streaks are added up from it, so deleting a quiz or deck never takes rewards back.
 - A day starts and ends where the student is, so requests that earn rewards carry their time zone.
-- Only the reward colors (`--xp`, `--streak`, `--coin`) break the black, white and gray palette.
+- Only the reward colors (`--xp`, `--streak`, `--coin`, `--freeze`), Bud and what the shop sells break the black, white
+  and gray palette.
+- A streak freeze is used by itself, the next time the student visits after a missed day. It covers all the days missed
+  or none of them, and never a day before it was bought.
+
+## Bud, the shop and profiles
+
+- `modules/shop` sells borders, banners and outfits for Bud. The items and prices are in `packages/contracts/src/shop.ts`,
+  and `apps/web/src/features/look` draws them. A new item needs a line in the first and a drawing in the second; types
+  fail until both are there. Bud can wear all outfits at once: they are drawn in the order of that file, and hats stack.
+- Buying takes the coins and hands over the item in one transaction, under the student's lock, so coins never go below
+  zero and nothing is paid for twice. Anything else that costs coins calls `rewards.spend` the same way.
+- `modules/pictures` keeps the student's own profile picture and banner in file storage. The server crops each to a small
+  WebP, which also drops hidden details such as where a photo was taken. Anyone signed in can open one by its id.
+- Achievements for collecting are checked right after buying. Those for coins count all coins ever earned, so spending
+  never sets them back.
+- Bud grows with the student's level and has a mood that comes from their real streak.
+- Bud is on every page. A new page puts `<PageBud holding="…" />` inside its `h1`, and what Bud can hold is drawn in
+  `features/look/holdings.tsx`.
+- `modules/showcase` puts a student's profile together for whoever is looking: them, a friend or anyone else. What the
+  student hides is left out on the server. Email, documents, chats and weak topics are never part of it.
+- `modules/profile` is something else: what the student tells the tutor about themselves.
+
+## Battles and ranks
+
+- `modules/battles` runs one-on-one quiz battles. The rules and ranks are in `packages/contracts/src/battles.ts`, and
+  `features/look/rank-emblem.tsx` draws the ranks. Only battles change MMR; XP and levels are separate.
+- Both players get the same question at the same moment. The next one opens three seconds after both have answered or run out
+  of time. `advance` in `service.ts` works that out from the times stored, and the server keeps right answers to itself until
+  both are done.
+- Pages ask how the battle stands every second. That also shows the student is still there: `settle` in `service.ts` ends a
+  battle when its time is up or someone has left, whenever either player or the Battles page asks.
+- Finding an opponent takes one request at a time, so nobody ends up in two battles.
+- Questions come from a bank everyone shares. It starts with those in `starter.ts`. When a subject is played, the worker adds
+  some: one model writes them, another judges every choice, and only those with exactly one right choice are kept.
 
 ## The tutor
 

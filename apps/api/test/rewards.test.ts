@@ -17,7 +17,7 @@ afterAll(close);
 
 const timeZone = "Asia/Manila";
 const today = () => dayIn(timeZone)(new Date());
-const service = createRewardService(createRewardRepository(db));
+const service = createRewardService(db, createRewardRepository(db));
 const getRewards = async (as: Student) =>
   rewardsSchema.parse(await (await as("GET", `/api/rewards?timeZone=${timeZone}`)).json());
 async function idOf(email: string) {
@@ -177,10 +177,10 @@ it("counts the day where the student is, and unlocks streaks", async () => {
 
 it("works out streaks, levels and quests", () => {
   const days = ["2026-02-26", "2026-02-27", "2026-02-28", "2026-03-01", "2026-03-04"];
-  expect(streakOf(days, "2026-03-04")).toEqual({ current: 1, best: 4 });
-  expect(streakOf(days, "2026-03-05")).toEqual({ current: 1, best: 4 });
-  expect(streakOf(days, "2026-03-06")).toEqual({ current: 0, best: 4 });
-  expect(streakOf([], "2026-03-06")).toEqual({ current: 0, best: 0 });
+  expect(streakOf(days, [], "2026-03-04")).toEqual({ current: 1, best: 4 });
+  expect(streakOf(days, [], "2026-03-05")).toEqual({ current: 1, best: 4 });
+  expect(streakOf(days, [], "2026-03-06")).toEqual({ current: 0, best: 4 });
+  expect(streakOf([], [], "2026-03-06")).toEqual({ current: 0, best: 0 });
 
   expect([0, 99, 100, 299, 300, 600].map((xp) => levelOf(xp).level)).toEqual([1, 1, 2, 2, 3, 4]);
   expect(levelOf(150)).toEqual({ level: 2, earned: 50, needed: 200 });

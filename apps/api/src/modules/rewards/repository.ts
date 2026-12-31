@@ -1,7 +1,7 @@
 import { type AchievementKey, DAILY_GOAL_XP } from "@budlearn/contracts";
-import { and, asc, eq, gte, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../../infra/db/client.ts";
-import { rewardClaim, studyDay, unlockedAchievement, wallet } from "../../infra/db/schema.ts";
+import { ownedItem, rewardClaim, streakFreeze, studyDay, unlockedAchievement, wallet } from "../../infra/db/schema.ts";
 
 type Counter = "quizzes" | "goodQuizzes" | "perfectQuizzes" | "rightAnswers" | "cards" | "tasks";
 export type Tally = Record<Counter | "xp", number>;
@@ -73,9 +73,45 @@ export function createRewardRepository(db: Database) {
       return rows.map(({ date }) => date);
     },
 
-    async coins(userId: string): Promise<number> {
-      const [row] = await db.select({ coins: wallet.coins }).from(wallet).where(eq(wallet.userId, userId));
+    /** Days since then on which something was earned, oldest first. */
+    earnedDays: (userId: string, since: string) =>
+      db
+        .select({ date: studyDay.date, xp: studyDay.xp })
+        .from(studyDay)
+        .where(and(eq(studyDay.userId, userId), gte(studyDay.date, since), gt(studyDay.xp, 0)))
+        .orderBy(asc(studyDay.date)),
+
+    /** Used and unused, in the order they were bought. */
+    freezes: (userId: string, from: Reader = db) =>
+      from
+        .select({ id: streakFreeze.id, boughtOn: streakFreeze.boughtOn, usedOn: streakFreeze.usedOn })
+        .from(streakFreeze)
+        .where(eq(streakFreeze.userId, userId))
+        .orderBy(asc(streakFreeze.boughtOn), asc(streakFreeze.id)),
+
+    async addFreeze(tx: Transaction, userId: string, id: string, boughtOn: string): Promise<void> {
+      await tx.insert(streakFreeze).values({ id, userId, boughtOn });
+    },
+
+    async useFreeze(tx: Transaction, id: string, usedOn: string): Promise<void> {
+      await tx.update(streakFreeze).set({ usedOn }).where(eq(streakFreeze.id, id));
+    },
+
+    async coins(userId: string, from: Reader = db): Promise<number> {
+      const [row] = await from.select({ coins: wallet.coins }).from(wallet).where(eq(wallet.userId, userId));
       return row?.coins ?? 0;
+    },
+
+    /** All coins ever earned, spent or not. */
+    async coinsEarned(userId: string, from: Reader = db): Promise<number> {
+      const [row] = await from.select({ earned: wallet.earned }).from(wallet).where(eq(wallet.userId, userId));
+      return row?.earned ?? 0;
+    },
+
+    /** What the student bought to wear. */
+    async items(userId: string, from: Reader = db): Promise<Set<string>> {
+      const rows = await from.select({ item: ownedItem.item }).from(ownedItem).where(eq(ownedItem.userId, userId));
+      return new Set(rows.map(({ item }) => item));
     },
 
     unlocked: (userId: string) =>
@@ -120,8 +156,15 @@ export function createRewardRepository(db: Database) {
     async addCoins(tx: Transaction, userId: string, coins: number): Promise<void> {
       await tx
         .insert(wallet)
-        .values({ userId, coins })
-        .onConflictDoUpdate({ target: wallet.userId, set: { coins: sql`${wallet.coins} + ${coins}` } });
+        .values({ userId, coins, earned: coins })
+        .onConflictDoUpdate({
+          target: wallet.userId,
+          set: { coins: sql`${wallet.coins} + ${coins}`, earned: sql`${wallet.earned} + ${coins}` },
+        });
+    },
+
+    async takeCoins(tx: Transaction, userId: string, coins: number): Promise<void> {
+      await tx.update(wallet).set({ coins: sql`${wallet.coins} - ${coins}` }).where(eq(wallet.userId, userId));
     },
   };
 }
