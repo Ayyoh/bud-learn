@@ -45,11 +45,25 @@ export const SEARCH_MAX = 40;
 /** Whether the student shows up among random people and in searches. Their exact username always finds them. */
 export const listedSchema = z.object({ listed: z.boolean() });
 
+/** Whether friends can see that the student is online. */
+export const showOnlineSchema = z.object({ showOnline: z.boolean() });
+/** How often someone who has BudLearn in view says so, and how long after the last time they still count as online. */
+export const ONLINE_SIGN_MS = 30_000;
+export const ONLINE_FOR_MS = 75_000;
+
+export const friendSchema = personSchema.extend({
+  /** Never for those who don't show it. */
+  online: z.boolean(),
+});
+export type Friend = z.infer<typeof friendSchema>;
+
 export const friendsSchema = z.object({
   /** The student's own. */
   username: z.string(),
   listed: z.boolean(),
-  friends: z.array(personSchema),
+  showOnline: z.boolean(),
+  /** Those who are online first. */
+  friends: z.array(friendSchema),
   /** Requests waiting for the student, and those waiting for others. */
   received: z.array(personSchema),
   sent: z.array(personSchema),

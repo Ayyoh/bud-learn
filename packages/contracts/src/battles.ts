@@ -174,6 +174,8 @@ export const battleSchema = z.object({
       cutShort: z.boolean(),
     })
     .nullable(),
+  /** The username of the opponent, once it is over and when they are a friend who can be challenged again. */
+  rematch: z.string().nullable(),
 });
 export type Battle = z.infer<typeof battleSchema>;
 

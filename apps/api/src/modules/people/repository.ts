@@ -1,11 +1,18 @@
 import type { Person } from "@budlearn/contracts";
-import { and, desc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "../../infra/db/client.ts";
 import { picture, studentLook, user, username } from "../../infra/db/schema.ts";
 
 /** How alike a search and a name must be, from 0 to 1. Finds Freddy for Freddie, but not Fred for Frida. */
 const ALIKE = 0.4;
+
+/** What a student decides about how others find them. */
+export interface OwnUsername {
+  username: string;
+  listed: boolean;
+  showOnline: boolean;
+}
 
 const bannerPicture = alias(picture, "banner_picture");
 
@@ -31,9 +38,9 @@ export function createPeopleRepository(db: Database) {
       .leftJoin(bannerPicture, and(eq(bannerPicture.userId, user.id), eq(bannerPicture.kind, "banner")));
 
   return {
-    async own(userId: string): Promise<{ username: string; listed: boolean } | null> {
+    async own(userId: string): Promise<OwnUsername | null> {
       const [row] = await db
-        .select({ username: username.username, listed: username.listed })
+        .select({ username: username.username, listed: username.listed, showOnline: username.showOnline })
         .from(username)
         .where(eq(username.userId, userId));
       return row ?? null;
@@ -51,6 +58,30 @@ export function createPeopleRepository(db: Database) {
 
     async setListed(userId: string, listed: boolean): Promise<void> {
       await db.update(username).set({ listed }).where(eq(username.userId, userId));
+    },
+
+    /** Whoever stops showing it is offline to others right away. */
+    async setShowOnline(userId: string, showOnline: boolean): Promise<void> {
+      await db
+        .update(username)
+        .set({ showOnline, ...(!showOnline && { onlineAt: null }) })
+        .where(eq(username.userId, userId));
+    },
+
+    async sayOnline(userId: string, at: Date): Promise<void> {
+      await db
+        .update(username)
+        .set({ onlineAt: at })
+        .where(and(eq(username.userId, userId), eq(username.showOnline, true)));
+    },
+
+    /** Those of these students who gave a sign after this moment. */
+    async onlineSince(userIds: string[], since: Date): Promise<Set<string>> {
+      const rows = await db
+        .select({ userId: username.userId })
+        .from(username)
+        .where(and(inArray(username.userId, userIds), gt(username.onlineAt, since)));
+      return new Set(rows.map(({ userId }) => userId));
     },
 
     /** People picked at random. */

@@ -20,11 +20,12 @@ export function createNotificationRepository(db: Database) {
         .orderBy(desc(notification.createdAt), desc(notification.id))
         .limit(SHOWN),
 
-    async markRead(userId: string): Promise<void> {
+    /** One of them, or all. */
+    async markRead(userId: string, id?: string): Promise<void> {
       await db
         .update(notification)
         .set({ readAt: new Date() })
-        .where(and(eq(notification.userId, userId), isNull(notification.readAt)));
+        .where(and(eq(notification.userId, userId), isNull(notification.readAt), id ? eq(notification.id, id) : undefined));
     },
 
     async add(tx: Transaction, row: typeof notification.$inferInsert): Promise<void> {

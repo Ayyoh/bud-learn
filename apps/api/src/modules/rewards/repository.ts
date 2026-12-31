@@ -1,5 +1,5 @@
 import { type AchievementKey, DAILY_GOAL_XP } from "@budlearn/contracts";
-import { and, asc, eq, gt, gte, ne, sql } from "drizzle-orm";
+import { and, asc, between, eq, gt, gte, inArray, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../../infra/db/client.ts";
 import { ownedItem, rewardClaim, streakFreeze, studyDay, unlockedAchievement, wallet } from "../../infra/db/schema.ts";
 
@@ -80,6 +80,16 @@ export function createRewardRepository(db: Database) {
         .from(studyDay)
         .where(and(eq(studyDay.userId, userId), gte(studyDay.date, since), gt(studyDay.xp, 0)))
         .orderBy(asc(studyDay.date)),
+
+    /** The XP each of these students earned from one day to another, both included. Those without any are left out. */
+    async earnedBetween(userIds: string[], start: string, end: string): Promise<Map<string, number>> {
+      const rows = await db
+        .select({ userId: studyDay.userId, xp: totalOf(studyDay.xp) })
+        .from(studyDay)
+        .where(and(inArray(studyDay.userId, userIds), between(studyDay.date, start, end)))
+        .groupBy(studyDay.userId);
+      return new Map(rows.map(({ userId, xp }) => [userId, xp]));
+    },
 
     /** Used and unused, in the order they were bought. */
     freezes: (userId: string, from: Reader = db) =>

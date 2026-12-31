@@ -11,6 +11,9 @@ export function addDays(day: string, count: number): string {
 /** 0 is Sunday. */
 export const weekdayOf = (day: string) => startOf(day).getUTCDay();
 
+/** The Monday of the week a day is in. */
+export const mondayOf = (day: string) => addDays(day, -((weekdayOf(day) + 6) % 7));
+
 /** Every day from start to end, both included. Empty when the end comes first. */
 export function daysBetween(start: string, end: string): string[] {
   const count = Math.round((startOf(end).getTime() - startOf(start).getTime()) / 86_400_000) + 1;

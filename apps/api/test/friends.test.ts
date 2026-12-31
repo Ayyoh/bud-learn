@@ -1,11 +1,14 @@
 import {
+  addDays,
   addedSetSchema,
+  battleSchema,
   battleSearchSchema,
   challengeListSchema,
   deckDetailSchema,
   DEFAULT_PRIVACY,
   friendsSchema,
   MAX_FRIENDS,
+  mondayOf,
   notificationListSchema,
   PEOPLE_SHOWN,
   personListSchema,
@@ -14,10 +17,11 @@ import {
   subjectListSchema,
   usernameSchema,
   visitSchema,
+  weeklyRankingSchema,
 } from "@budlearn/contracts";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
-import { battleQueue, picture, friendship, quizQuestion, studentLook, streakFreeze, studyDay, user, username as usernames, wallet } from "../src/infra/db/schema.ts";
+import { battleQueue, notification, picture, friendship, quizQuestion, studentLook, streakFreeze, studyDay, user, username as usernames, wallet } from "../src/infra/db/schema.ts";
 import { makeUsername } from "../src/modules/people/make-username.ts";
 import { createTestApp } from "./harness.ts";
 import { createSet, type Student } from "./study.ts";
@@ -348,4 +352,73 @@ it("finds people by a close name, and suggests random ones", async () => {
   expect((await friendsOf(b.as)).listed).toBe(false);
   await b.as("PUT", "/api/username", { username: "f_ben2" });
   expect((await friendsOf(b.as)).listed).toBe(false);
+});
+
+it("shows friends who is online, unless they hide it", async () => {
+  const [a, b] = await joinFriends();
+  const seen = async () => (await friendsOf(a.as)).friends[0]?.online;
+  expect(await seen()).toBe(false);
+  expect(await status(b.as("PUT", "/api/presence"))).toBe(200);
+  expect(await seen()).toBe(true);
+  // A sign counts for a while only.
+  await db.update(usernames).set({ onlineAt: new Date(Date.now() - 80_000) }).where(eq(usernames.userId, b.id));
+  expect(await seen()).toBe(false);
+  await b.as("PUT", "/api/presence");
+  expect(await status(b.as("PUT", "/api/username/online", { showOnline: false }))).toBe(200);
+  expect(await seen()).toBe(false);
+  await b.as("PUT", "/api/presence");
+  expect(await seen()).toBe(false);
+  expect((await db.select().from(usernames).where(eq(usernames.userId, b.id)))[0]?.onlineAt).toBeNull();
+  expect((await friendsOf(b.as)).showOnline).toBe(false);
+});
+
+it("ranks friends by this week's XP, without those who hide it", async () => {
+  const [a, b] = await joinFriends();
+  const ranking = async (as = a.as) => weeklyRankingSchema.parse(await json(as("GET", `/api/weekly-ranking?timeZone=${timeZone}`)));
+  const short = async (as = a.as) => (await ranking(as)).map(({ username, xp, place, isMe }) => [username, xp, place, isMe]);
+  expect(await short()).toEqual([["f_ana", 0, 1, true], ["f_ben", 0, 1, false]]);
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
+  const monday = mondayOf(today);
+  await db.insert(studyDay).values([
+    { userId: a.id, date: today, xp: 30 },
+    { userId: a.id, date: addDays(monday, -1), xp: 500 },
+    { userId: b.id, date: monday, xp: 40 },
+  ]);
+  expect(await short()).toEqual([["f_ben", 40, 1, false], ["f_ana", 30, 2, true]]);
+  for (const part of ["level", "streak"]) {
+    await b.as("PUT", "/api/profile-privacy", { ...DEFAULT_PRIVACY, [part]: "me" });
+    expect(await short()).toEqual([["f_ana", 30, 1, true]]);
+    // They still see themselves.
+    expect(await short(b.as)).toEqual([["f_ben", 40, 1, true], ["f_ana", 30, 2, false]]);
+  }
+});
+
+it("reads one notification without the others", async () => {
+  const [a] = await joinFriends();
+  await db.insert(notification).values([{ userId: a.id, kind: "level_up", detail: "2" }, { userId: a.id, kind: "level_up", detail: "3" }]);
+  const [first] = (await newsOf(a.as)).filter(({ detail }) => detail === "2");
+  // Someone else can't read it for them.
+  const c = await join(cy, "f_cy");
+  await c.as("POST", `/api/notifications/${first?.id}/read`);
+  expect((await newsOf(a.as)).some(({ read }) => read)).toBe(false);
+  expect(await status(a.as("POST", `/api/notifications/${first?.id}/read`))).toBe(200);
+  expect((await newsOf(a.as)).filter(({ read }) => read).map(({ id }) => id)).toEqual([first?.id]);
+});
+
+it("starts a rematch as soon as both ask for it", async () => {
+  const [a, b] = await joinFriends();
+  const ask = async (as: Student, challenge: string, subject = "science") =>
+    battleSearchSchema.parse(await json(as("POST", "/api/battles/search", { subject, friend: true, challenge, timeZone })));
+  expect((await ask(a.as, "f_ben")).battleId).toBeNull();
+  // Another subject isn't the same battle.
+  expect((await ask(b.as, "f_ana", "history")).battleId).toBeNull();
+  const { battleId } = await ask(b.as, "f_ana");
+  expect(battleId).not.toBeNull();
+  expect((await ask(a.as, "f_ben")).battleId).toBe(battleId);
+  const read = async (as: Student) => battleSchema.parse(await json(as("GET", `/api/battles/${battleId}`)));
+  expect((await read(a.as)).rematch).toBeNull();
+  await a.as("POST", `/api/battles/${battleId}/give-up`);
+  expect((await read(a.as)).rematch).toBe("f_ben");
+  await a.as("DELETE", "/api/friends/f_ben");
+  expect((await read(a.as)).rematch).toBeNull();
 });

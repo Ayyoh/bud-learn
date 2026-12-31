@@ -3,7 +3,7 @@ import { GraduationCap, Lock, LogOut, type LucideIcon, SunMoon, UserRound } from
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import { NameForm, SignOut } from "@/features/auth";
-import { ListedSetting, UsernameSettings } from "@/features/friends";
+import { UsernameSettings, VisibilitySettings } from "@/features/friends";
 import { LearningForm, PrivacyForm } from "@/features/profile";
 import { ThemePicker } from "@/features/theme";
 import { cn } from "@/lib/utils";
@@ -42,7 +42,7 @@ const sections: Section[] = [
       <>
         <PrivacyForm />
         <div className="mt-6">
-          <ListedSetting />
+          <VisibilitySettings />
         </div>
       </>
     ),

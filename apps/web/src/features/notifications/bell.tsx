@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { friendKeys } from "@/features/friends";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { useNews } from "./on-page";
 import { notificationsQuery } from "./queries";
 import { NotificationRow } from "./row";
 
@@ -16,7 +17,7 @@ export function NotificationBell({ className }: { className?: string }) {
   const queryClient = useQueryClient();
   const { data, isError } = useQuery(notificationsQuery);
   const notifications = data ?? [];
-  const unread = notifications.filter(({ read }) => !read).length;
+  const unread = useNews(notifications).length;
   const markRead = useMutation({
     mutationFn: api.markNotificationsRead,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: notificationsQuery.queryKey }),

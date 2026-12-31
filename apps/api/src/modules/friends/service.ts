@@ -69,15 +69,20 @@ export function createFriendService({ db, friends, people, notifications }: Frie
 
     async list(userId: string): Promise<Friends> {
       const [own, rows, blockedIds] = await Promise.all([people.own(userId), friends.list(userId), friends.blocked(userId)]);
-      const [everyone, blocked] = await Promise.all([
+      const [everyone, blocked, online] = await Promise.all([
         people.withPeople(rows),
         people.withPeople(blockedIds.map((personId) => ({ personId }))),
+        people.online(rows.filter(({ accepted }) => accepted).map(({ personId }) => personId)),
       ]);
       const those = (which: (row: (typeof everyone)[number]) => boolean) => everyone.filter(which).map(({ person }) => person);
       return {
         username: own.username,
         listed: own.listed,
-        friends: those(({ accepted }) => accepted).sort((a, b) => a.name.localeCompare(b.name)),
+        showOnline: own.showOnline,
+        friends: everyone
+          .filter(({ accepted }) => accepted)
+          .map(({ person, personId }) => ({ ...person, online: online.has(personId) }))
+          .sort((a, b) => Number(b.online) - Number(a.online) || a.name.localeCompare(b.name)),
         received: those(({ accepted, asked }) => !accepted && !asked),
         sent: those(({ accepted, asked }) => !accepted && asked),
         blocked: blocked.map(({ person }) => person),

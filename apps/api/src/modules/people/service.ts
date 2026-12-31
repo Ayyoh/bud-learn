@@ -1,7 +1,7 @@
-import { PEOPLE_SHOWN, type Person } from "@budlearn/contracts";
+import { ONLINE_FOR_MS, PEOPLE_SHOWN, type Person } from "@budlearn/contracts";
 import { AppError, notFound } from "../../core/errors.ts";
 import { makeUsername } from "./make-username.ts";
-import type { PeopleRepository } from "./repository.ts";
+import type { OwnUsername, PeopleRepository } from "./repository.ts";
 
 const taken = () => new AppError("conflict", "Someone already has this username.");
 /** Two students asked for the same one at the same moment. */
@@ -12,8 +12,8 @@ const isDuplicate = (error: unknown) =>
 const TRIES = 10;
 
 export function createPeopleService(people: PeopleRepository) {
-  /** The student's username and whether they are listed. Whoever has no username yet gets one made from their name. */
-  async function own(userId: string): Promise<{ username: string; listed: boolean }> {
+  /** The student's username and what they show of themselves. Whoever has no username yet gets one made from their name. */
+  async function own(userId: string): Promise<OwnUsername> {
     const existing = await people.own(userId);
     if (existing) return existing;
     const name = await people.nameOf(userId);
@@ -30,6 +30,10 @@ export function createPeopleService(people: PeopleRepository) {
     own,
     username: async (userId: string) => (await own(userId)).username,
     setListed: people.setListed,
+    setShowOnline: people.setShowOnline,
+    sayOnline: (userId: string, now = new Date()) => people.sayOnline(userId, now),
+    /** Those of these students who have BudLearn in view, unless they don't show it. */
+    online: (userIds: string[], now = new Date()) => people.onlineSince(userIds, new Date(now.getTime() - ONLINE_FOR_MS)),
     /** Random people, or those closest to what was searched for. Never the ones in `leaveOut`. */
     discover: (search: string, leaveOut: string[]) =>
       search ? people.search(search, leaveOut, PEOPLE_SHOWN) : people.random(leaveOut, PEOPLE_SHOWN),

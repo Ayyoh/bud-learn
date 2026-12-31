@@ -8,7 +8,8 @@ import { followOtherTabs } from "@/features/auth";
 import { ChallengeProvider, Challenges } from "@/features/battles";
 import { Blackboard, useBoard } from "@/features/blackboard";
 import { Calculator, useCalculator } from "@/features/calculator";
-import { NotificationBell } from "@/features/notifications";
+import { Presence } from "@/features/friends";
+import { NotificationBell, ReadOnPage } from "@/features/notifications";
 import { Reminders } from "@/features/planner";
 import { Celebrations } from "@/features/rewards";
 import { Sidebar } from "./sidebar";
@@ -54,6 +55,8 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
         <main className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-12">
           {children}
         </main>
+        <Presence />
+        <ReadOnPage />
         <Reminders />
         <Celebrations />
         <Challenges />

@@ -302,10 +302,14 @@ it("shows questions the players haven't seen, and asks the worker for more", asy
   summaryScript.reply = () =>
     JSON.stringify({ questions: [judge(1, options, "Lima"), judge(2, options, "Quito"), judge(3, rivers, "Nile", "Congo"), judge(4, cities, "Canberra")] });
   const processor = createFeatures(dependencies).flatMap(({ processors = [] }) => processors).find(({ name }) => name === "battle questions");
+  const added = ["Test: capital of Peru?", "Test: capital of Ecuador?", "Test: a river in Africa?"];
+  // A run that failed may have left them.
+  await db.delete(battleQuestion).where(inArray(battleQuestion.prompt, added));
   const before = await createBattleRepository(db).questionCount(subject);
   expect(await processor?.runNext()).toBe(true);
-  expect(await processor?.runNext()).toBe(false);
-  const added = ["Test: capital of Peru?", "Test: capital of Ecuador?", "Test: a river in Africa?"];
+  // Only this subject's, because a battle in another file may have asked for more in the meantime.
+  const [taken] = await db.select().from(battleQuestionRequest).where(eq(battleQuestionRequest.subject, subject));
+  expect(taken?.takenAt).not.toBeNull();
   const rows = await db.select().from(battleQuestion).where(inArray(battleQuestion.prompt, added));
   expect(rows.map(({ prompt }) => prompt)).toEqual([added[0]]);
   expect(await createBattleRepository(db).questionCount(subject)).toBe(before + 1);

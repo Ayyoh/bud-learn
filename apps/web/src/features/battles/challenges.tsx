@@ -7,11 +7,14 @@ import { api } from "@/lib/api";
 import { timeZone } from "@/lib/days";
 import { errorMessage } from "@/lib/errors";
 import { subjectName } from "./labels";
-import { challengesQuery } from "./queries";
+import { battleQuery, challengesQuery } from "./queries";
 
-/** Shows on any page when a friend wants to battle, for as long as they wait. Not during a battle. */
+/** Shows on any page when a friend wants to battle, for as long as they wait. Not during a battle, but after it, for a rematch. */
 export function Challenges() {
-  const inBattle = useLocation({ select: ({ pathname }) => pathname.startsWith("/battles/") });
+  const battleId = useLocation({ select: ({ pathname }) => /^\/battles\/(.+)$/.exec(pathname)?.[1] });
+  // Only looks at what the battle's own page has loaded.
+  const { data: battle } = useQuery({ ...battleQuery(battleId ?? ""), enabled: false });
+  const inBattle = battleId !== undefined && !battle?.result;
   const { data: challenges = [] } = useQuery({ ...challengesQuery, enabled: !inBattle });
   const [challenge] = challenges;
   return (

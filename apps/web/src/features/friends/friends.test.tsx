@@ -29,7 +29,7 @@ const card: ProfileCard = {
 let friends: Friends;
 
 beforeEach(() => {
-  friends = { username: "ana", listed: true, friends: [ben], received: [cy], sent: [dan], blocked: [eve] };
+  friends = { username: "ana", listed: true, showOnline: true, friends: [{ ...ben, online: false }], received: [cy], sent: [dan], blocked: [eve] };
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.spyOn(api, "getCurrentUser").mockResolvedValue({ id: "1", name: "Ana Réyes", email: "a@b.c", createdAt: card.joinedAt });
@@ -88,11 +88,11 @@ it("changes the username they were given", async () => {
 it("lists friends and requests, and answers, adds and removes them", async () => {
   const user = userEvent.setup();
   vi.spyOn(api, "addFriend").mockImplementation(async () => {
-    friends = { ...friends, received: [], friends: [ben, cy] };
+    friends = { ...friends, received: [], friends: [{ ...ben, online: false }, { ...cy, online: false }] };
     return null;
   });
   const remove = vi.spyOn(api, "removeFriend").mockImplementation(async () => {
-    friends = { ...friends, friends: [cy] };
+    friends = { ...friends, friends: [{ ...cy, online: false }] };
     return null;
   });
   const { router } = open("/friends");
@@ -142,6 +142,7 @@ it("tells what is new, brings the page up to date, and reads it when closed", as
     news = news.map((item) => ({ ...item, read: true }));
     return null;
   });
+  vi.spyOn(api, "markNotificationRead").mockRejectedValue(new Error("offline"));
   const { queryClient, router } = open("/friends");
   await screen.findByRole("heading", { name: /^Your friends/ });
   expect(screen.queryByRole("heading", { name: "Friend requests" })).toBeNull();
@@ -153,7 +154,10 @@ it("tells what is new, brings the page up to date, and reads it when closed", as
   friends = { ...friends, received: [cy] };
   await queryClient.invalidateQueries({ queryKey: ["notifications"] });
   expect(await screen.findByRole("heading", { name: "Friend requests" })).toBeTruthy();
-  const [bell] = screen.getAllByRole("button", { name: "Notifications, 2 new" });
+  // The page shows both by itself, so they are only news elsewhere.
+  expect(screen.getAllByRole("button", { name: "Notifications" }).length).toBeGreaterThan(0);
+  await router.navigate({ to: "/progress" });
+  const [bell] = await screen.findAllByRole("button", { name: "Notifications, 2 new" });
   await user.click(bell as HTMLElement);
   const list = within(await screen.findByRole("dialog", { name: "Notifications" }));
   expect(list.getByRole("link", { name: /Cy wants to be your friend/ })).toBeTruthy();
@@ -217,7 +221,7 @@ it("adds what a friend shared, and sends a quiz to a friend", async () => {
 
 it("suggests people and close matches, who can only be added from their profile", async () => {
   const user = userEvent.setup();
-  friends = { username: "ana", listed: true, friends: [], received: [], sent: [], blocked: [] };
+  friends = { username: "ana", listed: true, showOnline: true, friends: [], received: [], sent: [], blocked: [] };
   const [freddie, freddy] = [person("Freddie"), person("Freddy")];
   const find = vi.mocked(api.findPeople).mockImplementation(async (search) => (search === "" ? [{ ...ben, banner: "sunset" as const }] : search === "freddie" ? [freddie, freddy] : []));
   let relation: Relation = "none";
@@ -261,4 +265,55 @@ it("lets a student stay out of the suggestions", async () => {
   await user.click(choice);
   await waitFor(() => expect(choice.checked).toBe(false));
   expect(save.mock.lastCall?.[0]).toBe(false);
+});
+
+it("shows who is online and lets a student hide it", async () => {
+  const user = userEvent.setup();
+  const sign = vi.spyOn(api, "sayOnline").mockResolvedValue(null);
+  friends = { ...friends, friends: [{ ...ben, online: true }, { ...dan, online: false }], sent: [] };
+  open("/friends");
+  const list = await waitFor(() => section(/^Your friends/));
+  expect(list.getByRole("button", { name: /^Ben/ }).textContent).toContain("Online · @ben");
+  expect(list.getByRole("button", { name: /^Dan/ }).textContent).not.toContain("Online");
+  expect(sign).toHaveBeenCalled();
+  cleanup();
+
+  const save = vi.spyOn(api, "setShowOnline").mockImplementation(async (showOnline) => ({ showOnline }));
+  open("/settings");
+  const choice = await screen.findByRole<HTMLInputElement>("checkbox", { name: /Show when I'm online/ });
+  await user.click(choice);
+  await waitFor(() => expect(choice.checked).toBe(false));
+  expect(save.mock.lastCall?.[0]).toBe(false);
+});
+
+it("ranks the week, and always shows the student in it", async () => {
+  const user = userEvent.setup();
+  const others = Array.from({ length: 6 }, (_, index) => ({ ...person(`Friend${index}`), xp: 100 - index, place: index + 1, isMe: false }));
+  const ranking = vi.spyOn(api, "getWeeklyRanking").mockResolvedValue([...others, { ...person("Ana"), xp: 3, place: 7, isMe: true }]);
+  open("/friends");
+  await screen.findByRole("heading", { name: "This week" });
+  const list = section("This week");
+  expect(list.getAllByRole("listitem")).toHaveLength(6);
+  expect(list.getAllByRole("listitem").at(-1)?.textContent).toBe("7AAna (you)3 XP");
+  await user.click(list.getByRole("button", { name: "Show all 7" }));
+  expect(list.getAllByRole("listitem")).toHaveLength(7);
+  cleanup();
+  // Nobody to compare with.
+  ranking.mockResolvedValue([{ ...person("Ana"), xp: 3, place: 1, isMe: true }]);
+  open("/friends");
+  await screen.findByRole("heading", { name: /^Your friends/ });
+  await waitFor(() => expect(ranking).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("heading", { name: "This week" })).toBeNull();
+});
+
+it("keeps the bell quiet about what the page already shows", async () => {
+  const news = (targetId: string, newsId: string): Notification => ({ id: newsId, kind: "quiz_ready", targetId, detail: "Cells", read: false, createdAt: card.joinedAt });
+  const other = "0b0e7a52-3c0c-4c55-9a0e-6d1f7f7f0002";
+  vi.mocked(api.listNotifications).mockResolvedValue([news(id, id), news(other, other)]);
+  vi.spyOn(api, "getQuiz").mockRejectedValue(new Error("not needed"));
+  const read = vi.spyOn(api, "markNotificationRead").mockResolvedValue(null);
+  open(`/quizzes/${id}`);
+  expect((await screen.findAllByRole("button", { name: "Notifications, 1 new" })).length).toBeGreaterThan(0);
+  await waitFor(() => expect(read).toHaveBeenCalledWith(id));
+  expect(read).not.toHaveBeenCalledWith(other);
 });

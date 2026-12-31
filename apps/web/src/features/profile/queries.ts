@@ -21,6 +21,11 @@ export const profileCardQuery = (viewer: Audience) =>
     queryFn: ({ signal }) => api.getProfileCard(viewer, timeZone(), signal),
   });
 
+export const weeklyRankingQuery = queryOptions({
+  queryKey: ["weekly-ranking"],
+  queryFn: ({ signal }) => api.getWeeklyRanking(timeZone(), signal),
+});
+
 export const privacyQuery = queryOptions({
   queryKey: ["profile-privacy"],
   queryFn: ({ signal }) => api.getPrivacy(signal),

@@ -7,6 +7,8 @@ interface PersonRowProps {
   person: Person;
   /** Under the name, instead of the username. */
   detail?: ReactNode;
+  /** Shows a dot on their picture. */
+  online?: boolean;
   /** Opens them here instead of going to their profile page. */
   onOpen?: () => void;
   /** What can be done with them. */
@@ -14,15 +16,27 @@ interface PersonRowProps {
 }
 
 /** Someone in a list. Their name opens their profile. */
-export function PersonRow({ person: { username, name, border, avatar }, detail = `@${username}`, onOpen, children }: PersonRowProps) {
+export function PersonRow({
+  person: { username, name, border, avatar },
+  detail = `@${username}`,
+  online = false,
+  onOpen,
+  children,
+}: PersonRowProps) {
   const className =
     "group flex min-w-40 flex-1 items-center gap-3 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
   const who = (
     <>
-      <Avatar name={name} border={border} picture={avatar} className="size-10 text-sm" />
+      <span className="relative shrink-0">
+        <Avatar name={name} border={border} picture={avatar} className="size-10 text-sm" />
+        {online && <span aria-hidden className="absolute right-0 bottom-0 size-3 rounded-full bg-online ring-2 ring-card" />}
+      </span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-medium group-hover:underline">{name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{detail}</span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {online && "Online · "}
+          {detail}
+        </span>
       </span>
     </>
   );

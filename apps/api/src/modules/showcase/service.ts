@@ -1,4 +1,4 @@
-import { type AchievementKey, ACTIVITY_WEEKS, addDays, type Audience, type Privacy, type ProfileCard, type Rewards, type Visit } from "@budlearn/contracts";
+import { type AchievementKey, ACTIVITY_WEEKS, addDays, type Audience, mondayOf, type Privacy, type ProfileCard, type Rewards, type Visit, type WeeklyRanking } from "@budlearn/contracts";
 import { dayIn } from "../../core/days.ts";
 import { AppError, notFound } from "../../core/errors.ts";
 import type { BattleService } from "../battles/index.ts";
@@ -86,6 +86,34 @@ export function createShowcaseService(dependencies: ShowcaseDependencies) {
       const relation = await friends.relation(userId, ownerId);
       const viewer = relation === "self" ? "me" : relation === "friends" ? "friends" : "everyone";
       return { relation, card: await card(ownerId, viewer, await rewards.peek(ownerId, timeZone), timeZone) };
+    },
+
+    /**
+     * The student and their friends by the XP of this week. Since it tells who studied as well as how much, friends who
+     * hide either from friends aren't in it.
+     */
+    async weeklyRanking(userId: string, timeZone: string, now = new Date()): Promise<WeeklyRanking> {
+      const monday = mondayOf(dayIn(timeZone)(now));
+      const friendIds = [...(await friends.friendIds(userId))];
+      const privacies = await showcases.privacies(friendIds);
+      const shown = friendIds.filter((id) => {
+        const privacy = privacies.get(id);
+        return privacy && maySee("friends", privacy.level) && maySee("friends", privacy.streak);
+      });
+      const ids = [userId, ...shown];
+      const [rows, earned] = await Promise.all([
+        people.withPeople(ids.map((personId) => ({ personId }))),
+        rewards.earnedBetween(ids, monday, addDays(monday, 6)),
+      ]);
+      const xpOf = (id: string) => earned.get(id) ?? 0;
+      return rows
+        .map(({ personId, person }) => ({
+          ...person,
+          xp: xpOf(personId),
+          place: 1 + rows.filter((other) => xpOf(other.personId) > xpOf(personId)).length,
+          isMe: personId === userId,
+        }))
+        .sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
     },
 
     privacy: async (userId: string) => (await showcases.settings(userId)).privacy,

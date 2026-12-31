@@ -6,7 +6,7 @@ import { FixedWindow } from "@/components/fixed-window";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { friendsQuery, PersonRow } from "@/features/friends";
+import { liveFriendsQuery, PersonRow } from "@/features/friends";
 import { api } from "@/lib/api";
 import { timeZone } from "@/lib/days";
 import { errorMessage } from "@/lib/errors";
@@ -36,7 +36,7 @@ function FriendForm({ code }: { code: string | undefined }) {
   const [subject, setSubject] = useState<BattleSubject>("math");
   /** Who the student waits for: a friend, or anyone with the code. */
   const [waitingFor, setWaitingFor] = useState<Person | "code" | null>(null);
-  const { data } = useQuery(friendsQuery);
+  const { data } = useQuery(liveFriendsQuery);
   const friends = data?.friends ?? [];
   if (waitingFor) {
     return <Waiting subject={subject} friend={waitingFor === "code" ? null : waitingFor} onStop={() => setWaitingFor(null)} />;
@@ -49,7 +49,7 @@ function FriendForm({ code }: { code: string | undefined }) {
           <h3 className="mt-5 mb-2 text-sm font-medium">Your friends</h3>
           <ul className="max-h-60 divide-y overflow-y-auto rounded-xl border">
             {friends.map((person) => (
-              <PersonRow key={person.username} person={person}>
+              <PersonRow key={person.username} person={person} online={person.online}>
                 <Button
                   size="sm"
                   variant="outline"

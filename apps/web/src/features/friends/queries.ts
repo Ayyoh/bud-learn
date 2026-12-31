@@ -1,3 +1,4 @@
+import { ONLINE_SIGN_MS } from "@budlearn/contracts";
 import { keepPreviousData, queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { timeZone } from "@/lib/days";
@@ -6,6 +7,9 @@ export const friendsQuery = queryOptions({
   queryKey: ["friends"],
   queryFn: ({ signal }) => api.getFriends(signal),
 });
+
+/** For where it shows who is online, which is asked again while the page is in view. */
+export const liveFriendsQuery = queryOptions({ ...friendsQuery, refetchInterval: ONLINE_SIGN_MS, refetchOnMount: "always" });
 
 /** A random few to get to know. They stay the same until the student asks for others. */
 export const randomPeopleQuery = queryOptions({
@@ -31,7 +35,7 @@ export const personQuery = (username: string) =>
   });
 
 /** Everything that depends on who is friends with whom. */
-export const friendKeys = [["friends"], ["person"], ["shared-sets"], ["notifications"]];
+export const friendKeys = [["friends"], ["person"], ["shared-sets"], ["weekly-ranking"], ["notifications"]];
 
 /** Adds, removes, blocks or unblocks someone, and brings every page that shows it up to date. */
 export function useFriendChange(change: (username: string) => Promise<unknown>) {

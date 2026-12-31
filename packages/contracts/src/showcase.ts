@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { battleRecordSchema } from "./battles.ts";
-import { relationSchema } from "./friends.ts";
+import { personSchema, relationSchema } from "./friends.ts";
 import { daySchema } from "./progress.ts";
 import { picturesSchema } from "./pictures.ts";
 import { type AchievementKey, achievements } from "./rewards.ts";
@@ -86,6 +86,17 @@ export const profileCardSchema = z.object({
   coins: total.nullable(),
 });
 export type ProfileCard = z.infer<typeof profileCardSchema>;
+
+/** The student and their friends by the XP of this week, the most first. */
+export const weeklyRankingSchema = z.array(
+  personSchema.extend({
+    xp: total,
+    /** The same for those with as much XP. */
+    place: total,
+    isMe: z.boolean(),
+  }),
+);
+export type WeeklyRanking = z.infer<typeof weeklyRankingSchema>;
 
 /** Someone's profile, as the student may see it. */
 export const visitSchema = z.object({ relation: relationSchema, card: profileCardSchema });

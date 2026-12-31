@@ -24,6 +24,7 @@ const battle = (changes: Partial<Battle> = {}): Battle => ({
   question: null,
   answers: [],
   result: null,
+  rematch: null,
   ...changes,
 });
 const overview: BattleOverview = {
@@ -240,7 +241,7 @@ it("challenges a friend without leaving the page, and hears when they can't", as
 it("offers every friend and a code when nobody was chosen yet", async () => {
   const user = userEvent.setup();
   const ben = { username: "ben", name: "Ben", border: null, avatar: null, banner: null, bannerPicture: null };
-  vi.spyOn(api, "getFriends").mockResolvedValue({ username: "ana", listed: true, friends: [ben], received: [], sent: [], blocked: [] });
+  vi.spyOn(api, "getFriends").mockResolvedValue({ username: "ana", listed: true, showOnline: true, friends: [{ ...ben, online: false }], received: [], sent: [], blocked: [] });
   const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
   vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
   open("/battles");
@@ -276,4 +277,28 @@ it("shows a friend's challenge on any page, and joins or declines it", async () 
   expect(join.mock.lastCall?.[0]).toMatchObject({ code: "ABC234" });
   // A battle isn't interrupted.
   expect(screen.queryByText(/wants to battle/)).toBeNull();
+});
+
+it("asks a friend for a rematch, and shows theirs once the battle is over", async () => {
+  const user = userEvent.setup();
+  const over = { nextAt: null, friend: true, result: { outcome: "win" as const, mmrChange: 5, cutShort: false } };
+  const get = vi.spyOn(api, "getBattle").mockResolvedValue(battle({ ...over, rematch: "ben" }));
+  const card = { name: "Ben", username: "ben", joinedAt: later(0), look: PLAIN_LOOK, pictures: NO_PICTURES, level: null, streak: null, achievements: null, subjects: null, results: null, coins: null, battles: null };
+  vi.spyOn(api, "getPerson").mockResolvedValue({ relation: "friends", card });
+  const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
+  vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
+  open(`/battles/${id}`);
+  await user.click(await screen.findByRole("button", { name: "Rematch Ben" }));
+  // The same subject, without choosing again.
+  expect(await screen.findByText("Waiting for Ben…")).toBeTruthy();
+  expect(search.mock.lastCall?.[0]).toMatchObject({ challenge: "ben", subject: "math" });
+  cleanup();
+
+  const from = { username: "ben", name: "Ben", border: null, avatar: null, banner: null, bannerPicture: null };
+  vi.spyOn(api, "listChallenges").mockResolvedValue([{ code: "ABC234", subject: "math", from }]);
+  get.mockResolvedValue(battle(over));
+  open(`/battles/${id}`);
+  expect(await screen.findByText(/wants to battle/)).toBeTruthy();
+  // Not friends, so there is nobody to ask.
+  expect(screen.queryByRole("button", { name: /^Rematch/ })).toBeNull();
 });

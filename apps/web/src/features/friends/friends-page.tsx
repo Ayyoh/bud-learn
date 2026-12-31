@@ -1,4 +1,4 @@
-import type { Friends, Person, Relation } from "@budlearn/contracts";
+import type { Friend, Friends, Person, Relation } from "@budlearn/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
 import { type ReactNode, useState } from "react";
@@ -8,21 +8,22 @@ import { Button } from "@/components/ui/button";
 import { PageBud } from "@/features/rewards";
 import { PeopleSearch } from "./people-search";
 import { PersonRow } from "./person-row";
-import { friendsQuery } from "./queries";
+import { liveFriendsQuery } from "./queries";
 import { RandomPeople } from "./random-people";
 import { RelationActions } from "./relation-actions";
 
 interface FriendsPageProps {
   /** What friends sent, which another feature shows. */
   shared: ReactNode;
+  /** The week's XP of the student and their friends, from another feature too. */
+  ranking: (onOpen: (username: string) => void) => ReactNode;
   /** The window with someone's profile, also from another feature. It is closed while `username` is null. */
   profile: (username: string | null, onClose: () => void) => ReactNode;
 }
 
-export function FriendsPage({ shared, profile }: FriendsPageProps) {
+export function FriendsPage({ shared, ranking, profile }: FriendsPageProps) {
   const [opened, setOpened] = useState<string | null>(null);
-  // What others did since the last visit has to show.
-  const { data: friends, isError, refetch } = useQuery({ ...friendsQuery, refetchOnMount: "always" });
+  const { data: friends, isError, refetch } = useQuery(liveFriendsQuery);
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight">
@@ -31,7 +32,7 @@ export function FriendsPage({ shared, profile }: FriendsPageProps) {
       </h1>
       <p className="mt-2 text-muted-foreground">Meet other students, battle them, and share quizzes and flashcards.</p>
       {friends ? (
-        <Lists friends={friends} shared={shared} onOpen={setOpened} />
+        <Lists friends={friends} shared={shared} ranking={ranking(setOpened)} onOpen={setOpened} />
       ) : isError ? (
         <LoadError message="Couldn't load your friends." onRetry={() => void refetch()} />
       ) : (
@@ -45,10 +46,11 @@ export function FriendsPage({ shared, profile }: FriendsPageProps) {
 interface ListsProps {
   friends: Friends;
   shared: ReactNode;
+  ranking: ReactNode;
   onOpen: (username: string) => void;
 }
 
-function Lists({ friends: { username, friends, received, sent, blocked }, shared, onOpen }: ListsProps) {
+function Lists({ friends: { username, friends, received, sent, blocked }, shared, ranking, onOpen }: ListsProps) {
   const known = [...friends, ...received, ...sent, ...blocked].map((person) => person.username);
   return (
     <>
@@ -66,6 +68,7 @@ function Lists({ friends: { username, friends, received, sent, blocked }, shared
             <EmptyNote>No friends yet. Open someone's profile to add them, or send your link.</EmptyNote>
           )}
         </section>
+        {ranking}
         <RandomPeople known={known} onOpen={onOpen} />
         <People title="Waiting for an answer" people={sent} relation="sent" onOpen={onOpen} />
         <People title="Blocked" people={blocked} relation="blocked" onOpen={onOpen} />
@@ -75,7 +78,7 @@ function Lists({ friends: { username, friends, received, sent, blocked }, shared
 }
 
 interface PeopleProps {
-  people: Person[];
+  people: (Person | Friend)[];
   relation: Relation;
   onOpen: (username: string) => void;
 }
@@ -93,7 +96,7 @@ function People({ title, ...list }: PeopleProps & { title: string }) {
 const PeopleList = ({ people, relation, onOpen }: PeopleProps) => (
   <ul className="divide-y rounded-xl border bg-card">
     {people.map((person) => (
-      <PersonRow key={person.username} person={person} onOpen={() => onOpen(person.username)}>
+      <PersonRow key={person.username} person={person} online={"online" in person && person.online} onOpen={() => onOpen(person.username)}>
         <RelationActions person={person} relation={relation} />
       </PersonRow>
     ))}

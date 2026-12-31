@@ -224,6 +224,12 @@ export function createBattleService({ db, battles, rewards, shop, pictures, frie
     return id;
   }
 
+  /** A battle between friends. Only the first few of a day count for MMR. */
+  async function startFriendly(tx: Transaction, host: Waiting, guest: { userId: string; timeZone: string }, now: Date): Promise<string> {
+    const played = await battles.ratedBetween(tx, guest.userId, host.userId, new Date(now.getTime() - DAY));
+    return start(tx, { subject: host.subject, friend: true, rated: played < RATED_FRIEND_BATTLES }, [host, guest], now);
+  }
+
   /** What one player may know. Nothing about how a question went while either of them can still answer it. */
   async function view(situation: Situation, userId: string, questions: Map<string, Question>, now: Date): Promise<Battle> {
     const { battle, players } = situation;
@@ -250,6 +256,7 @@ export function createBattleService({ db, battles, rewards, shop, pictures, frie
     };
     const rival = players.find((player) => player !== me);
     const open = current(me);
+    const canRematch = battle.finishedAt && rival && (await friends.relation(userId, rival.userId)) === "friends";
     const question = open && questions.get(open.questionId);
     return {
       id: battle.id,
@@ -277,6 +284,7 @@ export function createBattleService({ db, battles, rewards, shop, pictures, frie
         return [{ prompt, options, response, correctAnswer: answer, correct, explanation, points }];
       }),
       result: me.outcome && { outcome: me.outcome, mmrChange: me.mmrChange, cutShort: battle.cutShort },
+      rematch: canRematch ? await people.username(rival.userId) : null,
     };
   }
 
@@ -333,6 +341,11 @@ export function createBattleService({ db, battles, rewards, shop, pictures, frie
         const same = isSame ? before : null;
         if (before && before.challengedId !== challengedId) await tellMissed(tx, before);
         if (challengedId && !same) await notifications.remove(tx, challengedId, userId, "challenge_missed");
+        // Both asked each other for the same battle, such as a rematch, so neither has to accept.
+        const other = challengedId && (await battles.waiting(tx, challengedId));
+        if (other && !other.declined && other.challengedId === userId && other.subject === subject && now.getTime() - other.seenAt.getTime() < SEARCH_ALIVE) {
+          return { battleId: await startFriendly(tx, other, { userId, timeZone }, now), code: null, declined: false };
+        }
         const me = {
           userId,
           subject,
@@ -401,9 +414,7 @@ export function createBattleService({ db, battles, rewards, shop, pictures, frie
         // A code for one friend says no more to anyone else than a wrong one.
         if (!host || (host.challengedId && host.challengedId !== userId)) throw notFound("That code isn't open. Ask your friend to keep the battle page open, and check the code.");
         if (host.userId === userId) throw new AppError("bad_request", "This is your own code. Send it to a friend.");
-        const played = await battles.ratedBetween(tx, userId, host.userId, new Date(now.getTime() - DAY));
-        const rated = played < RATED_FRIEND_BATTLES;
-        return start(tx, { subject: host.subject, friend: true, rated }, [host, { userId, timeZone }], now);
+        return startFriendly(tx, host, { userId, timeZone }, now);
       }),
 
     find: (userId: string, id: string, now = new Date()) => act(userId, id, now),

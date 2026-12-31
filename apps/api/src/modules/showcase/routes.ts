@@ -14,6 +14,7 @@ export const createShowcaseRoutes = (showcases: ShowcaseService) =>
     .get("/people/:username", async (c) =>
       c.json(await showcases.visit(c.get("user").id, c.req.param("username").toLowerCase(), parseTimeZone(c))),
     )
+    .get("/weekly-ranking", async (c) => c.json(await showcases.weeklyRanking(c.get("user").id, parseTimeZone(c))))
     .get("/profile-privacy", async (c) => c.json(await showcases.privacy(c.get("user").id)))
     .put("/profile-privacy", async (c) => {
       const privacy = await parseBody(c, privacySchema);

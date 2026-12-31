@@ -146,6 +146,7 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
 
     /** How much was earned on each of the last days, leaving out those without anything. */
     earnedDays: (userId: string, since: string) => rewards.earnedDays(userId, since),
+    earnedBetween: rewards.earnedBetween,
 
     /**
      * Rewards what a student just did. Call it last in the transaction that records the work, so there is never one

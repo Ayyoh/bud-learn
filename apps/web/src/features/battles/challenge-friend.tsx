@@ -14,35 +14,41 @@ import { SubjectChoices } from "./subject-choices";
 import { useMe } from "./use-me";
 import { Waiting } from "./waiting";
 
+interface Asked {
+  username: string;
+  subject?: BattleSubject | undefined;
+}
+
 /** Lets the pages inside challenge a friend, in a window over the page the student is on. */
 export function ChallengeProvider({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });
-  const [username, setUsername] = useState<string | null>(null);
+  const [asked, setAsked] = useState<Asked | null>(null);
+  const [challenge] = useState(() => (username: string, subject?: BattleSubject) => setAsked({ username, subject }));
   const [page, setPage] = useState(pathname);
   // The battle that comes of it is a page of its own, and coming back from there shouldn't open this again.
   if (page !== pathname) {
     setPage(pathname);
-    setUsername(null);
+    setAsked(null);
   }
   // Still shown while the window fades out.
-  const [shown, setShown] = useState(username);
-  if (username && username !== shown) setShown(username);
+  const [shown, setShown] = useState(asked);
+  if (asked && asked !== shown) setShown(asked);
   return (
-    <ChallengeContext value={setUsername}>
+    <ChallengeContext value={challenge}>
       {children}
       {/* Closing it takes the challenge back. */}
-      <Modal title="Challenge" size="lg" sticky open={username !== null} onClose={() => setUsername(null)}>
-        {shown && <Challenge username={shown} />}
+      <Modal title="Challenge" size="lg" sticky open={asked !== null} onClose={() => setAsked(null)}>
+        {shown && <Challenge {...shown} />}
       </Modal>
     </ChallengeContext>
   );
 }
 
-function Challenge({ username }: { username: string }) {
+function Challenge({ username, subject: chosen }: Asked) {
   const battles = useQuery({ ...battlesQuery, refetchOnMount: "always" });
   const me = useMe(battles.data?.record.mmr ?? null);
-  const [subject, setSubject] = useState<BattleSubject>("math");
-  const [isWaiting, setWaiting] = useState(false);
+  const [subject, setSubject] = useState<BattleSubject>(chosen ?? "math");
+  const [isWaiting, setWaiting] = useState(chosen !== undefined);
   const { data: person, error, refetch } = useQuery({ ...personQuery(username), refetchOnMount: "always" });
   if (!person || !battles.data) {
     if (isNotFound(error)) return <Note>Nobody has this username anymore.</Note>;
