@@ -120,6 +120,55 @@
       "when": 1798655061903,
       "tag": "0016_quiet_cardiac",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798696370632,
+      "tag": "0017_friends",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798697410508,
+      "tag": "0018_people_search",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798698293696,
+      "tag": "0019_give_usernames",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798700310751,
+      "tag": "0020_own_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1798702668815,
+      "tag": "0021_online",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1798704447730,
+      "tag": "0022_friend_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1798705695271,
+      "tag": "0023_live_changes",
+      "breakpoints": true
     }
   ]
 }

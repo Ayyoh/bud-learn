@@ -7,8 +7,10 @@ import {
   type BattlePlayer,
   type BattleSearch,
   type BattleSubject,
+  type Challenge,
   type JoinBattle,
   QUESTION_SECONDS,
+  rankOf,
   RATED_FRIEND_BATTLES,
   RIGHT_POINTS,
   type SearchBattle,
@@ -18,11 +20,14 @@ import {
 import { AppError, notFound } from "../../core/errors.ts";
 import type { Database, Transaction } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
+import type { FriendService } from "../friends/index.ts";
+import type { NotificationService } from "../notifications/index.ts";
 import type { PictureService } from "../pictures/index.ts";
+import type { PeopleService } from "../people/index.ts";
 import type { RewardService } from "../rewards/index.ts";
 import type { ShopService } from "../shop/index.ts";
 import { mmrChange } from "./rating.ts";
-import type { Answer, BattleRepository, BattleRow, Player, Question } from "./repository.ts";
+import type { Answer, BattleRepository, BattleRow, Player, Question, Waiting } from "./repository.ts";
 
 const SECOND = 1000;
 const DAY = 24 * 60 * 60 * SECOND;
@@ -55,6 +60,9 @@ interface BattleDependencies {
   rewards: RewardService;
   shop: ShopService;
   pictures: PictureService;
+  friends: FriendService;
+  people: PeopleService;
+  notifications: NotificationService;
 }
 
 /** A battle as it is while its row is locked. */
@@ -83,7 +91,7 @@ function opensAt({ battle, answers }: Situation, position: number): number {
   return Math.max(...before.map(({ closedAt }) => closedAt?.getTime() ?? Infinity)) + REVEAL;
 }
 
-export function createBattleService({ db, battles, rewards, shop, pictures }: BattleDependencies) {
+export function createBattleService({ db, battles, rewards, shop, pictures, friends, people, notifications }: BattleDependencies) {
   async function read(tx: Transaction, id: string): Promise<Situation | null> {
     const battle = await battles.lock(tx, id);
     return battle && { battle, players: await battles.players(tx, id), answers: await battles.answers(tx, id) };
@@ -103,7 +111,9 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
       const outcome = outcomeOf(player, rival);
       const change = battle.rated && rival ? mmrChange(player.mmrBefore, rival.mmrBefore, outcome) : 0;
       await battles.updatePlayer(tx, player, { outcome, mmrChange: change, points: pointsOf(situation, player) });
-      if (battle.rated && rival) await battles.saveMmr(tx, player.userId, player.mmrBefore + change);
+      const mmr = player.mmrBefore + change;
+      if (battle.rated && rival) await battles.saveMmr(tx, player.userId, mmr);
+      if (rankOf(mmr).step > rankOf(player.mmrBefore).step) await notifications.reached(tx, player.userId, "rank_up", String(mmr));
       const right = answersOf(situation, player).filter(({ correct }) => correct);
       await rewards.award(
         tx,
@@ -164,6 +174,24 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
     return id && !(await settle(tx, id, now))?.battle.finishedAt ? id : null;
   }
 
+  /**
+   * Ends a student's wait. A friend they challenged who never answered is told they missed it; one who is in the battle
+   * that comes of it, or said no, isn't.
+   */
+  async function stopWaiting(tx: Transaction, userId: string, joined: string[] = []): Promise<void> {
+    const waiting = await battles.waiting(tx, userId);
+    if (!waiting) return;
+    await battles.stopWaiting(tx, userId);
+    if (!waiting.challengedId || !joined.includes(waiting.challengedId)) await tellMissed(tx, waiting);
+  }
+
+  async function tellMissed(tx: Transaction, { userId, challengedId, declined, subject, seenAt }: Waiting): Promise<void> {
+    if (!challengedId || declined || !(await friends.areFriends(userId, challengedId, tx))) return;
+    // Trying again and again is still one piece of news.
+    await notifications.remove(tx, challengedId, userId, "challenge_missed");
+    await notifications.add(tx, { userId: challengedId, actorId: userId, kind: "challenge_missed", detail: subject, at: seenAt });
+  }
+
   async function start(
     tx: Transaction,
     { subject, friend, rated }: { subject: BattleSubject; friend: boolean; rated: boolean },
@@ -184,12 +212,22 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
       },
       await Promise.all(players.map(async (player) => ({ ...player, mmr: await battles.mmr(player.userId, tx) }))),
     );
-    await battles.stopWaiting(tx, ...userIds);
+    for (const userId of userIds) {
+      await stopWaiting(tx, userId, userIds);
+      // They are playing now, so what they missed from each other is made up for.
+      for (const other of userIds) if (friend && other !== userId) await notifications.remove(tx, userId, other, "challenge_missed");
+    }
     if ((await battles.questionCount(subject, tx)) < ENOUGH_QUESTIONS) {
       const { recent, waiting } = await battles.requests(tx, subject, new Date(now.getTime() - DAY));
       if (!waiting && recent < QUESTION_REQUESTS_A_DAY) await battles.requestQuestions(tx, subject);
     }
     return id;
+  }
+
+  /** A battle between friends. Only the first few of a day count for MMR. */
+  async function startFriendly(tx: Transaction, host: Waiting, guest: { userId: string; timeZone: string }, now: Date): Promise<string> {
+    const played = await battles.ratedBetween(tx, guest.userId, host.userId, new Date(now.getTime() - DAY));
+    return start(tx, { subject: host.subject, friend: true, rated: played < RATED_FRIEND_BATTLES }, [host, guest], now);
   }
 
   /** What one player may know. Nothing about how a question went while either of them can still answer it. */
@@ -218,6 +256,7 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
     };
     const rival = players.find((player) => player !== me);
     const open = current(me);
+    const canRematch = battle.finishedAt && rival && (await friends.relation(userId, rival.userId)) === "friends";
     const question = open && questions.get(open.questionId);
     return {
       id: battle.id,
@@ -245,6 +284,7 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
         return [{ prompt, options, response, correctAnswer: answer, correct, explanation, points }];
       }),
       result: me.outcome && { outcome: me.outcome, mmrChange: me.mmrChange, cutShort: battle.cutShort },
+      rematch: canRematch ? await people.username(rival.userId) : null,
     };
   }
 
@@ -283,6 +323,7 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
 
   return {
     record: (userId: string) => battles.record(userId),
+    against: battles.against,
 
     async overview(userId: string, now = new Date()): Promise<BattleOverview> {
       const activeId = await db.transaction((tx) => active(tx, userId, now));
@@ -291,26 +332,39 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
     },
 
     /** Looks for an opponent, or waits for a friend. Asked again and again until there is a battle. */
-    search: (userId: string, { subject, friend, timeZone }: SearchBattle, now = new Date()): Promise<BattleSearch> =>
-      matching(async (tx) => {
+    async search(userId: string, { subject, friend, challenge, timeZone }: SearchBattle, now = new Date()): Promise<BattleSearch> {
+      const challengedId = friend && challenge ? await friends.friend(userId, challenge) : null;
+      return matching(async (tx) => {
         const battleId = await active(tx, userId, now);
-        if (battleId) return { battleId, code: null };
+        if (battleId) return { battleId, code: null, declined: false };
         const before = await battles.waiting(tx, userId);
-        const same = before?.subject === subject && (before.code !== null) === friend ? before : null;
+        const isSame = before?.subject === subject && (before.code !== null) === friend && before.challengedId === challengedId;
+        const same = isSame ? before : null;
+        if (before && before.challengedId !== challengedId) await tellMissed(tx, before);
+        if (challengedId && !same) await notifications.remove(tx, challengedId, userId, "challenge_missed");
+        // Both asked each other for the same battle, such as a rematch, so neither has to accept.
+        const other = challengedId && (await battles.waiting(tx, challengedId));
+        if (other && !other.declined && other.challengedId === userId && other.subject === subject && now.getTime() - other.seenAt.getTime() < SEARCH_ALIVE) {
+          return { battleId: await startFriendly(tx, other, { userId, timeZone }, now), code: null, declined: false };
+        }
         const me = {
           userId,
           subject,
           timeZone,
           code: friend ? (same?.code ?? newCode()) : null,
+          challengedId,
+          declined: same?.declined ?? false,
           // Waiting only counts while they were there.
           joinedAt: same && now.getTime() - same.seenAt.getTime() < SEARCH_ALIVE ? same.joinedAt : now,
           seenAt: now,
         };
         await battles.wait(tx, me);
-        if (friend) return { battleId: null, code: me.code };
+        if (friend) return { battleId: null, code: me.code, declined: me.declined };
 
         const mmr = await battles.mmr(userId, tx);
+        const apart = await friends.apart(userId, tx);
         const reachable = (await battles.opponents(tx, userId, subject, new Date(now.getTime() - SEARCH_ALIVE)))
+          .filter((other) => !apart.has(other.userId))
           .map((other) => ({
             ...other,
             apart: Math.abs(other.mmr - mmr),
@@ -322,14 +376,35 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
           )
           .sort((a, b) => a.apart - b.apart);
         const [opponent] = reachable;
-        if (!opponent) return { battleId: null, code: null };
-        return { battleId: await start(tx, { subject, friend: false, rated: true }, [me, opponent], now), code: null };
-      }),
+        if (!opponent) return { battleId: null, code: null, declined: false };
+        return { battleId: await start(tx, { subject, friend: false, rated: true }, [me, opponent], now), code: null, declined: false };
+      });
+    },
+
+    /** Friends who are on their battle page, waiting for this student. */
+    async challenges(userId: string, now = new Date()): Promise<Challenge[]> {
+      const seenSince = (alive: number) => (row: { seenAt: Date }) => now.getTime() - row.seenAt.getTime() < alive;
+      const all = await battles.challenges(userId);
+      // Someone who closed the browser never said they stopped waiting. Nobody else would notice.
+      const over = all.filter((row) => !seenSince(CODE_ALIVE)(row));
+      if (over.length > 0) {
+        await matching(async (tx) => {
+          for (const { personId } of over) {
+            const waiting = await battles.waiting(tx, personId);
+            if (waiting?.challengedId === userId && !seenSince(CODE_ALIVE)(waiting)) await stopWaiting(tx, personId);
+          }
+        });
+      }
+      const rows = await people.withPeople(all.filter(seenSince(SEARCH_ALIVE)));
+      return rows.flatMap(({ code, subject, person }) => (code ? [{ code, subject, from: person }] : []));
+    },
+
+    decline: (userId: string, code: string) => battles.decline(userId, code),
 
     /** Returns the battle if someone was found just before. */
     leave: (userId: string, now = new Date()): Promise<string | null> =>
       matching(async (tx) => {
-        await battles.stopWaiting(tx, userId);
+        await stopWaiting(tx, userId);
         return active(tx, userId, now);
       }),
 
@@ -337,11 +412,10 @@ export function createBattleService({ db, battles, rewards, shop, pictures }: Ba
       matching(async (tx) => {
         if (await active(tx, userId, now)) throw new AppError("conflict", "Finish the battle you are in first.");
         const host = await battles.byCode(tx, code, new Date(now.getTime() - CODE_ALIVE));
-        if (!host) throw notFound("That code isn't open. Ask your friend to keep the battle page open, and check the code.");
+        // A code for one friend says no more to anyone else than a wrong one.
+        if (!host || (host.challengedId && host.challengedId !== userId)) throw notFound("That code isn't open. Ask your friend to keep the battle page open, and check the code.");
         if (host.userId === userId) throw new AppError("bad_request", "This is your own code. Send it to a friend.");
-        const played = await battles.ratedBetween(tx, userId, host.userId, new Date(now.getTime() - DAY));
-        const rated = played < RATED_FRIEND_BATTLES;
-        return start(tx, { subject: host.subject, friend: true, rated }, [host, { userId, timeZone }], now);
+        return startFriendly(tx, host, { userId, timeZone }, now);
       }),
 
     find: (userId: string, id: string, now = new Date()) => act(userId, id, now),

@@ -1,6 +1,7 @@
 import type { BattleOutcome, BattleSubject } from "@budlearn/contracts";
 import { boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { ownerId } from "../../infra/db/owner.ts";
+import { user } from "../auth/schema.ts";
 
 const moment = (name: string) => timestamp(name, { withTimezone: true });
 const subject = () => text("subject").$type<BattleSubject>().notNull();
@@ -35,6 +36,9 @@ export const battleQueue = pgTable("battle_queue", {
   userId: ownerId().primaryKey(),
   subject: subject(),
   code: text("code").unique(),
+  /** The only one who may use the code, when a friend was challenged. */
+  challengedId: text("challenged_id").references(() => user.id, { onDelete: "cascade" }),
+  declined: boolean("declined").notNull().default(false),
   timeZone: text("time_zone").notNull(),
   joinedAt: moment("joined_at").notNull(),
   seenAt: moment("seen_at").notNull(),

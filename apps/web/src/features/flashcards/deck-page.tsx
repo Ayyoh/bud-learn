@@ -9,6 +9,7 @@ import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Unavailable } from "@/components/unavailable";
 import { PageBud } from "@/features/rewards";
+import { ShareButton } from "@/features/sharing";
 import { difficultyLabels, OriginNote, SetProgress } from "@/features/study";
 import { api } from "@/lib/api";
 import { isNotFound } from "@/lib/errors";
@@ -51,15 +52,18 @@ export function DeckPage({ id }: { id: string }) {
           {deck.title}
           <PageBud small holding="cards" />
         </h1>
-        <ConfirmDelete
-          title="Delete this deck?"
-          description="Its cards and your review history for them will be removed for good."
-          onConfirm={() => remove.mutate()}
-        >
-          <Button variant="ghost" size="icon" aria-label="Delete deck" disabled={remove.isPending}>
-            <Trash2 aria-hidden />
-          </Button>
-        </ConfirmDelete>
+        <div className="flex">
+          {deck.status === "ready" && deck.cards.length > 0 && <ShareButton kind="deck" setId={id} />}
+          <ConfirmDelete
+            title="Delete this deck?"
+            description="Its cards and your review history for them will be removed for good."
+            onConfirm={() => remove.mutate()}
+          >
+            <Button variant="ghost" size="icon" aria-label="Delete deck" disabled={remove.isPending}>
+              <Trash2 aria-hidden />
+            </Button>
+          </ConfirmDelete>
+        </div>
       </div>
       {(remove.isError || removeCard.isError) && (
         <p role="alert" className="mt-3 text-sm text-destructive">
@@ -114,7 +118,11 @@ export function DeckPage({ id }: { id: string }) {
               </li>
             ))}
           </ul>
-          {!deck.own && <p className="mt-8 text-xs text-muted-foreground">Written by AI. Check important facts.</p>}
+          {!deck.own && (
+            <p className="mt-8 text-xs text-muted-foreground">
+              {deck.sharedBy ? `Shared by ${deck.sharedBy}.` : "Written by AI."} Check important facts.
+            </p>
+          )}
         </>
       )}
     </>

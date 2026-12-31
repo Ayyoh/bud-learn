@@ -1,7 +1,9 @@
 import { type Battle, type BattleOutcome, rankOf } from "@budlearn/contracts";
 import { Link } from "@tanstack/react-router";
-import { Check, X } from "lucide-react";
+import { Check, Swords, X } from "lucide-react";
+import { use } from "react";
 import { Button } from "@/components/ui/button";
+import { ChallengeContext } from "@/features/friends";
 import { RankEmblem } from "@/features/look";
 import { cn } from "@/lib/utils";
 import { outcomeNames, signed } from "./labels";
@@ -11,7 +13,8 @@ function reasonFor(outcome: BattleOutcome, cutShort: boolean): string {
   return { win: "You scored more points.", loss: "Your opponent scored more points.", draw: "You both scored the same." }[outcome];
 }
 
-export function Result({ battle: { me, rated, answers }, result }: { battle: Battle; result: NonNullable<Battle["result"]> }) {
+export function Result({ battle: { me, opponent, subject, rated, answers, rematch }, result }: { battle: Battle; result: NonNullable<Battle["result"]> }) {
+  const challenge = use(ChallengeContext);
   const { outcome, mmrChange, cutShort } = result;
   const mmr = me.mmr + mmrChange;
   const [before, after] = [rankOf(me.mmr), rankOf(mmr)];
@@ -33,9 +36,17 @@ export function Result({ battle: { me, rated, answers }, result }: { battle: Bat
             {after.step > before.step ? "Rank up" : "Rank down"}: {after.name}
           </p>
         )}
-        <Button asChild className="mt-6">
-          <Link to="/battles">Back to battles</Link>
-        </Button>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          {rematch && (
+            <Button aria-haspopup="dialog" aria-label={`Rematch ${opponent?.name}`} onClick={() => challenge(rematch, subject)}>
+              <Swords aria-hidden />
+              Rematch
+            </Button>
+          )}
+          <Button asChild variant={rematch ? "outline" : "default"}>
+            <Link to="/battles">Back to battles</Link>
+          </Button>
+        </div>
       </section>
       {answers.length > 0 && (
         <section className="mt-10">

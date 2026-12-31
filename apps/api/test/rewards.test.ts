@@ -3,6 +3,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { dayIn } from "../src/core/days.ts";
 import { flashcard, studyDay, studyTask, user } from "../src/infra/db/schema.ts";
+import { createNotificationsFeature } from "../src/modules/notifications/index.ts";
+import { createPeopleFeature } from "../src/modules/people/index.ts";
 import { questsFor } from "../src/modules/rewards/quests.ts";
 import { createRewardRepository, type Earned } from "../src/modules/rewards/repository.ts";
 import { createRewardService } from "../src/modules/rewards/service.ts";
@@ -10,14 +12,15 @@ import { streakOf } from "../src/modules/rewards/streak.ts";
 import { createTestApp } from "./harness.ts";
 import { createSet, type Student } from "./study.ts";
 
-const { db, close, signUp, send, removeUsers } = createTestApp();
+const { db, dependencies, close, signUp, send, removeUsers } = createTestApp();
 const [ana, ben] = ["rewards-ana@example.com", "rewards-ben@example.com"] as const;
 beforeEach(() => removeUsers(ana, ben));
 afterAll(close);
 
 const timeZone = "Asia/Manila";
 const today = () => dayIn(timeZone)(new Date());
-const service = createRewardService(db, createRewardRepository(db));
+const notifications = createNotificationsFeature(dependencies, { people: createPeopleFeature(dependencies) }).service;
+const service = createRewardService(db, createRewardRepository(db), notifications);
 const getRewards = async (as: Student) =>
   rewardsSchema.parse(await (await as("GET", `/api/rewards?timeZone=${timeZone}`)).json());
 async function idOf(email: string) {
@@ -153,6 +156,9 @@ it("pays coins for quests, levels and achievements, once each", async () => {
   expect(rewards.quests.every(({ progress, target }) => progress === target)).toBe(true);
   expect(levelOf(rewards.xp).level).toBe(2);
   expect(rewards.achievements.filter(({ unlockedAt }) => unlockedAt).map(({ key }) => key)).toEqual(["first_quiz"]);
+  // Both came at the same moment.
+  const news = (await notifications.list(id)).map(({ kind, detail }) => `${kind} ${detail}`);
+  expect(news.sort()).toEqual(["achievement first_quiz", "level_up 2"]);
   expect(rewards.coins).toBe(3 * COINS.quest + COINS.allQuests + COINS.levelUp + COINS.achievement);
 });
 

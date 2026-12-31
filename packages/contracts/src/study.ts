@@ -33,6 +33,8 @@ export const studySetSchema = z.object({
   title: z.string(),
   /** Written by the student rather than by AI. */
   own: z.boolean(),
+  /** The friend this is a copy from. */
+  sharedBy: z.string().nullable(),
   topic: topicRefSchema.nullable(),
   document: z.object({ id: idSchema, name: z.string() }).nullable(),
   status: z.enum(["processing", "ready", "failed"]),

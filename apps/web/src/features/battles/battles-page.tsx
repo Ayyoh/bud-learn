@@ -9,15 +9,14 @@ import {
   rankOf,
   ranks,
 } from "@budlearn/contracts";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { UserRound } from "lucide-react";
 import { type ComponentProps, useState } from "react";
 import { EmptyNote } from "@/components/empty-note";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
-import { currentUserQuery } from "@/features/auth";
-import { RankEmblem, useLook, usePictures } from "@/features/look";
+import { RankEmblem } from "@/features/look";
 import { PageBud } from "@/features/rewards";
 import { formatMoment } from "@/lib/days";
 import { cn } from "@/lib/utils";
@@ -27,6 +26,7 @@ import { Lobby } from "./lobby";
 import { battlesQuery } from "./queries";
 import { RankCard } from "./rank-card";
 import { SubjectChoices } from "./subject-choices";
+import { useMe } from "./use-me";
 
 /** `code` is from a link a friend sent. */
 export function BattlesPage({ code }: { code: string | undefined }) {
@@ -68,8 +68,7 @@ interface OverviewProps extends Pick<ComponentProps<typeof Lobby>, "isSearching"
 }
 
 function Overview({ overview: { record, activeId, recent }, isSearching, ...lobby }: OverviewProps) {
-  const { data: user } = useSuspenseQuery(currentUserQuery);
-  const me = { name: user?.name ?? "", look: useLook(), pictures: usePictures(), mmr: record.mmr };
+  const me = useMe(record.mmr);
   const current = rankOf(record.mmr);
   const [subject, setSubject] = useState<BattleSubject>("math");
   return (

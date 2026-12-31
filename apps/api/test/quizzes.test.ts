@@ -1,6 +1,7 @@
 import {
   attemptDetailSchema,
   type CreateQuiz,
+  notificationListSchema,
   quizDetailSchema,
   quizListSchema,
   subjectListSchema,
@@ -64,6 +65,7 @@ afterAll(close);
 
 const getQuiz = async (as: Student, id: string) =>
   quizDetailSchema.parse(await (await as("GET", `/api/quizzes/${id}`)).json());
+const newsOf = async (as: Student) => notificationListSchema.parse(await (await as("GET", "/api/notifications")).json());
 async function makeQuiz(as: Student, extra: Partial<CreateQuiz> = {}) {
   const id = await createSet(as, "/api/quizzes", request(extra));
   await write(id);
@@ -277,12 +279,18 @@ it("explains a failed quiz and can try it again", async () => {
   expect(await write(id)).toBe(1);
   expect(await getQuiz(as, id)).toMatchObject({ status: "failed", error: expect.stringContaining("today's free AI quota") });
   expect((await submit(as, id, [])).status).toBe(404);
+  expect(await newsOf(as)).toMatchObject([{ kind: "quiz_failed", targetId: id, detail: "Plants" }]);
 
   authorScript.reply = () => quizOf(mixed);
   expect((await as("POST", `/api/quizzes/${id}/retry`)).status).toBe(202);
+  expect(await newsOf(as)).toEqual([]);
   await write(id);
+  expect(await newsOf(as)).toMatchObject([{ kind: "quiz_ready", targetId: id, detail: "Plants", read: false }]);
   expect(await getQuiz(as, id)).toMatchObject({ status: "ready", error: null });
   expect((await as("POST", `/api/quizzes/${id}/retry`)).status).toBe(404);
+  // Nothing leads to a quiz that is gone.
+  await as("DELETE", `/api/quizzes/${id}`);
+  expect(await newsOf(as)).toEqual([]);
 });
 
 it("checks requests and limits how many are written at once", async () => {

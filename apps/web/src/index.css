@@ -29,6 +29,7 @@
   --xp: oklch(0.54 0.21 292);
   --streak: oklch(0.63 0.2 42);
   --coin: oklch(0.64 0.14 75);
+  --online: oklch(0.63 0.17 149);
   --freeze: oklch(0.6 0.13 235);
 }
 
@@ -55,6 +56,7 @@
   --xp: oklch(0.72 0.16 292);
   --streak: oklch(0.74 0.17 50);
   --coin: oklch(0.82 0.15 85);
+  --online: oklch(0.75 0.18 149);
   --freeze: oklch(0.77 0.12 230);
 }
 
@@ -85,6 +87,7 @@
   --color-xp: var(--xp);
   --color-streak: var(--streak);
   --color-coin: var(--coin);
+  --color-online: var(--online);
   --color-freeze: var(--freeze);
 }
 

@@ -133,8 +133,8 @@ export function createBattleRepository(db: Database) {
       await tx.insert(battleQueue).values(row).onConflictDoUpdate({ target: battleQueue.userId, set: row });
     },
 
-    async stopWaiting(tx: Transaction, ...userIds: string[]): Promise<void> {
-      await tx.delete(battleQueue).where(inArray(battleQueue.userId, userIds));
+    async stopWaiting(tx: Transaction, userId: string): Promise<void> {
+      await tx.delete(battleQueue).where(eq(battleQueue.userId, userId));
     },
 
     /** Others waiting for anyone in this subject, with their MMR. */
@@ -163,6 +163,21 @@ export function createBattleRepository(db: Database) {
         .from(battleQueue)
         .where(and(eq(battleQueue.code, code), gt(battleQueue.seenAt, seenSince)));
       return row ?? null;
+    },
+
+    /** Friends who asked this student for a battle and got no answer yet, including those who have left since. */
+    challenges: (userId: string) =>
+      db
+        .select({ personId: battleQueue.userId, code: battleQueue.code, subject: battleQueue.subject, seenAt: battleQueue.seenAt })
+        .from(battleQueue)
+        .where(and(eq(battleQueue.challengedId, userId), eq(battleQueue.declined, false)))
+        .orderBy(asc(battleQueue.joinedAt)),
+
+    async decline(userId: string, code: string): Promise<void> {
+      await db
+        .update(battleQueue)
+        .set({ declined: true })
+        .where(and(eq(battleQueue.code, code), eq(battleQueue.challengedId, userId)));
     },
 
     async mmr(userId: string, from: Reader = db): Promise<number> {
@@ -281,6 +296,20 @@ export function createBattleRepository(db: Database) {
         .groupBy(battlePlayer.outcome);
       const of = (outcome: BattleOutcome) => outcomes.find((row) => row.outcome === outcome)?.count ?? 0;
       return { mmr: rating?.mmr ?? 0, best: rating?.best ?? 0, wins: of("win"), losses: of("loss"), draws: of("draw") };
+    },
+
+    /** How a student's finished battles against each of these others went, those they battled most first. */
+    async against(userId: string, others: string[], limit: number): Promise<{ personId: string; wins: number; losses: number; draws: number }[]> {
+      const rival = alias(battlePlayer, "rival");
+      const of = (outcome: BattleOutcome) => sql<number>`count(*) filter (where ${battlePlayer.outcome} = ${outcome})::int`;
+      return db
+        .select({ personId: rival.userId, wins: of("win"), losses: of("loss"), draws: of("draw") })
+        .from(battlePlayer)
+        .innerJoin(rival, and(eq(rival.battleId, battlePlayer.battleId), inArray(rival.userId, others)))
+        .where(and(eq(battlePlayer.userId, userId), isNotNull(battlePlayer.outcome)))
+        .groupBy(rival.userId)
+        .orderBy(desc(count()), asc(rival.userId))
+        .limit(limit);
     },
 
     async recent(userId: string): Promise<BattleOverview["recent"]> {

@@ -1,7 +1,9 @@
 import { describeAiError } from "../../ai/errors.ts";
 import type { Embedder } from "../../ai/embedder.ts";
 import type { ConfiguredModel } from "../../ai/models.ts";
+import type { Transaction } from "../../infra/db/client.ts";
 import type { FileStorage } from "../../infra/storage/storage.ts";
+import type { NotificationService } from "../notifications/index.ts";
 import { chunkDocument } from "./chunk.ts";
 import { extractDocument, UnreadableDocumentError } from "./extract.ts";
 import { writeGuide } from "./guide.ts";
@@ -21,9 +23,17 @@ interface ProcessorDependencies {
   embedder: Embedder;
   summaryModel: ConfiguredModel;
   readImage: ImageReader;
+  notifications: NotificationService;
 }
 
-export function createDocumentProcessor({ documents, storage, embedder, summaryModel, readImage }: ProcessorDependencies) {
+export function createDocumentProcessor(dependencies: ProcessorDependencies) {
+  const { documents, storage, embedder, summaryModel, readImage, notifications } = dependencies;
+
+  /** The student may be anywhere by now, so they are told. */
+  const tell = ({ kind, documentId }: Job, failed: boolean) => (tx: Transaction, { userId, name }: { userId: string; name: string }) =>
+    notifications.finished(tx, { userId, work: kind === "index" ? "document" : "guide", targetId: documentId, detail: name, failed });
+  const fail = (job: Job, message: string) => documents.failJob(job, message, tell(job, true));
+
   async function index(job: Job) {
     const document = await documents.findForJob(job.documentId);
     if (!document) return;
@@ -43,13 +53,13 @@ export function createDocumentProcessor({ documents, storage, embedder, summaryM
       });
       await documents.extendClaim(job, CLAIM_MS);
     }
-    await documents.saveIndex(job, pageCount, indexed);
+    await documents.saveIndex(job, pageCount, indexed, tell(job, false));
   }
 
   async function guide(job: Job) {
     const chunks = await documents.chunks(job.documentId);
     const { guide, coverage } = await writeGuide(summaryModel, chunks, () => documents.extendClaim(job, CLAIM_MS));
-    await documents.saveGuide(job, guide, coverage);
+    await documents.saveGuide(job, guide, coverage, tell(job, false));
   }
 
   const giveUpMessage = (job: Job, error: unknown) =>
@@ -67,20 +77,20 @@ export function createDocumentProcessor({ documents, storage, embedder, summaryM
       if (!job) return false;
       // Reaching this means earlier attempts died without reporting, such as by running out of memory.
       if (job.attempts > MAX_ATTEMPTS) {
-        await documents.failJob(job, giveUpMessage(job, null));
+        await fail(job, giveUpMessage(job, null));
         return true;
       }
       try {
         await (job.kind === "index" ? index(job) : guide(job));
       } catch (error) {
         if (error instanceof UnreadableDocumentError) {
-          await documents.failJob(job, error.message);
+          await fail(job, error.message);
           return true;
         }
         console.error(`Document ${job.kind} job failed (attempt ${job.attempts}):`, error);
         // Guides already retry each request; doing it all again would waste the free quota.
         if (job.kind === "guide" || job.attempts === MAX_ATTEMPTS) {
-          await documents.failJob(job, giveUpMessage(job, error));
+          await fail(job, giveUpMessage(job, error));
         } else {
           await documents.extendClaim(job, RETRY_DELAY_MS);
         }

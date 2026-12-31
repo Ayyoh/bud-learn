@@ -8,6 +8,8 @@ import { toTopicRef } from "../subjects/index.ts";
 export type StudyKind = typeof studySet.$inferSelect.kind;
 export type StudyJob = typeof studySet.$inferSelect;
 
+type Alongside = (tx: Transaction) => Promise<void>;
+
 export interface NewSet {
   kind: StudyKind;
   title: string;
@@ -25,6 +27,7 @@ export const setColumns = {
   id: studySet.id,
   title: studySet.title,
   own: sql<boolean>`${studySet.source}->>'kind' = 'own'`,
+  sharedBy: sql<string | null>`${studySet.source}->>'from'`,
   topicId: topic.id,
   topicName: topic.name,
   subjectName: subject.name,
@@ -40,6 +43,7 @@ interface SetRow {
   id: string;
   title: string;
   own: boolean;
+  sharedBy: string | null;
   topicId: string | null;
   topicName: string | null;
   subjectName: string | null;
@@ -55,6 +59,7 @@ export const toStudySet = (row: SetRow): StudySet => ({
   id: row.id,
   title: row.title,
   own: row.own,
+  sharedBy: row.sharedBy,
   topic: toTopicRef(row),
   document: row.documentId && row.documentName ? { id: row.documentId, name: row.documentName } : null,
   status: row.status,
@@ -113,20 +118,25 @@ export function createStudyRepository(db: Database) {
       return row?.total ?? 0;
     },
 
-    async delete(userId: string, kind: StudyKind, id: string): Promise<boolean> {
-      const rows = await db.delete(studySet).where(owned(userId, kind, id)).returning({ id: studySet.id });
-      return rows.length > 0;
-    },
+    /** `alongside` happens in the same transaction, here and below, and only when there was something to change. */
+    delete: (userId: string, kind: StudyKind, id: string, alongside: Alongside): Promise<boolean> =>
+      db.transaction(async (tx) => {
+        const rows = await tx.delete(studySet).where(owned(userId, kind, id)).returning({ id: studySet.id });
+        if (rows.length > 0) await alongside(tx);
+        return rows.length > 0;
+      }),
 
     /** Queues a failed set again. False when it doesn't exist or hasn't failed. */
-    async retry(userId: string, kind: StudyKind, id: string): Promise<boolean> {
-      const rows = await db
-        .update(studySet)
-        .set({ status: "processing", error: null, attempts: 0, availableAt: sql`now()` })
-        .where(and(owned(userId, kind, id), eq(studySet.status, "failed")))
-        .returning({ id: studySet.id });
-      return rows.length > 0;
-    },
+    retry: (userId: string, kind: StudyKind, id: string, alongside: Alongside): Promise<boolean> =>
+      db.transaction(async (tx) => {
+        const rows = await tx
+          .update(studySet)
+          .set({ status: "processing", error: null, attempts: 0, availableAt: sql`now()` })
+          .where(and(owned(userId, kind, id), eq(studySet.status, "failed")))
+          .returning({ id: studySet.id });
+        if (rows.length > 0) await alongside(tx);
+        return rows.length > 0;
+      }),
 
     // For the worker, which acts on queued sets whoever owns them.
 
@@ -162,8 +172,15 @@ export function createStudyRepository(db: Database) {
         .where(eq(studySet.id, id));
     },
 
-    async fail(id: string, message: string): Promise<void> {
-      await db.update(studySet).set({ status: "failed", error: message }).where(eq(studySet.id, id));
+    async fail(id: string, message: string, alongside: Alongside): Promise<void> {
+      await db.transaction(async (tx) => {
+        const rows = await tx
+          .update(studySet)
+          .set({ status: "failed", error: message })
+          .where(eq(studySet.id, id))
+          .returning({ id: studySet.id });
+        if (rows.length > 0) await alongside(tx);
+      });
     },
 
     /** Marks the set ready and saves its contents together, unless the student deleted it or it is already done. */

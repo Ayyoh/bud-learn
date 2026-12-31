@@ -2,12 +2,14 @@ import type { Hono } from "hono";
 import type { Embedder } from "../ai/embedder.ts";
 import type { Models } from "../ai/models.ts";
 import type { AuthenticatedEnv } from "../http/router.ts";
+import type { ChangeFeed } from "../infra/db/changes.ts";
 import type { Database } from "../infra/db/client.ts";
 import type { FileStorage } from "../infra/storage/storage.ts";
 
 /** What every feature can build on. */
 export interface Platform {
   db: Database;
+  changes: ChangeFeed;
   models: Models;
   embedder: Embedder;
   storage: FileStorage;

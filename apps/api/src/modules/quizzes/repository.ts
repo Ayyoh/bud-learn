@@ -17,6 +17,17 @@ export async function insertQuestions(tx: Transaction, setId: string, questions:
   await tx.insert(quizQuestion).values(questions.map((question, position) => ({ ...question, position, setId })));
 }
 
+/** Copies the questions of one quiz into another, without the passages they came from, which may be private. */
+export async function copyQuestions(tx: Transaction, fromId: string, toId: string): Promise<void> {
+  const { type, concept, prompt, options, answer, accepted, explanation } = quizQuestion;
+  const questions = await tx
+    .select({ type, concept, prompt, options, answer, accepted, explanation })
+    .from(quizQuestion)
+    .where(eq(quizQuestion.setId, fromId))
+    .orderBy(asc(quizQuestion.position));
+  await insertQuestions(tx, toId, questions);
+}
+
 export function createQuizRepository(db: Database) {
   const isQuiz = (userId: string, id?: string) =>
     and(eq(studySet.userId, userId), eq(studySet.kind, "quiz"), id ? eq(studySet.id, id) : undefined);

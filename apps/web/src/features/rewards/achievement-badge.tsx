@@ -12,13 +12,20 @@ const colors: Partial<Record<Achievement["metric"], string>> = {
   banners: "bg-coin/12 text-coin",
 };
 
-export function AchievementBadge({ metric, unlocked }: { metric: Achievement["metric"]; unlocked: boolean }) {
+interface AchievementBadgeProps {
+  metric: Achievement["metric"];
+  unlocked: boolean;
+  className?: string;
+}
+
+export function AchievementBadge({ metric, unlocked, className }: AchievementBadgeProps) {
   const Icon = achievementIcons[metric];
   return (
     <span
       className={cn(
         "flex size-10 shrink-0 items-center justify-center rounded-full",
         unlocked ? (colors[metric] ?? "bg-xp/12 text-xp") : "bg-muted text-muted-foreground",
+        className,
       )}
     >
       <Icon aria-hidden className="size-5" />

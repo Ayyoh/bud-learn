@@ -49,6 +49,7 @@ export function useSearch(search: SearchBattle, onStop: () => void) {
 
   return {
     code: data?.code ?? null,
+    isDeclined: data?.declined ?? false,
     isOffline: isError,
     seconds,
     time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`,

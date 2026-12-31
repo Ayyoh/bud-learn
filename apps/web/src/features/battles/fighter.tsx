@@ -24,7 +24,8 @@ const card = "relative flex w-full min-w-0 flex-col overflow-hidden rounded-2xl 
 const tall = "h-60";
 
 interface FighterProps {
-  player: Pick<BattlePlayer, "name" | "look" | "pictures" | "mmr">;
+  /** Without MMR when they keep their rank to themselves. */
+  player: Pick<BattlePlayer, "name" | "look" | "pictures"> & { mmr: number | null };
   isMe?: boolean;
   /** Lower, to leave room for a question. */
   compact?: boolean;
@@ -55,11 +56,17 @@ export function Fighter({ player: { name, look, pictures, mmr }, isMe = false, c
       </div>
       <div className="relative border-t bg-card px-2 py-3 text-center">
         <p className="truncate font-medium">{name}</p>
-        <p className="mt-1 flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-muted-foreground">
-          <RankEmblem mmr={mmr} className="size-6" />
-          <span className="tabular-nums">
-            {rankOf(mmr).name} · {mmr.toLocaleString()}
-          </span>
+        <p className="mt-1 flex min-h-6 flex-wrap items-center justify-center gap-x-1.5 text-xs text-muted-foreground">
+          {mmr === null ? (
+            "Rank hidden"
+          ) : (
+            <>
+              <RankEmblem mmr={mmr} className="size-6" />
+              <span className="tabular-nums">
+                {rankOf(mmr).name} · {mmr.toLocaleString()}
+              </span>
+            </>
+          )}
         </p>
         {score && <Score {...score} />}
       </div>

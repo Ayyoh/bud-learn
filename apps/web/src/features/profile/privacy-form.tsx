@@ -5,6 +5,7 @@ import { NativeSelect } from "@/components/native-select";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { showWindow } from "@/lib/windows";
 import { privacyQuery } from "./queries";
 
 const audienceNames: Record<Audience, string> = { everyone: "Everyone", friends: "Friends", me: "Only me" };
@@ -15,7 +16,7 @@ const parts: { key: keyof Privacy; label: string; hint: string }[] = [
   { key: "achievements", label: "Achievements", hint: "Those you pinned, and how many you have" },
   { key: "subjects", label: "Best subjects", hint: "How well you know them" },
   { key: "results", label: "Quizzes and flashcards", hint: "Your scores and totals" },
-  { key: "battles", label: "Battle record", hint: "Your wins and losses. Opponents always see your rank" },
+  { key: "battles", label: "Battle record", hint: "Friends' profiles show how you did against them, unless this is Only me. Opponents always see your rank" },
   { key: "coins", label: "Coins", hint: "How many you have" },
 ];
 
@@ -56,7 +57,7 @@ function Choices({ privacy }: { privacy: Privacy }) {
   return (
     <>
       <p className="text-sm text-muted-foreground">
-        Everyone means anyone signed in to BudLearn. Your name, avatar, border, banner and Bud always show. Your email, documents,
+        Everyone means anyone signed in to BudLearn. Your name, username, avatar, border, banner and Bud always show. Your email, documents,
         chats and weak topics never do.
       </p>
       <div role="group" aria-label="Set everything at once" className="mt-4 flex flex-wrap gap-2">
@@ -95,16 +96,19 @@ function Choices({ privacy }: { privacy: Privacy }) {
         ))}
       </ul>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
-        <Link to="/profile" search={{ as: "friends" }} className="underline underline-offset-4 hover:text-foreground">
+        <Link
+          to="."
+          search={showWindow("profile", "friends")}
+          replace
+          resetScroll={false}
+          className="underline underline-offset-4 hover:text-foreground"
+        >
           See your profile as a friend would
         </Link>
         <p role="status">
           {save.isPending ? "Saving…" : save.isError ? <span className="text-destructive">Couldn't save. Try again.</span> : save.isSuccess && "Saved"}
         </p>
       </div>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Nobody else can open profiles yet. These choices take effect once friends are added to BudLearn.
-      </p>
     </>
   );
 }

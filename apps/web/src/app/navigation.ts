@@ -12,6 +12,7 @@ import {
   MessageCircle,
   Presentation,
   Swords,
+  Users,
 } from "lucide-react";
 
 /** The sidebar, top to bottom. A new page needs only a line here. */
@@ -28,6 +29,7 @@ export const navigation = [
     ],
   },
   { to: "/battles", label: "Battles", icon: Swords },
+  { to: "/friends", label: "Friends", icon: Users },
   { to: "/subjects", label: "Subjects", icon: BookOpen },
   { to: "/planner", label: "Planner", icon: CalendarCheck },
   { to: "/progress", label: "Progress", icon: ChartNoAxesColumn },

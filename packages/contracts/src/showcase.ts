@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { battleRecordSchema } from "./battles.ts";
+import { personSchema, relationSchema } from "./friends.ts";
 import { daySchema } from "./progress.ts";
 import { picturesSchema } from "./pictures.ts";
 import { type AchievementKey, achievements } from "./rewards.ts";
@@ -50,6 +51,7 @@ const percent = z.number().int().nullable();
 /** Each part is null when the person looking may not see it. */
 export const profileCardSchema = z.object({
   name: z.string(),
+  username: z.string(),
   joinedAt: z.iso.datetime(),
   look: lookSchema,
   pictures: picturesSchema,
@@ -81,6 +83,38 @@ export const profileCardSchema = z.object({
     })
     .nullable(),
   battles: battleRecordSchema.nullable(),
+  /** Friends they have battled, those they battled most first. The numbers are how it went for the owner of the profile. */
+  rivals: z
+    .array(
+      personSchema.extend({
+        wins: total,
+        losses: total,
+        draws: total,
+        /** The student who is looking. */
+        isMe: z.boolean(),
+      }),
+    )
+    .nullable(),
   coins: total.nullable(),
 });
 export type ProfileCard = z.infer<typeof profileCardSchema>;
+
+/** The student and their friends by the XP of this week, the most first. */
+export const weeklyRankingSchema = z.array(
+  personSchema.extend({
+    xp: total,
+    /** The same for those with as much XP. */
+    place: total,
+    isMe: z.boolean(),
+  }),
+);
+export type WeeklyRanking = z.infer<typeof weeklyRankingSchema>;
+
+/** Someone's profile, as the student may see it. */
+export const visitSchema = z.object({
+  relation: relationSchema,
+  /** Whether the student could send them a friend request now. */
+  canAsk: z.boolean(),
+  card: profileCardSchema,
+});
+export type Visit = z.infer<typeof visitSchema>;

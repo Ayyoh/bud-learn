@@ -32,10 +32,11 @@ After pulling changes, run `pnpm install`, `pnpm env:init` (adds new settings, k
 
 - `apps/web`: React website
   - `features/`: one folder per feature, with its pages, forms and data
-  - `app/`: the frame around every page: the sidebar, and the tools that stay open between pages
+  - `app/`: the frame around every page: the sidebar, the tools that stay open between pages, and the profile and settings
+    windows, which `?window=profile` or `?window=settings` opens over any page
   - `components/`, `lib/`: what features share. Nothing here knows about a feature.
-  - `routes/`: one small file per address, which picks the page to show. Home and Settings bring several features
-    together, so they are written here.
+  - `routes/`: one small file per address, which picks the page to show. Home brings several features together,
+    so it is written here.
 - `apps/api`: Hono API. `server.ts` answers requests. `worker.ts` is a second process for slow work, such as reading
   documents and writing quizzes. Both run the features listed in `features.ts`.
   - `modules/`: one folder per feature
@@ -47,6 +48,21 @@ After pulling changes, run `pnpm install`, `pnpm env:init` (adds new settings, k
 The browser sends API requests to `/api` on the website's own address. Vite forwards them in development; a production
 web server needs the same rule. The API runs with `pnpm --filter @budlearn/api start` and reads its settings from
 environment variables.
+
+## Live updates
+
+Pages show changes without a refresh, also when another student, the worker or another tab made them:
+
+1. A database trigger announces the change with `pg_notify`, as a topic and the student it concerns (`announce_change` in
+   migration `0023_live_changes.sql`). It is sent when the transaction commits.
+2. `infra/db/changes.ts` listens to that, and `GET /api/changes` passes the topic on to the student's open pages. No data goes
+   along, so pages load it through the usual requests, with the usual checks.
+3. `app/live-updates.tsx` in the website lists what each topic shows on, and loads that again. A hidden page disconnects, and
+   catches up when it is opened again.
+
+For a new table, add a trigger in a migration (`drizzle-kit generate --custom`) and a topic in `packages/contracts/src/changes.ts`,
+or use one that is there. In production, `DATABASE_URL` has to reach Postgres itself, because a connection pooler such as PgBouncer
+in transaction mode drops what is listened to, and the web server must not buffer `/api/changes`.
 
 ## Adding a feature
 
@@ -71,8 +87,8 @@ Server:
 - Features use each other only through `index.ts`. Queries may join another feature's tables, but only its owner should
   write to them; sorting lists is the one exception. `pnpm lint` checks the imports.
 - Limits that parallel requests could slip past use `lockStudent` from `infra/db/locks.ts`.
-- Live updates, such as for chat between friends, don't exist yet. When a feature needs them, the connection belongs in
-  `infra/`, passed to features through `Platform` like file storage is.
+- What other students do shows up because open pages ask again every few seconds, which works on any host. If a feature
+  needs a lasting connection, it belongs in `infra/`, passed to features through `Platform` like file storage is.
 
 Website:
 
@@ -142,6 +158,34 @@ Website:
 - Questions come from a bank everyone shares. It starts with those in `starter.ts`. When a subject is played, the worker adds
   some: one model writes them, another judges every choice, and only those with exactly one right choice are kept.
 
+## Friends
+
+- `modules/people` keeps usernames. Every new account gets one made from its name, which can be changed in Settings. The
+  Friends page searches names and usernames for close matches, with Postgres' `pg_trgm`, and `/friend-suggestions` shows
+  people with friends in common first, then random ones. The list renews when something changes between students (`keep` holds the
+  others in place), so someone whose request was declined is suggested again at once.
+  Students who turn suggestions off (`listed`) are found by their exact username only. Other features turn ids into names
+  and pictures with `people.withPeople`.
+- While BudLearn is in view, the website says so every 30 seconds (`/presence`). Friends see a student as online until 75
+  seconds after the last sign. Nothing is kept for students who don't show it.
+- `modules/friends` keeps one row per pair of students: a request until `acceptedAt` is set. If both ask, they are friends.
+  Declining, removing and blocking are quiet. For someone who is blocked, the other doesn't exist. Whoever was declined can ask
+  again after 7 days, and students can turn requests off (`takesRequests`). The website says the same in both cases.
+- `modules/notifications` keeps the news behind the bell: what other students did, quizzes, decks, documents and study guides
+  that are ready or failed, and new levels, ranks and achievements. A feature adds to it in the transaction that makes the change.
+  The website reads what the open page already shows by itself (`on-page.tsx`), so the bell stays quiet about it.
+- A challenge nobody answered becomes a notification once the challenger stops waiting. If they closed the browser, that is
+  noticed the next time the other student is around.
+- `modules/sharing` sends quizzes and decks. A friend who adds one gets their own copy, filed under the same subject and
+  topic. The passages it was written from stay behind, because they come from private documents.
+- `/people/<username>` is a student's profile, put together by `modules/showcase` from their privacy choices. Looking at it
+  changes nothing for its owner, such as using up a streak freeze. It also shows how they did in battles against friends, except
+  friends who keep their battles to themselves or don't want to be suggested.
+- The weekly ranking (`/weekly-ranking`) adds up XP from Monday, in the time zone of whoever looks. Friends who hide their XP
+  or activity from friends are left out.
+- A challenge is a place in the battle queue that only one friend can take, so it is gone as soon as the challenger leaves.
+  If both challenge each other in the same subject, as with a rematch, the battle starts without anyone accepting.
+
 ## The tutor
 
 Replies come from Groq. Its free plan allows 100 requests a day and 8,000 tokens a minute per model, so the tutor sends
@@ -196,7 +240,7 @@ Students can also write their own, which are saved ready to use without AI (`sou
 - Up to five accounts can stay signed in on one browser, through Better Auth's multi-session plugin. Switching reloads
   every open tab, so one account's data never shows under another's name.
 - "Sign out" in Settings ends only the current account's session. "Sign out of all accounts" ends every one.
-- The numbers on the Profile page come from `modules/statistics`, which counts the student's saved records on each visit.
+- The numbers in the Profile window come from `modules/statistics`, which counts the student's saved records on each visit.
 
 ## Progress and planner
 
