@@ -231,9 +231,19 @@ it("suggests people and close matches, who can only be added from their profile"
     friends = { ...friends, sent: [freddie] };
     return null;
   });
-  open("/friends");
+  // Suggestions are on a page of their own, however long the list of friends gets.
+  const { router } = open("/friends");
+  await user.click(await screen.findByRole("link", { name: "Friend suggestions" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/friend-suggestions"));
   const suggested = await screen.findByRole("button", { name: /Ben/ });
   expect(suggested.querySelector("[data-banner=sunset]")).toBeTruthy();
+  await user.click(suggested);
+  expect(await screen.findByRole("dialog", { name: "Profile" })).toBeTruthy();
+  await user.click(await screen.findByRole("button", { name: "Close profile" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  await user.click(within(screen.getByRole("main")).getByRole("link", { name: "Friends" }));
+  await screen.findByRole("heading", { name: /^Your friends/ });
+  expect(screen.queryByRole("button", { name: /Ben/ })).toBeNull();
   await user.type(screen.getByRole("searchbox", { name: "Find people" }), "freddie");
   const results = within(await screen.findByRole("list", { name: "Search results" }));
   expect(results.getAllByRole("button")).toHaveLength(2);

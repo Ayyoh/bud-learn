@@ -1,4 +1,5 @@
 export { ChallengeContext } from "./challenge-context";
+export { FriendSuggestionsPage } from "./friend-suggestions-page";
 export { FriendsPage } from "./friends-page";
 export { PersonRow } from "./person-row";
 export { Presence } from "./presence";

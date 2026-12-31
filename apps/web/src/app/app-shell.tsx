@@ -52,7 +52,8 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
             </SheetContent>
           </Sheet>
         </header>
-        <main className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-12">
+        {/* A page with a lot side by side asks for more room with data-wide. */}
+        <main className="mx-auto w-full max-w-3xl px-5 py-8 has-data-wide:max-w-[92rem] md:px-10 md:py-12">
           {children}
         </main>
         <Presence />

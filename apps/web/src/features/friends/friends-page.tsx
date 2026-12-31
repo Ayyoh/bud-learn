@@ -9,7 +9,6 @@ import { PageBud } from "@/features/rewards";
 import { PeopleSearch } from "./people-search";
 import { PersonRow } from "./person-row";
 import { liveFriendsQuery } from "./queries";
-import { RandomPeople } from "./random-people";
 import { RelationActions } from "./relation-actions";
 
 interface FriendsPageProps {
@@ -51,7 +50,6 @@ interface ListsProps {
 }
 
 function Lists({ friends: { username, friends, received, sent, blocked }, shared, ranking, onOpen }: ListsProps) {
-  const known = [...friends, ...received, ...sent, ...blocked].map((person) => person.username);
   return (
     <>
       <OwnUsername username={username} />
@@ -65,11 +63,10 @@ function Lists({ friends: { username, friends, received, sent, blocked }, shared
           {friends.length > 0 ? (
             <PeopleList people={friends} relation="friends" onOpen={onOpen} />
           ) : (
-            <EmptyNote>No friends yet. Open someone's profile to add them, or send your link.</EmptyNote>
+            <EmptyNote>No friends yet. Look at the friend suggestions, or send your link to someone you know.</EmptyNote>
           )}
         </section>
         {ranking}
-        <RandomPeople known={known} onOpen={onOpen} />
         <People title="Waiting for an answer" people={sent} relation="sent" onOpen={onOpen} />
         <People title="Blocked" people={blocked} relation="blocked" onOpen={onOpen} />
       </PeopleSearch>

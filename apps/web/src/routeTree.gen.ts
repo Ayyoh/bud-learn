@@ -14,6 +14,7 @@ import { Route as GuestRouteImport } from './routes/_guest'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAchievementsRouteImport } from './routes/_app/achievements'
 import { Route as AppChatsRouteImport } from './routes/_app/chats'
+import { Route as AppFriendSuggestionsRouteImport } from './routes/_app/friend-suggestions'
 import { Route as AppFriendsRouteImport } from './routes/_app/friends'
 import { Route as AppPlannerRouteImport } from './routes/_app/planner'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
@@ -59,6 +60,11 @@ const AppAchievementsRoute = AppAchievementsRouteImport.update({
 const AppChatsRoute = AppChatsRouteImport.update({
   id: '/chats',
   path: '/chats',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFriendSuggestionsRoute = AppFriendSuggestionsRouteImport.update({
+  id: '/friend-suggestions',
+  path: '/friend-suggestions',
   getParentRoute: () => AppRoute,
 } as any)
 const AppFriendsRoute = AppFriendsRouteImport.update({
@@ -181,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/achievements': typeof AppAchievementsRoute
   '/chats': typeof AppChatsRoute
+  '/friend-suggestions': typeof AppFriendSuggestionsRoute
   '/friends': typeof AppFriendsRoute
   '/planner': typeof AppPlannerRoute
   '/profile': typeof AppProfileRoute
@@ -209,6 +216,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/achievements': typeof AppAchievementsRoute
   '/chats': typeof AppChatsRoute
+  '/friend-suggestions': typeof AppFriendSuggestionsRoute
   '/friends': typeof AppFriendsRoute
   '/planner': typeof AppPlannerRoute
   '/profile': typeof AppProfileRoute
@@ -239,6 +247,7 @@ export interface FileRoutesById {
   '/_guest': typeof GuestRouteWithChildren
   '/_app/achievements': typeof AppAchievementsRoute
   '/_app/chats': typeof AppChatsRoute
+  '/_app/friend-suggestions': typeof AppFriendSuggestionsRoute
   '/_app/friends': typeof AppFriendsRoute
   '/_app/planner': typeof AppPlannerRoute
   '/_app/profile': typeof AppProfileRoute
@@ -270,6 +279,7 @@ export interface FileRouteTypes {
     | '/'
     | '/achievements'
     | '/chats'
+    | '/friend-suggestions'
     | '/friends'
     | '/planner'
     | '/profile'
@@ -298,6 +308,7 @@ export interface FileRouteTypes {
     | '/'
     | '/achievements'
     | '/chats'
+    | '/friend-suggestions'
     | '/friends'
     | '/planner'
     | '/profile'
@@ -327,6 +338,7 @@ export interface FileRouteTypes {
     | '/_guest'
     | '/_app/achievements'
     | '/_app/chats'
+    | '/_app/friend-suggestions'
     | '/_app/friends'
     | '/_app/planner'
     | '/_app/profile'
@@ -393,6 +405,13 @@ declare module '@tanstack/react-router' {
       path: '/chats'
       fullPath: '/chats'
       preLoaderRoute: typeof AppChatsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/friend-suggestions': {
+      id: '/_app/friend-suggestions'
+      path: '/friend-suggestions'
+      fullPath: '/friend-suggestions'
+      preLoaderRoute: typeof AppFriendSuggestionsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/friends': {
@@ -562,6 +581,7 @@ declare module '@tanstack/react-router' {
 interface AppRouteChildren {
   AppAchievementsRoute: typeof AppAchievementsRoute
   AppChatsRoute: typeof AppChatsRoute
+  AppFriendSuggestionsRoute: typeof AppFriendSuggestionsRoute
   AppFriendsRoute: typeof AppFriendsRoute
   AppPlannerRoute: typeof AppPlannerRoute
   AppProfileRoute: typeof AppProfileRoute
@@ -589,6 +609,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAchievementsRoute: AppAchievementsRoute,
   AppChatsRoute: AppChatsRoute,
+  AppFriendSuggestionsRoute: AppFriendSuggestionsRoute,
   AppFriendsRoute: AppFriendsRoute,
   AppPlannerRoute: AppPlannerRoute,
   AppProfileRoute: AppProfileRoute,

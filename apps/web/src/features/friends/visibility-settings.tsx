@@ -14,7 +14,7 @@ export function VisibilitySettings() {
         checked={data.listed}
         save={api.setListed}
         label="Suggest me to others"
-        hint="You show up on the Friends page and in searches. When this is off, only your exact username finds you."
+        hint="You show up in friend suggestions and searches. When this is off, only your exact username finds you."
       />
       <Setting
         name="showOnline"
