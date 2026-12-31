@@ -58,6 +58,8 @@ function Challenge({ username, subject: chosen }: Asked) {
     return <Loading label="Loading…" />;
   }
   const { relation, card } = person;
+  // Their numbers, so what they lost is what the student won.
+  const record = card.rivals?.find(({ isMe }) => isMe);
   // They may have ended the friendship since the page was loaded.
   if (relation !== "friends") return <Note>You can only challenge friends.</Note>;
   if (battles.data.activeId && !isWaiting) {
@@ -78,6 +80,11 @@ function Challenge({ username, subject: chosen }: Asked) {
         me={<Fighter player={me} isMe />}
         opponent={<Fighter player={{ name: card.name, look: card.look, pictures: card.pictures, mmr: card.battles?.mmr ?? null }} />}
       />
+      {record && (
+        <p className="mt-4 text-center text-sm text-muted-foreground">
+          So far: you won {record.losses}, {card.name} won {record.wins}
+        </p>
+      )}
       {isWaiting ? (
         <Waiting subject={subject} friend={{ username, name: card.name }} onStop={() => setWaiting(false)} />
       ) : (

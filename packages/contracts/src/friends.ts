@@ -38,12 +38,26 @@ export const personSchema = z.object({
 export type Person = z.infer<typeof personSchema>;
 export const personListSchema = z.array(personSchema);
 
-/** How many people a search or a random pick brings. */
+/** How many people a search or the suggestions bring. */
 export const PEOPLE_SHOWN = 8;
 export const SEARCH_MAX = 40;
 
-/** Whether the student shows up among random people and in searches. Their exact username always finds them. */
+/** Whether the student shows up among suggestions and in searches. Their exact username always finds them. */
 export const listedSchema = z.object({ listed: z.boolean() });
+
+/** Whether others can send the student friend requests. The student can always ask others. */
+export const takesRequestsSchema = z.object({ takesRequests: z.boolean() });
+/** How long someone whose request was declined has to wait before asking the same student again. */
+export const ASK_AGAIN_DAYS = 7;
+
+/** Someone the student may want to add. */
+export const suggestionListSchema = z.array(
+  personSchema.extend({
+    /** How many friends they have in common. */
+    mutual: z.number().int(),
+  }),
+);
+export type Suggestion = z.infer<typeof suggestionListSchema>[number];
 
 /** Whether friends can see that the student is online. */
 export const showOnlineSchema = z.object({ showOnline: z.boolean() });
@@ -62,6 +76,7 @@ export const friendsSchema = z.object({
   username: z.string(),
   listed: z.boolean(),
   showOnline: z.boolean(),
+  takesRequests: z.boolean(),
   /** Those who are online first. */
   friends: z.array(friendSchema),
   /** Requests waiting for the student, and those waiting for others. */

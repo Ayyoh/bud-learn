@@ -8,7 +8,8 @@ const usernameIn = (c: Context) => orNotFound(c.req.param("username")).toLowerCa
 export const createFriendRoutes = (friends: FriendService) =>
   createRouter()
     .get("/friends", async (c) => c.json(await friends.list(c.get("user").id)))
-    .get("/people", async (c) => c.json(await friends.discover(c.get("user").id, c.req.query("search") ?? "")))
+    .get("/people", async (c) => c.json(await friends.search(c.get("user").id, c.req.query("search") ?? "")))
+    .get("/friend-suggestions", async (c) => c.json(await friends.suggest(c.get("user").id)))
     .put("/friends/:username", async (c) => {
       await friends.befriend(c.get("user").id, usernameIn(c));
       return c.json(null);

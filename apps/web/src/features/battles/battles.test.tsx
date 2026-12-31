@@ -194,8 +194,8 @@ it("asks both the same question, waits for the other, and ends with the new rank
 
 it("challenges a friend without leaving the page, and hears when they can't", async () => {
   const user = userEvent.setup();
-  const card = { name: "Ben", username: "ben", joinedAt: later(0), look: { ...PLAIN_LOOK, banner: "sunset" as const }, pictures: NO_PICTURES, level: null, streak: null, achievements: null, subjects: null, results: null, coins: null };
-  const getPerson = vi.spyOn(api, "getPerson").mockResolvedValue({ relation: "friends", card: { ...card, battles: { ...overview.record, mmr: 120 } } });
+  const card = { name: "Ben", username: "ben", joinedAt: later(0), look: { ...PLAIN_LOOK, banner: "sunset" as const }, pictures: NO_PICTURES, level: null, streak: null, achievements: null, subjects: null, results: null, coins: null, rivals: null };
+  const getPerson = vi.spyOn(api, "getPerson").mockResolvedValue({ relation: "friends", canAsk: true, card: { ...card, battles: { ...overview.record, mmr: 120 } } });
   const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
   vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
   const router = open("/people/ben");
@@ -227,7 +227,7 @@ it("challenges a friend without leaving the page, and hears when they can't", as
   expect(screen.queryByRole("dialog")).toBeNull();
   cleanup();
 
-  getPerson.mockResolvedValue({ relation: "friends", card: { ...card, battles: null } });
+  getPerson.mockResolvedValue({ relation: "friends", canAsk: true, card: { ...card, battles: null } });
   open("/people/ben");
   await user.click(await screen.findByRole("button", { name: "Battle Ben" }));
   expect(await screen.findByText("Rank hidden")).toBeTruthy();
@@ -241,7 +241,7 @@ it("challenges a friend without leaving the page, and hears when they can't", as
 it("offers every friend and a code when nobody was chosen yet", async () => {
   const user = userEvent.setup();
   const ben = { username: "ben", name: "Ben", border: null, avatar: null, banner: null, bannerPicture: null };
-  vi.spyOn(api, "getFriends").mockResolvedValue({ username: "ana", listed: true, showOnline: true, friends: [{ ...ben, online: false }], received: [], sent: [], blocked: [] });
+  vi.spyOn(api, "getFriends").mockResolvedValue({ username: "ana", listed: true, showOnline: true, takesRequests: true, friends: [{ ...ben, online: false }], received: [], sent: [], blocked: [] });
   const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
   vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
   open("/battles");
@@ -283,12 +283,13 @@ it("asks a friend for a rematch, and shows theirs once the battle is over", asyn
   const user = userEvent.setup();
   const over = { nextAt: null, friend: true, result: { outcome: "win" as const, mmrChange: 5, cutShort: false } };
   const get = vi.spyOn(api, "getBattle").mockResolvedValue(battle({ ...over, rematch: "ben" }));
-  const card = { name: "Ben", username: "ben", joinedAt: later(0), look: PLAIN_LOOK, pictures: NO_PICTURES, level: null, streak: null, achievements: null, subjects: null, results: null, coins: null, battles: null };
-  vi.spyOn(api, "getPerson").mockResolvedValue({ relation: "friends", card });
+  const card = { name: "Ben", username: "ben", joinedAt: later(0), look: PLAIN_LOOK, pictures: NO_PICTURES, level: null, streak: null, achievements: null, subjects: null, results: null, coins: null, battles: null, rivals: [{ username: "ana", name: "Ana", border: null, avatar: null, banner: null, bannerPicture: null, wins: 2, losses: 3, draws: 0, isMe: true }] };
+  vi.spyOn(api, "getPerson").mockResolvedValue({ relation: "friends", canAsk: true, card });
   const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
   vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
   open(`/battles/${id}`);
   await user.click(await screen.findByRole("button", { name: "Rematch Ben" }));
+  expect(await screen.findByText("So far: you won 3, Ben won 2")).toBeTruthy();
   // The same subject, without choosing again.
   expect(await screen.findByText("Waiting for Ben…")).toBeTruthy();
   expect(search.mock.lastCall?.[0]).toMatchObject({ challenge: "ben", subject: "math" });

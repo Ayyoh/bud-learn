@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { friendsQuery } from "./queries";
 
-/** Whether strangers come across the student, and whether friends see when they are online. */
+/** Whether strangers come across the student, and whether friends see when they are online, and whether others can ask to be friends. */
 export function VisibilitySettings() {
   const { data } = useQuery(friendsQuery);
   if (!data) return null;
@@ -17,6 +17,13 @@ export function VisibilitySettings() {
         hint="You show up in friend suggestions and searches. When this is off, only your exact username finds you."
       />
       <Setting
+        name="takesRequests"
+        checked={data.takesRequests}
+        save={api.setTakesRequests}
+        label="Let others send me friend requests"
+        hint="When this is off, nobody new can ask you and you aren't suggested. You can still ask them."
+      />
+      <Setting
         name="showOnline"
         checked={data.showOnline}
         save={api.setShowOnline}
@@ -28,7 +35,7 @@ export function VisibilitySettings() {
 }
 
 interface SettingProps {
-  name: keyof Friends & ("listed" | "showOnline");
+  name: keyof Friends & ("listed" | "takesRequests" | "showOnline");
   checked: boolean;
   save: (checked: boolean) => Promise<unknown>;
   label: string;

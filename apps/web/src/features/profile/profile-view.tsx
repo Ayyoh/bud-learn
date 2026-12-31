@@ -10,6 +10,7 @@ import { plural } from "@/lib/text";
 import { cn } from "@/lib/utils";
 import { ActivityCalendar } from "./activity-calendar";
 import { PinnedAchievements } from "./pinned-achievements";
+import { Rivals } from "./rivals";
 import { Section } from "./section";
 
 const SUBJECTS_SHOWN = 5;
@@ -21,12 +22,19 @@ const percent = (value: number | null) => (value === null ? "–" : `${value}%`)
 export const hasDetails = ({ streak, achievements, subjects, results }: ProfileCard) =>
   Boolean(streak ?? achievements ?? results) || (subjects?.length ?? 0) > 0;
 
+interface ProfileViewProps {
+  card: ProfileCard;
+  own: boolean;
+  /** Opens the profile of someone who is on this one. */
+  onOpen: (username: string) => void;
+}
+
 /**
  * A student's profile. Parts the visitor may not see arrive as null and leave no trace. Where there is room, the details go
  * beside the header instead of below it, so that most of it is in view at once.
  */
-export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) {
-  const { streak, achievements, subjects: all, results } = card;
+export function ProfileView({ card, own, onOpen }: ProfileViewProps) {
+  const { streak, achievements, subjects: all, results, rivals } = card;
   // Only the student is told why there are none.
   const subjects = own || all?.length ? all : null;
   return (
@@ -35,6 +43,7 @@ export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) 
         <div>
           <Header card={card} own={own} />
           <Highlights card={card} />
+          {rivals && rivals.length > 0 && <Rivals rivals={rivals} onOpen={onOpen} />}
         </div>
         <div className="@4xl:grid @4xl:grid-cols-2 @4xl:gap-4">
           {achievements && <PinnedAchievements {...achievements} own={own} />}

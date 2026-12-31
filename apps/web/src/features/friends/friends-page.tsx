@@ -1,11 +1,11 @@
-import type { Friend, Friends, Person, Relation } from "@budlearn/contracts";
+import type { Friends, Person, Relation } from "@budlearn/contracts";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, Copy } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { EmptyNote } from "@/components/empty-note";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { PageBud } from "@/features/rewards";
+import { FriendList } from "./friend-list";
 import { PeopleSearch } from "./people-search";
 import { PersonRow } from "./person-row";
 import { liveFriendsQuery } from "./queries";
@@ -56,16 +56,7 @@ function Lists({ friends: { username, friends, received, sent, blocked }, shared
       <PeopleSearch onOpen={onOpen}>
         <People title="Friend requests" people={received} relation="received" onOpen={onOpen} />
         {shared}
-        <section className="mt-10">
-          <h2 className="mb-3 font-medium">
-            Your friends {friends.length > 0 && <span className="text-muted-foreground tabular-nums">{friends.length}</span>}
-          </h2>
-          {friends.length > 0 ? (
-            <PeopleList people={friends} relation="friends" onOpen={onOpen} />
-          ) : (
-            <EmptyNote>No friends yet. Look at the friend suggestions, or send your link to someone you know.</EmptyNote>
-          )}
-        </section>
+        <FriendList friends={friends} onOpen={onOpen} />
         {ranking}
         <People title="Waiting for an answer" people={sent} relation="sent" onOpen={onOpen} />
         <People title="Blocked" people={blocked} relation="blocked" onOpen={onOpen} />
@@ -75,7 +66,7 @@ function Lists({ friends: { username, friends, received, sent, blocked }, shared
 }
 
 interface PeopleProps {
-  people: (Person | Friend)[];
+  people: Person[];
   relation: Relation;
   onOpen: (username: string) => void;
 }
@@ -93,7 +84,7 @@ function People({ title, ...list }: PeopleProps & { title: string }) {
 const PeopleList = ({ people, relation, onOpen }: PeopleProps) => (
   <ul className="divide-y rounded-xl border bg-card">
     {people.map((person) => (
-      <PersonRow key={person.username} person={person} online={"online" in person && person.online} onOpen={() => onOpen(person.username)}>
+      <PersonRow key={person.username} person={person} onOpen={() => onOpen(person.username)}>
         <RelationActions person={person} relation={relation} />
       </PersonRow>
     ))}

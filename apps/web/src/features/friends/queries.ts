@@ -11,10 +11,10 @@ export const friendsQuery = queryOptions({
 /** For where it shows who is online, which is asked again while the page is in view. */
 export const liveFriendsQuery = queryOptions({ ...friendsQuery, refetchInterval: ONLINE_SIGN_MS, refetchOnMount: "always" });
 
-/** A random few to get to know. They stay the same until the student asks for others. */
-export const randomPeopleQuery = queryOptions({
-  queryKey: ["people", "random"],
-  queryFn: ({ signal }) => api.findPeople("", signal),
+/** People to get to know. They stay the same until the student asks for others. */
+export const suggestionsQuery = queryOptions({
+  queryKey: ["people", "suggestions"],
+  queryFn: ({ signal }) => api.suggestFriends(signal),
   staleTime: Infinity,
 });
 

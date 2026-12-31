@@ -26,6 +26,17 @@ export const friendship = pgTable(
   ],
 );
 
+/** Whose request was declined, and by whom. Only the last time counts. */
+export const declinedRequest = pgTable(
+  "declined_request",
+  {
+    userId: ownerId(),
+    declinedBy: otherId("declined_by"),
+    declinedAt: timestamp("declined_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.declinedBy] })],
+);
+
 export const block = pgTable(
   "block",
   {

@@ -1,4 +1,4 @@
-import { type Friends, MAX_FRIENDS, type Person, type Relation, SEARCH_MAX } from "@budlearn/contracts";
+import { ASK_AGAIN_DAYS, type Friends, MAX_FRIENDS, PEOPLE_SHOWN, type Person, type Relation, SEARCH_MAX, type Suggestion } from "@budlearn/contracts";
 import { AppError, notFound } from "../../core/errors.ts";
 import type { Database, Transaction } from "../../infra/db/client.ts";
 import { lockStudent } from "../../infra/db/locks.ts";
@@ -12,6 +12,10 @@ interface FriendDependencies {
   people: PeopleService;
   notifications: NotificationService;
 }
+
+const DAY = 24 * 60 * 60 * 1000;
+/** Suggestions with friends in common are picked from this many, so that asking for others brings others. */
+const MUTUAL_CONSIDERED = 5 * PEOPLE_SHOWN;
 
 const nobody = () => notFound("Nobody has this username. Check the spelling.");
 
@@ -41,6 +45,13 @@ export function createFriendService({ db, friends, people, notifications }: Frie
     });
   }
 
+  /** Everyone who said no to this student too recently to be asked again. */
+  const declined = (userId: string, tx?: Transaction) => friends.declinedSince(userId, new Date(Date.now() - ASK_AGAIN_DAYS * DAY), tx);
+
+  /** Whether the student could send someone a request, as far as that is up to the other one. */
+  const canAsk = async (userId: string, otherId: string, tx?: Transaction): Promise<boolean> =>
+    (await people.own(otherId)).takesRequests && !(await declined(userId, tx)).has(otherId);
+
   /** Ends whatever is between them, and what they were told about each other. */
   async function part(tx: Transaction, userId: string, otherId: string): Promise<void> {
     await friends.remove(tx, userId, otherId);
@@ -51,6 +62,7 @@ export function createFriendService({ db, friends, people, notifications }: Frie
   return {
     relation,
     find,
+    canAsk: (userId: string, otherId: string) => canAsk(userId, otherId),
     /** Everyone the student blocked or was blocked by. */
     apart: friends.apart,
 
@@ -79,6 +91,7 @@ export function createFriendService({ db, friends, people, notifications }: Frie
         username: own.username,
         listed: own.listed,
         showOnline: own.showOnline,
+        takesRequests: own.takesRequests,
         friends: everyone
           .filter(({ accepted }) => accepted)
           .map(({ person, personId }) => ({ ...person, online: online.has(personId) }))
@@ -89,15 +102,27 @@ export function createFriendService({ db, friends, people, notifications }: Frie
       };
     },
 
-    /**
-     * People to get to know: a random few, or those closest to a search. Neither shows anyone with a block between them, and
-     * the random ones are people the student has nothing to do with yet.
-     */
-    async discover(userId: string, search: string): Promise<Person[]> {
+    /** The people closest to a search, without anyone who has a block between them. */
+    async search(userId: string, search: string): Promise<Person[]> {
       const text = search.trim().replace(/^@/, "").toLowerCase().slice(0, SEARCH_MAX);
-      const leaveOut = new Set([userId, ...(await friends.apart(userId))]);
-      if (!text) for (const { personId } of await friends.list(userId)) leaveOut.add(personId);
-      return people.discover(text, [...leaveOut]);
+      return text ? people.search(text, [userId, ...(await friends.apart(userId))]) : [];
+    },
+
+    /**
+     * People the student has nothing to do with yet and could ask. First some with friends in common, those with the most of
+     * them on top, and random ones for the places that are left.
+     */
+    async suggest(userId: string): Promise<Suggestion[]> {
+      const [apart, known, saidNo] = await Promise.all([friends.apart(userId), friends.list(userId), declined(userId)]);
+      const leaveOut = [userId, ...apart, ...known.map(({ personId }) => personId), ...saidNo];
+      const friendIds = known.filter(({ accepted }) => accepted).map(({ personId }) => personId);
+      const mutual = await friends.mutual(friendIds, leaveOut, MUTUAL_CONSIDERED);
+      const close = mutual.size > 0 ? await people.random(leaveOut, PEOPLE_SHOWN, [...mutual.keys()]) : [];
+      const left = PEOPLE_SHOWN - close.length;
+      const others = left > 0 ? await people.random([...leaveOut, ...mutual.keys()], left) : [];
+      return [...close, ...others]
+        .map(({ id, person }) => ({ ...person, mutual: mutual.get(id) ?? 0 }))
+        .sort((a, b) => b.mutual - a.mutual);
     },
 
     /** Asks someone to be friends, or says yes if they asked first. Doing it again changes nothing. */
@@ -113,6 +138,8 @@ export function createFriendService({ db, friends, people, notifications }: Frie
           await notifications.add(tx, { userId: otherId, actorId: userId, kind: "friend_accepted" });
           return;
         }
+        // Says the same in both cases, so it doesn't give away that they said no.
+        if (!(await canAsk(userId, otherId, tx))) throw new AppError("conflict", "You can't send them a friend request right now.");
         if ((await friends.count(userId, tx)) >= MAX_FRIENDS) {
           throw new AppError("conflict", `You can have ${MAX_FRIENDS} friends and requests. Remove one first.`);
         }
@@ -122,8 +149,13 @@ export function createFriendService({ db, friends, people, notifications }: Frie
       });
     },
 
-    /** Takes back or declines a request, or ends a friendship. The other one isn't told. */
-    unfriend: (userId: string, username: string) => change(userId, username, (tx, otherId) => part(tx, userId, otherId)),
+    /** Takes back or declines a request, or ends a friendship. The other one isn't told, but can't ask again for a while. */
+    unfriend: (userId: string, username: string) =>
+      change(userId, username, async (tx, otherId) => {
+        const row = await friends.find(userId, otherId, tx);
+        if (row && !row.acceptedAt && row.userId === otherId) await friends.decline(tx, otherId, userId);
+        await part(tx, userId, otherId);
+      }),
 
     block: (userId: string, username: string) =>
       change(userId, username, async (tx, otherId) => {

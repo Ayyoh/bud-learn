@@ -1,4 +1,4 @@
-import { friendsSchema, listedSchema, personListSchema, setUsernameSchema, showOnlineSchema } from "@budlearn/contracts";
+import { friendsSchema, listedSchema, personListSchema, setUsernameSchema, showOnlineSchema, suggestionListSchema, takesRequestsSchema } from "@budlearn/contracts";
 import { type Http, noContent } from "../http.ts";
 
 const at = (list: "friends" | "blocks", username: string) => `/api/${list}/${encodeURIComponent(username)}`;
@@ -11,9 +11,14 @@ export const friends = ({ request }: Http) => ({
   setListed: (listed: boolean) => request("/api/username/listed", listedSchema, { method: "PUT", body: { listed } }),
   /** Whether friends see when the student is online. */
   setShowOnline: (showOnline: boolean) => request("/api/username/online", showOnlineSchema, { method: "PUT", body: { showOnline } }),
+  /** Whether others can send the student friend requests. */
+  setTakesRequests: (takesRequests: boolean) =>
+    request("/api/username/requests", takesRequestsSchema, { method: "PUT", body: { takesRequests } }),
   /** Says that the student is here. They count as online for a while after it. */
   sayOnline: (signal?: AbortSignal) => request("/api/presence", noContent, { method: "PUT", signal }),
-  /** People whose name or username is close to the search, or a random few without one. */
+  /** People to get to know: those with friends in common first, then random ones. */
+  suggestFriends: (signal?: AbortSignal) => request("/api/friend-suggestions", suggestionListSchema, { signal }),
+  /** People whose name or username is close to the search. */
   findPeople: (search: string, signal?: AbortSignal) =>
     request(`/api/people?${new URLSearchParams({ search })}`, personListSchema, { signal }),
   /** Sends a request, or accepts theirs. */

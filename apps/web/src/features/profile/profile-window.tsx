@@ -10,6 +10,7 @@ import { StatTiles } from "@/components/stat-tiles";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { showWindow } from "@/lib/windows";
+import { PersonWindow } from "./person-window";
 import { hasDetails, ProfileView } from "./profile-view";
 import { profileCardQuery, statisticsQuery } from "./queries";
 import { Section } from "./section";
@@ -28,6 +29,7 @@ interface ProfileWindowProps {
 
 /** The student's own profile over the page they are on. They can also look at it through someone else's eyes. */
 export function ProfileWindow({ open, viewer: asked, onClose }: ProfileWindowProps) {
+  const [opened, setOpened] = useState<string | null>(null);
   // Still shown while the window fades out.
   const [viewer, setViewer] = useState(asked);
   if (open && asked !== viewer) setViewer(asked);
@@ -66,13 +68,14 @@ export function ProfileWindow({ open, viewer: asked, onClose }: ProfileWindowPro
       }
     >
       {card ? (
-        <ProfileView key={viewer} card={card} own={own} />
+        <ProfileView key={viewer} card={card} own={own} onOpen={setOpened} />
       ) : isError ? (
         <LoadError message="Couldn't load your profile." onRetry={() => void refetch()} />
       ) : (
         <Loading label="Loading your profile…" />
       )}
       {own && card && <OnlyForYou />}
+      <PersonWindow username={opened} onClose={() => setOpened(null)} />
     </Modal>
   );
 }

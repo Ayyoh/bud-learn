@@ -12,6 +12,7 @@ export interface OwnUsername {
   username: string;
   listed: boolean;
   showOnline: boolean;
+  takesRequests: boolean;
 }
 
 const bannerPicture = alias(picture, "banner_picture");
@@ -40,7 +41,7 @@ export function createPeopleRepository(db: Database) {
   return {
     async own(userId: string): Promise<OwnUsername | null> {
       const [row] = await db
-        .select({ username: username.username, listed: username.listed, showOnline: username.showOnline })
+        .select({ username: username.username, listed: username.listed, showOnline: username.showOnline, takesRequests: username.takesRequests })
         .from(username)
         .where(eq(username.userId, userId));
       return row ?? null;
@@ -68,6 +69,19 @@ export function createPeopleRepository(db: Database) {
         .where(eq(username.userId, userId));
     },
 
+    async setTakesRequests(userId: string, takesRequests: boolean): Promise<void> {
+      await db.update(username).set({ takesRequests }).where(eq(username.userId, userId));
+    },
+
+    /** Those of these students who show up in suggestions and searches. */
+    async listed(userIds: string[]): Promise<Set<string>> {
+      const rows = await db
+        .select({ userId: username.userId })
+        .from(username)
+        .where(and(inArray(username.userId, userIds), eq(username.listed, true)));
+      return new Set(rows.map(({ userId }) => userId));
+    },
+
     async sayOnline(userId: string, at: Date): Promise<void> {
       await db
         .update(username)
@@ -84,14 +98,19 @@ export function createPeopleRepository(db: Database) {
       return new Set(rows.map(({ userId }) => userId));
     },
 
-    /** People picked at random. */
-    async random(leaveOut: string[], limit: number): Promise<Person[]> {
-      const rows = await selectPeople()
-        .where(and(eq(username.listed, true), notInArray(user.id, leaveOut)))
+    /** People to suggest, picked at random from everyone or from `among`. Only those who want that and can be asked. */
+    random: (leaveOut: string[], limit: number, among?: string[]): Promise<{ id: string; person: Person }[]> =>
+      selectPeople()
+        .where(
+          and(
+            eq(username.listed, true),
+            eq(username.takesRequests, true),
+            notInArray(user.id, leaveOut),
+            among && inArray(user.id, among),
+          ),
+        )
         .orderBy(sql`random()`)
-        .limit(limit);
-      return rows.map(({ person }) => person);
-    },
+        .limit(limit),
 
     /** People whose name or username contains or resembles the text, the closest first. Expects it in small letters. */
     async search(text: string, leaveOut: string[], limit: number): Promise<Person[]> {

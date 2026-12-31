@@ -34,9 +34,11 @@ export function createPeopleService(people: PeopleRepository) {
     sayOnline: (userId: string, now = new Date()) => people.sayOnline(userId, now),
     /** Those of these students who have BudLearn in view, unless they don't show it. */
     online: (userIds: string[], now = new Date()) => people.onlineSince(userIds, new Date(now.getTime() - ONLINE_FOR_MS)),
-    /** Random people, or those closest to what was searched for. Never the ones in `leaveOut`. */
-    discover: (search: string, leaveOut: string[]) =>
-      search ? people.search(search, leaveOut, PEOPLE_SHOWN) : people.random(leaveOut, PEOPLE_SHOWN),
+    setTakesRequests: people.setTakesRequests,
+    listed: people.listed,
+    /** Those closest to what was searched for. Never the ones in `leaveOut`. */
+    search: (text: string, leaveOut: string[]) => people.search(text, leaveOut, PEOPLE_SHOWN),
+    random: people.random,
     idOf: people.idOf,
     find: people.find,
 

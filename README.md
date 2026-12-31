@@ -147,13 +147,14 @@ Website:
 
 - `modules/people` keeps usernames. Every new account gets one made from its name, which can be changed in Settings. The
   Friends page searches names and usernames for close matches, with Postgres' `pg_trgm`, and `/friend-suggestions` shows
-  random people.
+  people with friends in common first, then random ones.
   Students who turn suggestions off (`listed`) are found by their exact username only. Other features turn ids into names
   and pictures with `people.withPeople`.
 - While BudLearn is in view, the website says so every 30 seconds (`/presence`). Friends see a student as online until 75
   seconds after the last sign. Nothing is kept for students who don't show it.
 - `modules/friends` keeps one row per pair of students: a request until `acceptedAt` is set. If both ask, they are friends.
-  Declining, removing and blocking are quiet. For someone who is blocked, the other doesn't exist.
+  Declining, removing and blocking are quiet. For someone who is blocked, the other doesn't exist. Whoever was declined can ask
+  again after 7 days, and students can turn requests off (`takesRequests`). The website says the same in both cases.
 - `modules/notifications` keeps the news behind the bell: what other students did, quizzes, decks, documents and study guides
   that are ready or failed, and new levels, ranks and achievements. A feature adds to it in the transaction that makes the change.
   The website reads what the open page already shows by itself (`on-page.tsx`), so the bell stays quiet about it.
@@ -162,7 +163,8 @@ Website:
 - `modules/sharing` sends quizzes and decks. A friend who adds one gets their own copy, filed under the same subject and
   topic. The passages it was written from stay behind, because they come from private documents.
 - `/people/<username>` is a student's profile, put together by `modules/showcase` from their privacy choices. Looking at it
-  changes nothing for its owner, such as using up a streak freeze.
+  changes nothing for its owner, such as using up a streak freeze. It also shows how they did in battles against friends, except
+  friends who keep their battles to themselves or don't want to be suggested.
 - The weekly ranking (`/weekly-ranking`) adds up XP from Monday, in the time zone of whoever looks. Friends who hide their XP
   or activity from friends are left out.
 - A challenge is a place in the battle queue that only one friend can take, so it is gone as soon as the challenger leaves.

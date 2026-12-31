@@ -21,12 +21,14 @@ import { useFriendChange } from "./queries";
 interface RelationActionsProps {
   person: { username: string; name: string };
   relation: Relation;
+  /** Whether a request can be sent to them now. */
+  canAsk?: boolean;
   /** Shows everything as buttons, where there is room, instead of keeping some in a menu. */
   expanded?: boolean;
 }
 
 /** What the student can do with someone, given what they are to each other. */
-export function RelationActions({ person: { username, name }, relation, expanded = false }: RelationActionsProps) {
+export function RelationActions({ person: { username, name }, relation, canAsk = true, expanded = false }: RelationActionsProps) {
   const challenge = useContext(ChallengeContext);
   const add = useFriendChange(api.addFriend);
   const remove = useFriendChange(api.removeFriend);
@@ -58,7 +60,10 @@ export function RelationActions({ person: { username, name }, relation, expanded
           )}
         </>
       )}
-      {relation === "none" && (
+      {relation === "none" && !canAsk && (
+        <p className="text-sm text-muted-foreground">You can't send them a friend request right now.</p>
+      )}
+      {relation === "none" && canAsk && (
         <Button size="sm" disabled={isBusy} onClick={() => run(add)}>
           <UserPlus aria-hidden />
           Add friend

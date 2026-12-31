@@ -24,12 +24,12 @@ const card: ProfileCard = {
   subjects: null,
   results: null,
   battles: null,
-  coins: null,
+  coins: null, rivals: null,
 };
 let friends: Friends;
 
 beforeEach(() => {
-  friends = { username: "ana", listed: true, showOnline: true, friends: [{ ...ben, online: false }], received: [cy], sent: [dan], blocked: [eve] };
+  friends = { username: "ana", listed: true, showOnline: true, takesRequests: true, friends: [{ ...ben, online: false }], received: [cy], sent: [dan], blocked: [eve] };
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.spyOn(api, "getCurrentUser").mockResolvedValue({ id: "1", name: "Ana Réyes", email: "a@b.c", createdAt: card.joinedAt });
@@ -39,6 +39,7 @@ beforeEach(() => {
   vi.spyOn(api, "listNotifications").mockResolvedValue([]);
   vi.spyOn(api, "listChallenges").mockResolvedValue([]);
   vi.spyOn(api, "findPeople").mockResolvedValue([]);
+  vi.spyOn(api, "suggestFriends").mockResolvedValue([]);
   vi.spyOn(api, "listSharedSets").mockResolvedValue([]);
 });
 afterEach(() => {
@@ -116,7 +117,7 @@ it("shows someone's profile with what fits the two of them", async () => {
   let relation: Relation = "none";
   vi.spyOn(api, "getPerson").mockImplementation(async (username) => {
     if (username !== "ben") throw new ApiError(404, "not_found", "Nobody has this username.");
-    return { relation, card };
+    return { relation, canAsk: true, card };
   });
   vi.spyOn(api, "addFriend").mockImplementation(async () => {
     relation = "sent";
@@ -182,7 +183,7 @@ it("shows finished work, milestones and a missed challenge that can be returned"
   ]);
   vi.spyOn(api, "markNotificationsRead").mockResolvedValue(null);
   vi.spyOn(api, "getBattles").mockResolvedValue({ record: { mmr: 0, best: 0, wins: 0, losses: 0, draws: 0 }, activeId: null, recent: [] });
-  vi.spyOn(api, "getPerson").mockResolvedValue({ relation: "friends", card });
+  vi.spyOn(api, "getPerson").mockResolvedValue({ relation: "friends", canAsk: true, card });
   const { router } = open("/friends");
   const [bell] = await screen.findAllByRole("button", { name: "Notifications, 6 new" });
   await user.click(bell as HTMLElement);
@@ -221,11 +222,12 @@ it("adds what a friend shared, and sends a quiz to a friend", async () => {
 
 it("suggests people and close matches, who can only be added from their profile", async () => {
   const user = userEvent.setup();
-  friends = { username: "ana", listed: true, showOnline: true, friends: [], received: [], sent: [], blocked: [] };
+  friends = { username: "ana", listed: true, showOnline: true, takesRequests: true, friends: [], received: [], sent: [], blocked: [] };
   const [freddie, freddy] = [person("Freddie"), person("Freddy")];
-  const find = vi.mocked(api.findPeople).mockImplementation(async (search) => (search === "" ? [{ ...ben, banner: "sunset" as const }] : search === "freddie" ? [freddie, freddy] : []));
+  const find = vi.mocked(api.findPeople).mockImplementation(async (search) => (search === "freddie" ? [freddie, freddy] : []));
+  vi.mocked(api.suggestFriends).mockResolvedValue([{ ...ben, banner: "sunset", mutual: 2 }]);
   let relation: Relation = "none";
-  vi.spyOn(api, "getPerson").mockImplementation(async (username) => ({ relation, card: { ...card, username, name: "Freddie" } }));
+  vi.spyOn(api, "getPerson").mockImplementation(async (username) => ({ relation, canAsk: true, card: { ...card, username, name: "Freddie" } }));
   const add = vi.spyOn(api, "addFriend").mockImplementation(async () => {
     relation = "sent";
     friends = { ...friends, sent: [freddie] };
@@ -237,6 +239,7 @@ it("suggests people and close matches, who can only be added from their profile"
   await waitFor(() => expect(router.state.location.pathname).toBe("/friend-suggestions"));
   const suggested = await screen.findByRole("button", { name: /Ben/ });
   expect(suggested.querySelector("[data-banner=sunset]")).toBeTruthy();
+  expect(suggested.textContent).toContain("2 friends in common");
   await user.click(suggested);
   expect(await screen.findByRole("dialog", { name: "Profile" })).toBeTruthy();
   await user.click(await screen.findByRole("button", { name: "Close profile" }));
@@ -248,7 +251,7 @@ it("suggests people and close matches, who can only be added from their profile"
   const results = within(await screen.findByRole("list", { name: "Search results" }));
   expect(results.getAllByRole("button")).toHaveLength(2);
   // One request for the whole word, not one for every letter.
-  expect(find.mock.calls.map(([search]) => search)).toEqual(["", "freddie"]);
+  expect(find.mock.calls.map(([search]) => search)).toEqual(["freddie"]);
   expect(screen.queryByRole("button", { name: "Add friend" })).toBeNull();
 
   await user.click(results.getByRole("button", { name: /@freddie/ }));
@@ -326,4 +329,45 @@ it("keeps the bell quiet about what the page already shows", async () => {
   expect((await screen.findAllByRole("button", { name: "Notifications, 1 new" })).length).toBeGreaterThan(0);
   await waitFor(() => expect(read).toHaveBeenCalledWith(id));
   expect(read).not.toHaveBeenCalledWith(other);
+});
+
+it("starts a long list of friends short, and searches it", async () => {
+  const user = userEvent.setup();
+  friends = { ...friends, friends: Array.from({ length: 12 }, (_, index) => ({ ...person(`Pal${index}`), online: false })) };
+  open("/friends");
+  await screen.findByRole("heading", { name: "Your friends 12" });
+  const list = section("Your friends 12");
+  expect(list.getAllByRole("listitem")).toHaveLength(10);
+  await user.click(list.getByRole("button", { name: "Show all 12" }));
+  expect(list.getAllByRole("listitem")).toHaveLength(12);
+  await user.click(list.getByRole("button", { name: "Show fewer" }));
+  // Also finds those that aren't shown.
+  await user.type(list.getByRole("searchbox"), "@PAL11");
+  expect(list.getAllByRole("listitem")).toHaveLength(1);
+  await user.type(list.getByRole("searchbox"), "x");
+  expect(list.getByText("None of your friends match that.")).toBeTruthy();
+});
+
+it("opens the friends someone battled from their profile, and goes back", async () => {
+  const user = userEvent.setup();
+  const versus = (name: string, isMe: boolean) => ({ ...person(name), wins: 4, losses: 2, draws: 1, isMe });
+  vi.spyOn(api, "getPerson").mockImplementation(async (username) =>
+    username === "ben"
+      ? { relation: "friends", canAsk: false, card: { ...card, rivals: [versus("Zoe", false), versus("Ana", true)] } }
+      : { relation: "none", canAsk: false, card: { ...card, username, name: "Zoe" } },
+  );
+  open("/friends");
+  await user.click(await screen.findByRole("button", { name: /^Ben/ }));
+  const window = within(await screen.findByRole("dialog", { name: "Profile" }));
+  const rivals = within((await window.findByRole("heading", { name: "Battles with friends" })).closest("section") as HTMLElement);
+  expect(rivals.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["AAna (you)4 won · 2 lost · 1 draw4 – 2", "ZZoe4 won · 2 lost · 1 draw4 – 2"]);
+  // One's own profile isn't somewhere to go from here.
+  expect(rivals.getAllByRole("button")).toHaveLength(1);
+  await user.click(rivals.getByRole("button"));
+  expect(await window.findByRole("heading", { level: 1, name: "Zoe" })).toBeTruthy();
+  expect(window.getByText("You can't send them a friend request right now.")).toBeTruthy();
+  expect(window.queryByRole("button", { name: "Add friend" })).toBeNull();
+  await user.click(window.getByRole("button", { name: "Back" }));
+  expect(await window.findByRole("heading", { level: 1, name: "Ben" })).toBeTruthy();
+  expect(window.queryByRole("button", { name: "Back" })).toBeNull();
 });

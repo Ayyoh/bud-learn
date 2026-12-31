@@ -323,6 +323,7 @@ export function createBattleService({ db, battles, rewards, shop, pictures, frie
 
   return {
     record: (userId: string) => battles.record(userId),
+    against: battles.against,
 
     async overview(userId: string, now = new Date()): Promise<BattleOverview> {
       const activeId = await db.transaction((tx) => active(tx, userId, now));

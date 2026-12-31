@@ -27,13 +27,46 @@ interface ShowcaseDependencies {
 const maySee = (viewer: Audience, audience: Audience) =>
   viewer === "me" || audience === "everyone" || (viewer === "friends" && audience === "friends");
 
+/** Rivals on a profile. */
+const RIVALS_SHOWN = 20;
+
 export function createShowcaseService(dependencies: ShowcaseDependencies) {
   const { showcases, rewards, shop, battles, pictures, progress, statistics, people, friends } = dependencies;
+  /**
+   * The friends a student has battled, as `visitorId` may see them: null for a visitor who isn't anyone in particular. A
+   * friend is left out when they keep their battles to themselves or have a block with the visitor. One who doesn't want to be
+   * come across is only there for their own friends.
+   */
+  async function rivals(ownerId: string, visitorId: string | null): Promise<NonNullable<ProfileCard["rivals"]>> {
+    const rows = await people.withPeople(await battles.against(ownerId, [...(await friends.friendIds(ownerId))], RIVALS_SHOWN));
+    const ids = rows.map(({ personId }) => personId);
+    const none = new Set<string>();
+    const [privacies, listed, close, apart] = await Promise.all([
+      showcases.privacies(ids),
+      people.listed(ids),
+      visitorId ? friends.friendIds(visitorId) : none,
+      visitorId ? friends.apart(visitorId) : none,
+    ]);
+    const isShown = (id: string) =>
+      visitorId === ownerId ||
+      visitorId === id ||
+      (!apart.has(id) && privacies.get(id)?.battles !== "me" && (listed.has(id) || close.has(id)));
+    return rows
+      .filter(({ personId }) => isShown(personId))
+      .map(({ personId, person, wins, losses, draws }) => ({ ...person, wins, losses, draws, isMe: personId === visitorId }));
+  }
+
   /**
    * A student's profile for someone who is them, a friend or anyone else. Hidden parts are left out here rather than on
    * the page, so nobody can find them in what is sent.
    */
-  async function card(ownerId: string, viewer: Audience, earned: Rewards, timeZone: string, now = new Date()): Promise<ProfileCard> {
+  async function card(
+    ownerId: string,
+    { viewer, visitorId }: { viewer: Audience; visitorId: string | null },
+    earned: Rewards,
+    timeZone: string,
+    now = new Date(),
+  ): Promise<ProfileCard> {
     const since = addDays(dayIn(timeZone)(now), -7 * ACTIVITY_WEEKS);
     const [owner, username, { privacy, pins }, look, ownPictures, days, subjects, counts, record] = await Promise.all([
       showcases.owner(ownerId),
@@ -71,6 +104,7 @@ export function createShowcaseService(dependencies: ShowcaseDependencies) {
         cardsKnown: flashcards.knownCount,
       }),
       battles: shown("battles", record),
+      rivals: maySee(viewer, privacy.battles) ? await rivals(ownerId, visitorId) : null,
       coins: shown("coins", earned.coins),
     };
   }
@@ -78,14 +112,18 @@ export function createShowcaseService(dependencies: ShowcaseDependencies) {
   return {
     /** The student's own profile, as a kind of visitor would see it. */
     preview: async (userId: string, viewer: Audience, timeZone: string) =>
-      card(userId, viewer, await rewards.find(userId, timeZone), timeZone),
+      card(userId, { viewer, visitorId: viewer === "me" ? userId : null }, await rewards.find(userId, timeZone), timeZone),
 
     /** Someone else's profile, as far as they let this student see it. */
     async visit(userId: string, username: string, timeZone: string): Promise<Visit> {
       const ownerId = await friends.find(userId, username);
       const relation = await friends.relation(userId, ownerId);
       const viewer = relation === "self" ? "me" : relation === "friends" ? "friends" : "everyone";
-      return { relation, card: await card(ownerId, viewer, await rewards.peek(ownerId, timeZone), timeZone) };
+      return {
+        relation,
+        canAsk: relation === "none" && (await friends.canAsk(userId, ownerId)),
+        card: await card(ownerId, { viewer, visitorId: userId }, await rewards.peek(ownerId, timeZone), timeZone),
+      };
     },
 
     /**

@@ -1,6 +1,6 @@
-import { and, asc, count, eq, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../../infra/db/client.ts";
-import { block, friendship } from "../../infra/db/schema.ts";
+import { block, declinedRequest, friendship } from "../../infra/db/schema.ts";
 
 type Reader = Pick<Transaction, "select">;
 
@@ -38,6 +38,41 @@ export function createFriendRepository(db: Database) {
     },
     async remove(tx: Transaction, one: string, other: string): Promise<void> {
       await tx.delete(friendship).where(between(one, other));
+    },
+
+    /** Keeps that `declinedBy` said no to a request of this student. */
+    async decline(tx: Transaction, userId: string, declinedBy: string): Promise<void> {
+      const declinedAt = new Date();
+      await tx
+        .insert(declinedRequest)
+        .values({ userId, declinedBy, declinedAt })
+        .onConflictDoUpdate({ target: [declinedRequest.userId, declinedRequest.declinedBy], set: { declinedAt } });
+    },
+    /** Everyone who said no to this student since then. */
+    async declinedSince(userId: string, since: Date, from: Reader = db): Promise<Set<string>> {
+      const rows = await from
+        .select({ id: declinedRequest.declinedBy })
+        .from(declinedRequest)
+        .where(and(eq(declinedRequest.userId, userId), gt(declinedRequest.declinedAt, since)));
+      return new Set(rows.map(({ id }) => id));
+    },
+
+    /** Those with the most friends among `friendIds`, and how many. */
+    async mutual(friendIds: string[], leaveOut: string[], limit: number): Promise<Map<string, number>> {
+      if (friendIds.length === 0) return new Map();
+      const side = (one: typeof friendship.userId | typeof friendship.friendId, other: typeof one) =>
+        db
+          .select({ id: sql<string>`${other}`.as("id") })
+          .from(friendship)
+          .where(and(inArray(one, friendIds), notInArray(other, leaveOut), isNotNull(friendship.acceptedAt)));
+      const sides = side(friendship.userId, friendship.friendId).unionAll(side(friendship.friendId, friendship.userId)).as("sides");
+      const rows = await db
+        .select({ id: sides.id, count: count() })
+        .from(sides)
+        .groupBy(sides.id)
+        .orderBy(desc(count()), sql`random()`)
+        .limit(limit);
+      return new Map(rows.map((row) => [row.id, row.count]));
     },
 
     /** Whom the student blocked, newest last. */

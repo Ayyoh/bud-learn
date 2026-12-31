@@ -27,9 +27,9 @@ const own: ProfileCard = {
   subjects: [{ name: "Biology", score: 91 }],
   results: { quizzesTaken: 12, averageScore: 84, bestScore: 100, cardsReviewed: 40, rememberedPercent: 75, cardsKnown: 30 },
   battles: { mmr: 240, best: 260, wins: 9, losses: 4, draws: 0 },
-  coins: 65,
+  coins: 65, rivals: null,
 };
-const stranger: ProfileCard = { ...own, streak: null, achievements: null, subjects: null, results: null, battles: null, coins: null };
+const stranger: ProfileCard = { ...own, streak: null, achievements: null, subjects: null, results: null, battles: null, coins: null, rivals: null };
 const statistics: Statistics = {
   subjects: [],
   quizzes: { count: 4, attemptCount: 12, averageScore: 84, bestScore: 100, recent: [] },

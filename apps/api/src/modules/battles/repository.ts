@@ -298,6 +298,20 @@ export function createBattleRepository(db: Database) {
       return { mmr: rating?.mmr ?? 0, best: rating?.best ?? 0, wins: of("win"), losses: of("loss"), draws: of("draw") };
     },
 
+    /** How a student's finished battles against each of these others went, those they battled most first. */
+    async against(userId: string, others: string[], limit: number): Promise<{ personId: string; wins: number; losses: number; draws: number }[]> {
+      const rival = alias(battlePlayer, "rival");
+      const of = (outcome: BattleOutcome) => sql<number>`count(*) filter (where ${battlePlayer.outcome} = ${outcome})::int`;
+      return db
+        .select({ personId: rival.userId, wins: of("win"), losses: of("loss"), draws: of("draw") })
+        .from(battlePlayer)
+        .innerJoin(rival, and(eq(rival.battleId, battlePlayer.battleId), inArray(rival.userId, others)))
+        .where(and(eq(battlePlayer.userId, userId), isNotNull(battlePlayer.outcome)))
+        .groupBy(rival.userId)
+        .orderBy(desc(count()), asc(rival.userId))
+        .limit(limit);
+    },
+
     async recent(userId: string): Promise<BattleOverview["recent"]> {
       const rival = alias(battlePlayer, "rival");
       const rows = await db

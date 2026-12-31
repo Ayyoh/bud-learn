@@ -1,6 +1,7 @@
 import {
   addDays,
   addedSetSchema,
+  ASK_AGAIN_DAYS,
   battleSchema,
   battleSearchSchema,
   challengeListSchema,
@@ -15,13 +16,14 @@ import {
   quizDetailSchema,
   sharedSetListSchema,
   subjectListSchema,
+  suggestionListSchema,
   usernameSchema,
   visitSchema,
   weeklyRankingSchema,
 } from "@budlearn/contracts";
 import { eq, like } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
-import { battleQueue, notification, picture, friendship, quizQuestion, studentLook, streakFreeze, studyDay, user, username as usernames, wallet } from "../src/infra/db/schema.ts";
+import { battle, battlePlayer, battleQueue, declinedRequest, notification, picture, friendship, quizQuestion, studentLook, streakFreeze, studyDay, user, username as usernames, wallet } from "../src/infra/db/schema.ts";
 import { makeUsername } from "../src/modules/people/make-username.ts";
 import { createTestApp } from "./harness.ts";
 import { createSet, type Student } from "./study.ts";
@@ -106,11 +108,23 @@ it("asks, accepts, declines and ends a friendship", async () => {
   await b.as("POST", "/api/notifications/read");
   expect((await newsOf(b.as))[0]?.read).toBe(true);
 
-  // Declining is quiet, and asking again is possible.
+  // Declining is quiet.
   await b.as("DELETE", "/api/friends/f_ana");
   expect(await friendsOf(a.as)).toMatchObject({ sent: [], friends: [] });
   expect(await newsOf(a.as)).toEqual([]);
   expect(await newsOf(b.as)).toEqual([]);
+
+  // Whoever was declined has to wait before asking again, but not the other one.
+  const canAsk = async () => (await visit(a.as, "f_ben")).canAsk;
+  expect(await canAsk()).toBe(false);
+  expect(await status(a.as("PUT", "/api/friends/f_ben"))).toBe(409);
+  expect((await visit(b.as, "f_ana")).canAsk).toBe(true);
+  await db.update(declinedRequest).set({ declinedAt: new Date(Date.now() - (ASK_AGAIN_DAYS * 24 + 1) * 3_600_000) }).where(eq(declinedRequest.userId, a.id));
+  expect(await canAsk()).toBe(true);
+  // Taking a request back isn't declining it.
+  await a.as("PUT", "/api/friends/f_ben");
+  await a.as("DELETE", "/api/friends/f_ben");
+  expect(await canAsk()).toBe(true);
 
   // Both ask at the same moment, which makes them friends.
   await Promise.all([a.as("PUT", "/api/friends/f_ben"), b.as("PUT", "/api/friends/f_ana")]);
@@ -308,7 +322,7 @@ it("never matches someone with a person they blocked", async () => {
   expect((await search(b)).battleId).not.toBeNull();
 });
 
-it("finds people by a close name, and suggests random ones", async () => {
+it("finds people by a close name, and suggests others", async () => {
   const [a, b, c] = [await join(ana, "f_ana"), await join(ben, "f_ben"), await join(cy, "f_cy")];
   // A made-up name, because test files share a database.
   const crowdOf = ["Zorbeddie", "Zorbeddie Cruz", "Zorbeddy", "Marcus", "Hidden Zorbeddie", "Mia Zorbeddie"].map((name, index) => ({
@@ -336,8 +350,10 @@ it("finds people by a close name, and suggests random ones", async () => {
   expect(names(await find("f_crowd_"))).not.toContain("f_crowd_4");
   expect(await find("%")).toEqual([]);
 
-  const everyone = async () => new Set((await Promise.all(Array.from({ length: 12 }, () => find()))).flatMap(names));
-  expect((await find()).length).toBeLessThanOrEqual(PEOPLE_SHOWN);
+  expect(await find()).toEqual([]);
+  const suggest = async () => suggestionListSchema.parse(await json(a.as("GET", "/api/friend-suggestions")));
+  const everyone = async () => new Set((await Promise.all(Array.from({ length: 12 }, suggest))).flatMap(names));
+  expect((await suggest()).length).toBeLessThanOrEqual(PEOPLE_SHOWN);
   await a.as("PUT", "/api/friends/f_ben");
   await c.as("PUT", "/api/blocks/f_ana");
   const seen = await everyone();
@@ -421,4 +437,72 @@ it("starts a rematch as soon as both ask for it", async () => {
   expect((await read(a.as)).rematch).toBe("f_ben");
   await a.as("DELETE", "/api/friends/f_ben");
   expect((await read(a.as)).rematch).toBeNull();
+});
+
+it("lets a student take no requests, and still ask others", async () => {
+  const [a, b] = [await join(ana, "f_ana"), await join(ben, "f_ben")];
+  expect(await status(b.as("PUT", "/api/username/requests", { takesRequests: false }))).toBe(200);
+  expect((await friendsOf(b.as)).takesRequests).toBe(false);
+  expect((await visit(a.as, "f_ben")).canAsk).toBe(false);
+  expect(await status(a.as("PUT", "/api/friends/f_ben"))).toBe(409);
+  expect(await newsOf(b.as)).toEqual([]);
+  expect(await status(b.as("PUT", "/api/friends/f_ana"))).toBe(200);
+  expect(await status(a.as("PUT", "/api/friends/f_ben"))).toBe(200);
+  expect((await friendsOf(b.as)).friends).toHaveLength(1);
+});
+
+it("suggests people with friends in common first", async () => {
+  const [a, b] = await joinFriends();
+  const people = ["one", "two", "shy", "closed", "asked", "declined"].map((key, index) => ({ key, id: crypto.randomUUID(), name: "Crowd", email: crowd.replace("%", `m${index}`) }));
+  await db.insert(user).values(people.map(({ id, name, email }) => ({ id, name, email })));
+  await db.insert(usernames).values(people.map(({ id, key }) => ({ userId: id, username: `f_${key}`, listed: key !== "shy", takesRequests: key !== "closed" })));
+  const idOf = (key: string) => people.find((person) => person.key === key)?.id ?? "";
+  const acceptedAt = new Date();
+  await db.insert(friendship).values([
+    ...people.map(({ id }, index) => (index % 2 ? { userId: id, friendId: b.id, acceptedAt } : { userId: b.id, friendId: id, acceptedAt })),
+    // A second friend in common with "two". A request that waits isn't a friend.
+    { userId: a.id, friendId: idOf("asked"), acceptedAt: null },
+  ]);
+  const c = await join(cy, "f_cy");
+  await db.insert(friendship).values([{ userId: a.id, friendId: c.id, acceptedAt }, { userId: idOf("two"), friendId: c.id, acceptedAt }, { userId: idOf("one"), friendId: c.id }]);
+  await db.insert(declinedRequest).values({ userId: a.id, declinedBy: idOf("declined") });
+  const suggestions = suggestionListSchema.parse(await json(a.as("GET", "/api/friend-suggestions")));
+  expect(suggestions.filter(({ mutual }) => mutual > 0).map(({ username, mutual }) => [username, mutual])).toEqual([["f_two", 2], ["f_one", 1]]);
+  expect(suggestions.slice(0, 2).map(({ username }) => username)).toEqual(["f_two", "f_one"]);
+  expect(suggestions.length).toBeLessThanOrEqual(PEOPLE_SHOWN);
+});
+
+it("shows how someone did against friends, and hides friends who don't want that", async () => {
+  const [a, b] = await joinFriends();
+  const c = await join(cy, "f_cy");
+  await a.as("PUT", "/api/friends/f_cy");
+  await c.as("PUT", "/api/friends/f_ana");
+  const play = async (outcome: "win" | "loss" | null) => {
+    const now = new Date();
+    const [row] = await db.insert(battle).values({ subject: "math", friend: true, rated: false, questionIds: [], createdAt: now, startsAt: now, finishedAt: outcome && now }).returning();
+    const shared = { battleId: row?.id ?? "", timeZone, seenAt: now, mmrBefore: 0 };
+    await db.insert(battlePlayer).values([{ ...shared, userId: a.id, outcome }, { ...shared, userId: b.id, outcome: outcome && (outcome === "win" ? "loss" : "win") }]);
+  };
+  for (const outcome of ["win", "win", "loss", null] as const) await play(outcome);
+  const rivals = async (as: Student, of = "f_ana") => (await visit(as, of)).card.rivals?.map(({ username, wins, losses, draws, isMe }) => [username, wins, losses, draws, isMe]);
+  const seen = [["f_ben", 2, 1, 0, false]];
+  expect(await rivals(c.as)).toEqual(seen);
+  expect(await rivals(b.as)).toEqual([["f_ben", 2, 1, 0, true]]);
+  expect(await rivals(c.as, "f_ben")).toBeUndefined();
+
+  // Kept to themselves.
+  await b.as("PUT", "/api/profile-privacy", { ...DEFAULT_PRIVACY, battles: "me" });
+  expect(await rivals(c.as)).toEqual([]);
+  expect(await rivals(a.as)).toEqual(seen);
+  await b.as("PUT", "/api/profile-privacy", DEFAULT_PRIVACY);
+  // Doesn't want to be come across.
+  await b.as("PUT", "/api/username/listed", { listed: false });
+  expect(await rivals(c.as)).toEqual([]);
+  await b.as("PUT", "/api/username/listed", { listed: true });
+  expect(await rivals(c.as)).toEqual(seen);
+  await b.as("PUT", "/api/blocks/f_cy");
+  expect(await rivals(c.as)).toEqual([]);
+  // No longer friends.
+  await a.as("DELETE", "/api/friends/f_ben");
+  expect(await rivals(a.as)).toEqual([]);
 });

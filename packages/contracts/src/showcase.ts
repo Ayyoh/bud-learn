@@ -83,6 +83,18 @@ export const profileCardSchema = z.object({
     })
     .nullable(),
   battles: battleRecordSchema.nullable(),
+  /** Friends they have battled, those they battled most first. The numbers are how it went for the owner of the profile. */
+  rivals: z
+    .array(
+      personSchema.extend({
+        wins: total,
+        losses: total,
+        draws: total,
+        /** The student who is looking. */
+        isMe: z.boolean(),
+      }),
+    )
+    .nullable(),
   coins: total.nullable(),
 });
 export type ProfileCard = z.infer<typeof profileCardSchema>;
@@ -99,5 +111,10 @@ export const weeklyRankingSchema = z.array(
 export type WeeklyRanking = z.infer<typeof weeklyRankingSchema>;
 
 /** Someone's profile, as the student may see it. */
-export const visitSchema = z.object({ relation: relationSchema, card: profileCardSchema });
+export const visitSchema = z.object({
+  relation: relationSchema,
+  /** Whether the student could send them a friend request now. */
+  canAsk: z.boolean(),
+  card: profileCardSchema,
+});
 export type Visit = z.infer<typeof visitSchema>;
