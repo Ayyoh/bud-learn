@@ -5,6 +5,7 @@ import { LoadError, Loading } from "@/components/query-state";
 import { personQuery, RelationActions } from "@/features/friends";
 import { isNotFound } from "@/lib/errors";
 import { PersonCard } from "./person-card";
+import { hasDetails } from "./profile-view";
 
 /** Someone's profile over the page the student is on, with what they can do about them at the bottom. */
 export function PersonWindow({ username, onClose }: { username: string | null; onClose: () => void }) {
@@ -21,6 +22,7 @@ export function PersonWindow({ username, onClose }: { username: string | null; o
       title="Profile"
       open={username !== null}
       onClose={onClose}
+      wide={person !== undefined && hasDetails(person.card)}
       footer={person && shown && person.relation !== "self" && (
         <RelationActions key={shown} expanded person={{ username: shown, name: person.card.name }} relation={person.relation} />
       )}

@@ -17,49 +17,62 @@ const SUBJECTS_SHOWN = 5;
 /** A dash, not zero, when there is nothing to work a score out from. */
 const percent = (value: number | null) => (value === null ? "–" : `${value}%`);
 
-/** A student's profile. Parts the visitor may not see arrive as null and leave no trace. */
+/** Whether there is more to show than fits beside the name. */
+export const hasDetails = ({ streak, achievements, subjects, results }: ProfileCard) =>
+  Boolean(streak ?? achievements ?? results) || (subjects?.length ?? 0) > 0;
+
+/**
+ * A student's profile. Parts the visitor may not see arrive as null and leave no trace. Where there is room, the details go
+ * beside the header instead of below it, so that most of it is in view at once.
+ */
 export function ProfileView({ card, own }: { card: ProfileCard; own: boolean }) {
   const { streak, achievements, subjects, results } = card;
   return (
-    <>
-      <Header card={card} own={own} />
-      <Highlights card={card} />
-      {achievements && <PinnedAchievements {...achievements} own={own} />}
-      {subjects && (own || subjects.length > 0) && (
-        <Section title="Strongest subjects">
-          {subjects.length > 0 ? (
-            <ul className="divide-y rounded-xl border bg-card">
-              {subjects.slice(0, SUBJECTS_SHOWN).map(({ name, score }) => (
-                <li key={name} className="grid grid-cols-2 items-center gap-4 px-4 py-3">
-                  <span className="truncate text-sm font-medium">{name}</span>
-                  <ScoreBar score={score} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyNote>Subjects show here after about 8 quiz answers in one of them.</EmptyNote>
+    <div className="@container">
+      <div className={cn(hasDetails(card) && "@4xl:grid @4xl:grid-cols-[5fr_7fr] @4xl:items-start @4xl:gap-5")}>
+        <div>
+          <Header card={card} own={own} />
+          <Highlights card={card} />
+        </div>
+        <div className="@4xl:grid @4xl:grid-cols-2 @4xl:gap-4">
+          {achievements && <PinnedAchievements {...achievements} own={own} />}
+          {subjects && (own || subjects.length > 0) && (
+            <Section title="Strongest subjects" className={cn(!streak && "col-span-full")}>
+              {subjects.length > 0 ? (
+                <ul className="divide-y rounded-xl border bg-card">
+                  {subjects.slice(0, SUBJECTS_SHOWN).map(({ name, score }) => (
+                    <li key={name} className="grid grid-cols-2 items-center gap-4 px-4 py-3 @4xl:py-2.5">
+                      <span className="truncate text-sm font-medium">{name}</span>
+                      <ScoreBar score={score} />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyNote>Subjects show here after about 8 quiz answers in one of them.</EmptyNote>
+              )}
+            </Section>
           )}
-        </Section>
-      )}
-      {streak && (
-        <Section title="Activity">
-          <ActivityCalendar days={streak.days} />
-        </Section>
-      )}
-      {results && (
-        <Section title="Quizzes and flashcards">
-          <StatTiles
-            label="Quizzes and flashcards"
-            tiles={[
-              ["Average score", percent(results.averageScore)],
-              ["Best score", percent(results.bestScore)],
-              ["Cards remembered", percent(results.rememberedPercent)],
-              ["Cards known", results.cardsKnown.toLocaleString()],
-            ]}
-          />
-        </Section>
-      )}
-    </>
+          {streak && (
+            <Section title="Activity" className={cn(!subjects?.length && "col-span-full")}>
+              <ActivityCalendar days={streak.days} />
+            </Section>
+          )}
+          {results && (
+            <Section title="Quizzes and flashcards" className="col-span-full">
+              <StatTiles
+                label="Quizzes and flashcards"
+                tiles={[
+                  ["Average score", percent(results.averageScore)],
+                  ["Best score", percent(results.bestScore)],
+                  ["Cards remembered", percent(results.rememberedPercent)],
+                  ["Cards known", results.cardsKnown.toLocaleString()],
+                ]}
+              />
+            </Section>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -67,7 +80,7 @@ function Header({ card: { name, username, joinedAt, look, pictures, level: shown
   const progress = shownLevel && levelOf(shownLevel.xp);
   return (
     <header className="relative overflow-hidden rounded-2xl border bg-card">
-      <Banner banner={look.banner} picture={pictures.banner} className="h-32 sm:h-44" />
+      <Banner banner={look.banner} picture={pictures.banner} className="h-32 sm:h-44 @4xl:h-28" />
       {own && (
         <PictureButton kind="banner" variant="outline" size="sm" className="absolute top-3 right-3">
           <Camera aria-hidden />
@@ -80,7 +93,7 @@ function Header({ card: { name, username, joinedAt, look, pictures, level: shown
             name={name}
             border={look.border}
             picture={pictures.avatar}
-            className="size-24 text-3xl ring-4 ring-card sm:size-28"
+            className="size-24 text-3xl ring-4 ring-card sm:size-28 @4xl:size-24"
           />
           {own && (
             <PictureButton
@@ -109,7 +122,7 @@ function Header({ card: { name, username, joinedAt, look, pictures, level: shown
           )}
         </div>
         {progress && (
-          <div className="mt-4 max-w-sm pr-28 sm:pr-0">
+          <div className="mt-4 max-w-sm pr-28 sm:pr-0 @4xl:pr-28">
             <p className="mb-1.5 flex items-baseline justify-between gap-3 text-sm">
               <span className="font-medium">Level {progress.level}</span>
               <span className="text-xs text-muted-foreground tabular-nums">
@@ -131,6 +144,8 @@ interface Highlight {
   value: string;
   icon: LucideIcon;
   className?: string;
+  /** Also among the details, so it is left out when those are right beside it. */
+  isListed?: boolean;
 }
 
 function Highlights({ card: { level, streak, subjects, results, battles, coins } }: { card: ProfileCard }) {
@@ -138,7 +153,7 @@ function Highlights({ card: { level, streak, subjects, results, battles, coins }
   const highlights: (Highlight | null)[] = [
     streak && { label: "Current streak", value: plural(streak.current, "day"), icon: Flame, className: "text-streak" },
     streak && { label: "Longest streak", value: plural(streak.best, "day"), icon: Trophy, className: "text-coin" },
-    best ? { label: "Best subject", value: best.name, icon: GraduationCap, className: "text-xp" } : null,
+    best ? { label: "Best subject", value: best.name, icon: GraduationCap, className: "text-xp", isListed: true } : null,
     results && { label: "Quizzes finished", value: results.quizzesTaken.toLocaleString(), icon: ListChecks },
     battles && { label: "Battles won", value: battles.wins.toLocaleString(), icon: Swords },
     level && { label: "Total XP", value: level.xp.toLocaleString(), icon: Sparkles, className: "text-xp" },
@@ -147,9 +162,9 @@ function Highlights({ card: { level, streak, subjects, results, battles, coins }
   const shown = highlights.filter((highlight) => highlight !== null);
   if (shown.length === 0) return null;
   return (
-    <dl aria-label="Highlights" className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
-      {shown.map(({ label, value, icon: Icon, className }) => (
-        <div key={label} className="flex items-center gap-3 rounded-xl border bg-card p-4">
+    <dl aria-label="Highlights" className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 @4xl:gap-2">
+      {shown.map(({ label, value, icon: Icon, className, isListed }) => (
+        <div key={label} className={cn("flex items-center gap-3 rounded-xl border bg-card p-4 @4xl:gap-2 @4xl:p-3", isListed && "@4xl:hidden")}>
           <Icon aria-hidden className={cn("size-5 shrink-0", className ?? "text-muted-foreground")} />
           <div className="flex min-w-0 flex-col-reverse">
             <dt className="text-xs text-muted-foreground">{label}</dt>

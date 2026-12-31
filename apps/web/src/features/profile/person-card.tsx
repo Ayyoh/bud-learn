@@ -9,7 +9,7 @@ export function PersonCard({ relation, card }: Visit) {
     <>
       <ProfileView card={card} own={false} />
       {!isClose && isPartial && (
-        <p className="mt-8 text-center text-sm text-muted-foreground">{card.name} may show more to friends.</p>
+        <p className="mt-5 text-center text-sm text-muted-foreground">{card.name} may show more to friends.</p>
       )}
     </>
   );

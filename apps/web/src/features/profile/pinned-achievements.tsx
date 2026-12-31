@@ -18,6 +18,7 @@ export function PinnedAchievements({ pins, unlocked, own }: Shown & { own: boole
   return (
     <Section
       title="Achievements"
+      className="col-span-full"
       aside={
         <span className="flex items-center gap-3">
           {unlocked.length} of {achievements.length}
@@ -32,9 +33,9 @@ export function PinnedAchievements({ pins, unlocked, own }: Shown & { own: boole
       {choosing ? (
         <Chooser unlocked={newest} pins={pins} onClose={() => setChoosing(false)} />
       ) : shown.length > 0 ? (
-        <ul className="grid gap-3 sm:grid-cols-3">
+        <ul className="grid gap-3 sm:grid-cols-3 @4xl:gap-2">
           {shown.map((key) => (
-            <li key={key} className="flex items-center gap-3 rounded-xl border bg-card p-4">
+            <li key={key} className="flex items-center gap-3 rounded-xl border bg-card p-4 @4xl:p-3">
               <Details achievementKey={key} />
             </li>
           ))}
