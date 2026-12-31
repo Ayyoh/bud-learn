@@ -12,7 +12,10 @@ import { errorMessage } from "@/lib/errors";
 
 const COPY = "They get a copy of their own. Your results stay yours, and so do the documents it was made from.";
 
-const kinds: Record<ShareItem["type"], { noun: string; explanation: string }> = {
+/** A group quiz isn't shared from its own page, but started in the group. */
+type Shareable = Exclude<ShareItem, { type: "group_quiz" }>;
+
+const kinds: Record<Shareable["type"], { noun: string; explanation: string }> = {
   quiz: { noun: "quiz", explanation: COPY },
   deck: { noun: "deck", explanation: COPY },
   result: { noun: "result", explanation: "They see your score and get a copy of the quiz, so they can try to beat it." },
@@ -21,7 +24,7 @@ const kinds: Record<ShareItem["type"], { noun: string; explanation: string }> = 
 };
 
 interface ShareButtonProps {
-  item: ShareItem;
+  item: Shareable;
   className?: string;
   /** What the button says. Without it there is only an icon. */
   children?: ReactNode;
@@ -58,7 +61,7 @@ export function ShareButton({ item, className, children }: ShareButtonProps) {
   );
 }
 
-function Choices({ item }: { item: ShareItem }) {
+function Choices({ item }: { item: Shareable }) {
   const { data, isError, refetch } = useQuery(friendsQuery);
   // The same list as on the Messages page, which has every group.
   const { data: groups = [] } = useQuery({
@@ -117,30 +120,36 @@ interface SendButtonProps {
   to: ChatTarget;
   /** Where it goes or what it is, whichever the list doesn't say. */
   name: string;
+  /** What pressing it does, before and after. */
+  verbs?: [string, string];
+  onSent?: () => void;
 }
 
-export function SendButton({ item, to, name }: SendButtonProps) {
+export function SendButton({ item, to, name, verbs: [send, sent] = ["Send", "Sent"], onSent }: SendButtonProps) {
   const queryClient = useQueryClient();
-  const send = useMutation({
+  const sending = useMutation({
     mutationFn: () => api.share({ to, item }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["messages"] }),
+    onSuccess: () => {
+      onSent?.();
+      return queryClient.invalidateQueries({ queryKey: ["messages"] });
+    },
   });
   return (
     <>
-      {send.isError && (
+      {sending.isError && (
         <p role="alert" className="text-sm text-destructive">
-          {errorMessage(send.error, "Couldn't send it.")}
+          {errorMessage(sending.error, "Couldn't send it.")}
         </p>
       )}
       <Button
         size="sm"
-        variant={send.isSuccess ? "ghost" : "outline"}
-        disabled={send.isPending || send.isSuccess}
-        aria-label={`${send.isSuccess ? "Sent" : "Send"} ${name}`}
-        onClick={() => send.mutate()}
+        variant={sending.isSuccess ? "ghost" : "outline"}
+        disabled={sending.isPending || sending.isSuccess}
+        aria-label={`${sending.isSuccess ? sent : send} ${name}`}
+        onClick={() => sending.mutate()}
       >
-        {send.isSuccess && <Check aria-hidden />}
-        {send.isSuccess ? "Sent" : "Send"}
+        {sending.isSuccess && <Check aria-hidden />}
+        {sending.isSuccess ? sent : send}
       </Button>
     </>
   );

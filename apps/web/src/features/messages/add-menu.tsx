@@ -1,5 +1,5 @@
 import { PICTURE_TYPES } from "@budlearn/contracts";
-import { ImagePlus, Layers, Plus } from "lucide-react";
+import { CalendarClock, ImagePlus, Layers, Plus, UsersRound } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -8,14 +8,14 @@ import { BudFace } from "@/features/look";
 interface AddMenuProps {
   onPicture: (file: File) => void;
   onSet: () => void;
-  /** Only in groups. */
-  onAskBud?: (() => void) | undefined;
+  /** What only groups have. */
+  group?: { onQuiz: () => void; onSession: () => void; onAskBud: () => void } | undefined;
 }
 
 /** What can be sent besides text. */
-export function AddMenu({ onPicture, onSet, onAskBud }: AddMenuProps) {
+export function AddMenu({ onPicture, onSet, group }: AddMenuProps) {
   const input = useRef<HTMLInputElement>(null);
-  /** Moves on to the text once the menu is gone, which would take the focus back otherwise. */
+  /** What was chosen, once the menu is gone: until then it holds the focus, and what opens would lose it. */
   const afterwards = useRef<(() => void) | null>(null);
   return (
     <>
@@ -41,10 +41,8 @@ export function AddMenu({ onPicture, onSet, onAskBud }: AddMenuProps) {
         <DropdownMenuContent
           align="start"
           side="top"
-          onCloseAutoFocus={(event) => {
-            if (!afterwards.current) return;
-            event.preventDefault();
-            afterwards.current();
+          onCloseAutoFocus={() => {
+            afterwards.current?.();
             afterwards.current = null;
           }}
         >
@@ -52,15 +50,25 @@ export function AddMenu({ onPicture, onSet, onAskBud }: AddMenuProps) {
             <ImagePlus aria-hidden />
             Picture
           </DropdownMenuItem>
-          <DropdownMenuItem onSelect={onSet}>
+          <DropdownMenuItem onSelect={() => (afterwards.current = onSet)}>
             <Layers aria-hidden />
             Quiz or deck
           </DropdownMenuItem>
-          {onAskBud && (
-            <DropdownMenuItem onSelect={() => (afterwards.current = onAskBud)}>
-              <BudFace face="happy" />
-              Ask Bud for everyone
-            </DropdownMenuItem>
+          {group && (
+            <>
+              <DropdownMenuItem onSelect={() => (afterwards.current = group.onQuiz)}>
+                <UsersRound aria-hidden />
+                Group quiz
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => (afterwards.current = group.onSession)}>
+                <CalendarClock aria-hidden />
+                Study session
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => (afterwards.current = group.onAskBud)}>
+                <BudFace face="happy" />
+                Ask Bud for everyone
+              </DropdownMenuItem>
+            </>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

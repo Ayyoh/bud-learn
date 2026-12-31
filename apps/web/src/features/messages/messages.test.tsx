@@ -24,10 +24,15 @@ const says = (text: string, mine = false, more: Partial<DirectMessage> = {}): Di
   bud: null,
   picture: null,
   replyTo: null,
+  groupQuiz: null,
+  session: null,
   reactions: [],
   seenBy: 0,
   deleted: false,
   canDelete: mine,
+  canEdit: mine,
+  edited: false,
+  pinned: false,
   sentAt: now(),
   ...more,
 });
@@ -54,7 +59,7 @@ beforeEach(() => {
     const last = messages.at(-1);
     return last ? [{ person: ben, group: null, unread, muted, last: { ...last, from: last.from.name, extra: last.extra?.type ?? null, picture: last.picture !== null } }] : [];
   });
-  vi.spyOn(api, "getDirectChat").mockImplementation(async (): Promise<DirectChat> => ({ person: ben, group: null, canWrite, muted, messages, earlier: null }));
+  vi.spyOn(api, "getDirectChat").mockImplementation(async (): Promise<DirectChat> => ({ person: ben, group: null, canWrite, muted, messages, earlier: null, later: null, pinned: [] }));
   vi.spyOn(api, "sayTyping").mockResolvedValue(null);
   vi.spyOn(api, "getReportAccess").mockResolvedValue({ isModerator: false, open: 0 });
   vi.spyOn(api, "readDirectChat").mockImplementation(async () => {
@@ -255,7 +260,7 @@ it("makes a group, and shows its chat, ranking, decks and members", async () => 
   const setGoal = vi.spyOn(api, "setGroupGoal").mockResolvedValue(null);
   vi.spyOn(api, "getGroupGoal").mockResolvedValue({ thisWeek: goal, lastWeek: null });
   vi.spyOn(api, "listGroupSets").mockResolvedValue([says("", false, { id: sentId, set: deckOf({ canAdd: true }) })]);
-  vi.mocked(api.getDirectChat).mockResolvedValue({ person: null, group, canWrite: true, muted, messages: [says("Hi all"), says("Hello", true, { seenBy: 1 })], earlier: null });
+  vi.mocked(api.getDirectChat).mockResolvedValue({ person: null, group, canWrite: true, muted, messages: [says("Hi all"), says("Hello", true, { seenBy: 1 })], earlier: null, later: null, pinned: [] });
   const add = vi.spyOn(api, "addSentSet").mockResolvedValue({ kind: "deck", id: crypto.randomUUID() });
   const leave = vi.spyOn(api, "removeFromGroup").mockResolvedValue(null);
   const { router } = open("/messages");
@@ -380,7 +385,7 @@ it("asks Bud in a group and shows the answer as Bud's", async () => {
   const user = userEvent.setup();
   const group = { id: crypto.randomUUID(), name: "Biology" };
   vi.spyOn(api, "getGroupGoal").mockResolvedValue({ thisWeek: null, lastWeek: null });
-  vi.mocked(api.getDirectChat).mockImplementation(async () => ({ person: null, group, canWrite: true, muted, messages, earlier: null }));
+  vi.mocked(api.getDirectChat).mockImplementation(async () => ({ person: null, group, canWrite: true, muted, messages, earlier: null, later: null, pinned: [] }));
   const send = vi.spyOn(api, "sendDirectMessage").mockImplementation(async (_to, { id, text }) => {
     messages = [...messages, { ...says(text, true), id }, { ...says(""), from: ana, bud: "thinking", canDelete: true }];
     return null;

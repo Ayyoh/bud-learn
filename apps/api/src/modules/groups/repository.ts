@@ -1,6 +1,6 @@
 import { and, asc, count, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../../infra/db/client.ts";
-import { directMessage, messagePictureKey, studyGroup, studyGroupMember } from "../../infra/db/schema.ts";
+import { calendarNote, directMessage, messagePictureKey, sessionMember, studyGroup, studyGroupMember } from "../../infra/db/schema.ts";
 
 export type Membership = typeof studyGroupMember.$inferSelect & { name: string };
 
@@ -74,7 +74,11 @@ export function createGroupRepository(db: Database) {
       await db.update(studyGroup).set({ name }).where(eq(studyGroup.id, groupId));
     },
 
+    /** They don't come to its study sessions anymore either. */
     async remove(tx: Transaction, groupId: string, userId: string): Promise<void> {
+      const sessions = tx.select({ id: directMessage.id }).from(directMessage).where(and(eq(directMessage.groupId, groupId), isNotNull(directMessage.sessionStart)));
+      await tx.delete(calendarNote).where(and(eq(calendarNote.userId, userId), inArray(calendarNote.sessionId, sessions)));
+      await tx.delete(sessionMember).where(and(eq(sessionMember.userId, userId), inArray(sessionMember.messageId, sessions)));
       await tx.delete(studyGroupMember).where(isMember(groupId, userId));
     },
 

@@ -1,9 +1,10 @@
 import { asksBud, type ChatTarget, DIRECT_MESSAGE_MAX, type DirectMessage, type MessagePreview, PICTURE_MAX_BYTES, PICTURE_TYPES, type ReactionFace } from "@budlearn/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeft, Bell, BellOff, Swords, Users, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, Bell, BellOff, Search as SearchIcon, Swords, Users, X } from "lucide-react";
 import { type ReactNode, use, useEffect, useEffectEvent, useRef, useState } from "react";
 import { MessageBox } from "@/components/message-box";
+import { Modal } from "@/components/modal";
 import { LoadError, Loading } from "@/components/query-state";
 import {
   AlertDialog,
@@ -16,16 +17,21 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { SaveCard } from "@/features/flashcards";
 import { ChallengeContext, liveFriendsQuery, ReportContext, SendSetContext } from "@/features/friends";
 import { GroupGoalBar } from "@/features/groups";
 import { Avatar } from "@/features/look";
 import { api } from "@/lib/api";
 import { errorMessage, isNotFound } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 import { AddMenu } from "./add-menu";
-import { MessageList } from "./message-list";
+import { goTo, MessageList } from "./message-list";
 import { LocalPicture } from "./picture";
+import { PinnedBar } from "./pinned-bar";
+import { PlanSession } from "./plan-session";
 import { directChatQuery, directChatsQuery, isChat, keyOf } from "./queries";
 import { Quote } from "./quote";
+import { Search } from "./search";
 import { stopTyping, useSayTyping, useTyping } from "./typing";
 
 /** What was typed and not sent, by chat. Kept until the page is loaded again. */
@@ -55,15 +61,18 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
   const challenge = use(ChallengeContext);
   const sendSet = use(SendSetContext);
   const report = use(ReportContext);
-  const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage } = useInfiniteQuery({
-    ...directChatQuery(to),
+  /** The message the chat is opened at, instead of at the latest. */
+  const [target, setTarget] = useState<{ id: string; position: number } | null>(null);
+  const { data, error, refetch, hasNextPage, fetchNextPage, isFetchingNextPage, hasPreviousPage, fetchPreviousPage, isFetchingPreviousPage } = useInfiniteQuery({
+    ...directChatQuery(to, target?.position),
     refetchOnMount: "always",
+    placeholderData: (before) => before,
   });
   const { data: friends } = useQuery(liveFriendsQuery);
   const chat = data?.pages[0];
   const messages = data?.pages.toReversed().flatMap((page) => page.messages) ?? [];
   const { outgoing, send, sendAgain, discard } = useSending(to);
-  const { react, remove } = useMessageChanges();
+  const { react, remove, edit, pin } = useMessageChanges();
   const mute = useMute(to);
   const [replying, setReplying] = useState<DirectMessage | null>(null);
   const [picture, setPicture] = useState<File | null>(null);
@@ -72,29 +81,73 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
   /** Goes up when the text is changed from outside, which starts the box anew. */
   const [asked, setAsked] = useState(0);
   const [deleting, setDeleting] = useState<DirectMessage | null>(null);
+  /** The message that is being changed, with what it should say. */
+  const [editing, setEditing] = useState<{ message: DirectMessage; text: string } | null>(null);
+  const [isSearching, setIsSearching] = useState(false);
+  const [isPlanning, setIsPlanning] = useState(false);
+  const [card, setCard] = useState<{ front: string; back: string } | null>(null);
+  // Still shown while the window fades out.
+  const [shownCard, setShownCard] = useState(card);
+  if (card && card !== shownCard) setShownCard(card);
   const typing = useTyping(to);
   const sayTyping = useSayTyping(to);
   const latest = messages.at(-1);
-  useReading(to, latest?.id);
+  // Nobody has read the latest ones while they look at earlier ones.
+  useReading(to, target ? undefined : latest?.id);
   const [latestId, latestFrom] = [latest?.id, latest?.from.username];
   useEffect(() => {
     if (latestId && latestFrom) stopTyping(to, latestFrom);
   }, [to, latestId, latestFrom]);
+  const isTargetHere = target !== null && messages.some(({ id }) => id === target.id);
+  useEffect(() => {
+    if (target && isTargetHere) goTo(target.id);
+  }, [target, isTargetHere]);
+  // On to what was put there, with room to go on at its end.
+  useEffect(() => {
+    if (asked === 0) return;
+    box.current?.focus();
+    box.current?.setSelectionRange(box.current.value.length, box.current.value.length);
+  }, [asked]);
+  /** The last message before later ones were asked for, which stays in view when they come. */
+  const readUpTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (readUpTo.current && readUpTo.current !== latestId) {
+      goTo(readUpTo.current);
+      readUpTo.current = null;
+    }
+  }, [latestId]);
 
   if (!chat) {
     if (isNotFound(error)) return <Note>{errorMessage(error, "")}</Note>;
     if (error) return <Note><LoadError message="Couldn't load your messages." onRetry={() => void refetch()} /></Note>;
     return <Note><Loading label="Loading messages…" /></Note>;
   }
-  const { person, group, canWrite, muted } = chat;
+  const { person, group, canWrite, muted, pinned } = chat;
   const name = person?.name ?? group?.name ?? "";
   const online = friends?.friends.some((friend) => friend.username === person?.username && friend.online) ?? false;
   const known = new Set(messages.map(({ id }) => id));
-  const failed = [react, remove, mute].find(({ isError }) => isError);
+  const failed = [react, remove, edit, pin, mute].find(({ isError }) => isError);
   const draftKey = keyOf(to);
   // As it is now: it can be taken back while an answer is being written.
   const answered = replying && messages.find(({ id, deleted }) => id === replying.id && !deleted);
 
+  /** Brings a message into view, wherever in the chat it is. */
+  function jumpTo(message: { id: string; position: number }) {
+    setIsSearching(false);
+    if (known.has(message.id) && !isSearching) goTo(message.id);
+    else setTarget({ id: message.id, position: message.position });
+  }
+  /** What is changed takes the place of what was being written, which comes back afterwards. */
+  function startEditing(message: DirectMessage, text = message.text) {
+    setEditing({ message, text });
+    setReplying(null);
+    setPicture(null);
+    setAsked((times) => times + 1);
+  }
+  function stopEditing() {
+    setEditing(null);
+    setAsked((times) => times + 1);
+  }
   function attach(file: File) {
     const problem = !PICTURE_TYPES.some((type) => type === file.type)
       ? "Choose a picture: PNG, JPG, WebP, GIF or AVIF."
@@ -108,7 +161,7 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
   function askBud() {
     const typed = drafts.get(draftKey) ?? "";
     if (!asksBud(typed)) drafts.set(draftKey, `@Bud ${typed}`.slice(0, DIRECT_MESSAGE_MAX));
-    setAsked(asked + 1);
+    setAsked((times) => times + 1);
   }
   const who = (
     <>
@@ -153,11 +206,22 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
         ) : (
           <div className="flex min-w-0 items-center gap-3">{who}</div>
         )}
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          className="ml-auto shrink-0"
+          aria-pressed={isSearching}
+          aria-label="Search this chat"
+          title="Search"
+          onClick={() => setIsSearching(!isSearching)}
+        >
+          <SearchIcon aria-hidden />
+        </Button>
         {canWrite && (
           <Button
             size="icon-sm"
             variant="ghost"
-            className="ml-auto shrink-0"
+            className="shrink-0"
             aria-pressed={muted}
             aria-label={`Mute ${name}`}
             title={muted ? "Muted: new messages don't count in the sidebar" : "Mute"}
@@ -170,13 +234,15 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
         {canWrite && person && (
           <Button size="sm" variant="outline" aria-haspopup="dialog" aria-label={`Battle ${name}`} onClick={() => challenge(person.username)}>
             <Swords aria-hidden />
-            Battle
+            <span className="max-sm:hidden">Battle</span>
           </Button>
         )}
       </header>
       {group && <GroupGoalBar id={group.id} onOpen={onOpenDetails} />}
+      <PinnedBar pinned={pinned} onOpen={jumpTo} />
+      {isSearching && <Search to={to} onOpen={jumpTo} onClose={() => setIsSearching(false)} />}
       {/* Turned around, so it starts at the latest message and stays there when new ones come in. */}
-      <div className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 py-4">
+      <div className={cn("flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overscroll-contain px-4 py-4", isSearching && "hidden")}>
         <div>
           {hasNextPage && (
             <div className="mb-4 text-center">
@@ -188,21 +254,39 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
           <MessageList
             friend={person && name}
             messages={messages}
-            outgoing={outgoing.filter(({ id }) => !known.has(id))}
+            outgoing={target ? [] : outgoing.filter(({ id }) => !known.has(id))}
             onReact={canWrite ? ({ id }, face) => react.mutate({ id, face }) : undefined}
             onReply={
               canWrite
                 ? (message) => {
                     setReplying(message);
-                    box.current?.focus();
+                    setAsked((times) => times + 1);
                   }
                 : undefined
             }
+            onEdit={canWrite ? (message) => startEditing(message) : undefined}
+            onPin={canWrite ? ({ id, pinned: isPinned }) => pin.mutate({ id, pinned: !isPinned }) : undefined}
+            onSaveCard={setCard}
             onDelete={setDeleting}
             onReport={({ id, from }) => report({ username: from.username, name: from.name, messageId: id })}
             onSendAgain={sendAgain}
             onDiscard={discard}
           />
+          {hasPreviousPage && (
+            <div className="mt-2 text-center">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={isFetchingPreviousPage}
+                onClick={() => {
+                  readUpTo.current = latestId ?? null;
+                  void fetchPreviousPage();
+                }}
+              >
+                {isFetchingPreviousPage ? "Loading…" : "Show later messages"}
+              </Button>
+            </div>
+          )}
           {messages.length === 0 && outgoing.length === 0 && (
             <p className="py-16 text-center text-sm text-muted-foreground">
               {!canWrite ? "You have no messages with them." : person ? `Say hi to ${name}, or send them a quiz.` : "Nobody wrote anything since you joined. Say hi, or share a quiz."}
@@ -210,7 +294,13 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
           )}
         </div>
       </div>
-      <footer className="shrink-0 border-t p-3">
+      <footer className="relative shrink-0 border-t p-3">
+        {target && !isSearching && (
+          <Button size="sm" variant="outline" className="absolute -top-11 left-1/2 -translate-x-1/2 rounded-full bg-card shadow-md dark:bg-card" onClick={() => setTarget(null)}>
+            <ArrowDown aria-hidden />
+            Latest messages
+          </Button>
+        )}
         {failed && (
           <p role="alert" className="mb-2 px-1 text-xs text-destructive">
             {errorMessage(failed.error, "That didn't work. Try again.")}
@@ -228,24 +318,40 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
             label={`Message ${name}`}
             placeholder={group ? "Message or ask @Bud" : `Message ${name}`}
             maxLength={DIRECT_MESSAGE_MAX}
-            draft={drafts.get(draftKey) ?? ""}
+            draft={editing ? editing.text : (drafts.get(draftKey) ?? "")}
             onDraft={(text) => {
+              if (editing) return;
               if (text) drafts.set(draftKey, text);
               else drafts.delete(draftKey);
               sayTyping(text);
             }}
             // Not on phones, where it would bring up the keyboard over the messages.
             autoFocus={asked > 0 || window.matchMedia("(hover: hover)").matches}
-            hasMore={picture !== null}
-            onFiles={([file]) => file && attach(file)}
+            hasMore={editing ? editing.message.picture !== null : picture !== null}
+            onFiles={([file]) => file && !editing && attach(file)}
             onSend={(text) => {
+              if (editing) {
+                const { message } = editing;
+                stopEditing();
+                // What they typed isn't lost when it fails.
+                if (text !== message.text) edit.mutate({ id: message.id, text }, { onError: () => startEditing(message, text) });
+                return;
+              }
+              setTarget(null);
               send({ text, picture: picture ?? undefined, replyTo: answered ? quoted(answered) : undefined });
               setReplying(null);
               setPicture(null);
               setPictureProblem(null);
             }}
             above={
-              (answered || picture) && (
+              editing ? (
+                <div className="mb-2 flex items-start gap-2 border-b px-1 pb-2">
+                  <Quote message={quoted(editing.message)} label="Editing your message" className="flex-1" />
+                  <Button type="button" variant="ghost" size="icon-sm" aria-label="Don't change it" onClick={stopEditing}>
+                    <X aria-hidden />
+                  </Button>
+                </div>
+              ) : (answered || picture) && (
                 <div className="mb-2 space-y-2 border-b px-1 pb-2">
                   {answered && (
                     <div className="flex items-start gap-2">
@@ -267,7 +373,17 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
               )
             }
           >
-            <AddMenu onPicture={attach} onSet={() => sendSet({ to, name })} onAskBud={group ? askBud : undefined} />
+            {!editing && (
+              <AddMenu
+                onPicture={attach}
+                onSet={() => sendSet({ to, name })}
+                group={
+                  group
+                    ? { onQuiz: () => sendSet({ to, name, isGroupQuiz: true }), onSession: () => setIsPlanning(true), onAskBud: askBud }
+                    : undefined
+                }
+              />
+            )}
           </MessageBox>
         ) : (
           <p className="py-2 text-center text-sm text-muted-foreground">You can only message friends.</p>
@@ -276,15 +392,33 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
       <AlertDialog open={deleting !== null} onOpenChange={(open) => !open && setDeleting(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this message?</AlertDialogTitle>
-            <AlertDialogDescription>It disappears for everyone in this chat. They still see that something was deleted.</AlertDialogDescription>
+            <AlertDialogTitle>{deleting?.session ? "Call off this study session?" : "Delete this message?"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleting?.session
+                ? "It disappears for everyone, with the reminders in their planners."
+                : "It disappears for everyone in this chat. They still see that something was deleted."}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => deleting && remove.mutate(deleting.id)}>Delete</AlertDialogAction>
+            <AlertDialogAction onClick={() => deleting && remove.mutate(deleting.id)}>{deleting?.session ? "Call it off" : "Delete"}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {group && (
+        <Modal title="Plan a study session" open={isPlanning} onClose={() => setIsPlanning(false)}>
+          <PlanSession
+            groupId={group.id}
+            onPlanned={() => {
+              setIsPlanning(false);
+              setTarget(null);
+            }}
+          />
+        </Modal>
+      )}
+      <Modal title="Save as a flashcard" open={card !== null} onClose={() => setCard(null)}>
+        {shownCard && <SaveCard {...shownCard} onDone={() => setCard(null)} />}
+      </Modal>
     </section>
   );
 }
@@ -294,13 +428,13 @@ const Note = ({ children }: { children: ReactNode }) => (
 );
 
 /** A message in short, as it shows above an answer to it. */
-const quoted = ({ id, mine, from, bud, text, set, extra, picture, deleted }: DirectMessage) => ({
+const quoted = ({ id, mine, from, bud, text, set, extra, session, picture, deleted }: DirectMessage) => ({
   id,
   mine,
   from: bud ? "Bud" : from.name,
-  text,
+  text: session?.title ?? text,
   set,
-  extra: extra?.type ?? null,
+  extra: session ? ("session" as const) : (extra?.type ?? null),
   picture: picture !== null,
   deleted,
 });
@@ -314,12 +448,14 @@ function useMute(to: ChatTarget) {
   });
 }
 
-/** Faces on messages, and taking the student's own back. */
+/** Faces on messages, pinning them, and changing or taking back the student's own. */
 function useMessageChanges() {
   const queryClient = useQueryClient();
   const onSettled = () => queryClient.invalidateQueries({ queryKey: directChatsQuery.queryKey });
   return {
     react: useMutation({ mutationFn: ({ id, face }: { id: string; face: ReactionFace | null }) => api.reactTo(id, face), onSettled }),
+    edit: useMutation({ mutationFn: ({ id, text }: { id: string; text: string }) => api.editDirectMessage(id, text), onSettled }),
+    pin: useMutation({ mutationFn: ({ id, pinned }: { id: string; pinned: boolean }) => api.pinMessage(id, pinned), onSettled }),
     remove: useMutation({ mutationFn: api.deleteDirectMessage, onSettled }),
   };
 }

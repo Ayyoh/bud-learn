@@ -60,6 +60,11 @@ export function createSharingService({
         if (!title) throw notFound();
         return { set: { id: item.id, kind: item.type, title, score: null } };
       }
+      case "group_quiz": {
+        const title = await shared.titleOf(userId, "quiz", item.id);
+        if (!title) throw notFound();
+        return { set: { id: item.id, kind: "quiz", title, score: null, isGroupQuiz: true } };
+      }
       case "result": {
         const attempt = await findAttempt(userId, item.attemptId);
         if (!attempt) throw notFound();
@@ -84,13 +89,13 @@ export function createSharingService({
   async function copyOf(
     userId: string,
     { set, topicName, subjectName, fromId }: NonNullable<Awaited<ReturnType<SharingRepository["find"]>>>,
-    onCopy: (tx: Transaction) => Promise<void>,
+    onCopy: (tx: Transaction, copyId: string) => Promise<void>,
   ): Promise<Added> {
     const from = (await people.find([fromId])).get(fromId);
     if (!from) throw gone();
     const topicId = subjectName && topicName ? await subjects.findOrCreateTopic(userId, subjectName, topicName) : null;
     const copied = await study.addCopy(userId, set, { topicId, from: from.name }, async (tx, copyId) => {
-      await onCopy(tx);
+      await onCopy(tx, copyId);
       await copy[set.kind](tx, set.id, copyId);
     });
     return { kind: set.kind, id: copied.id };
@@ -116,6 +121,8 @@ export function createSharingService({
       const content = await contentOf(userId, item);
       const to = await messages.destination(userId, target);
       const { set } = content;
+      if (set?.isGroupQuiz && !("groupId" in to)) throw new AppError("bad_request", "Only a group can take a quiz together.");
+      const id = crypto.randomUUID();
       await db.transaction(async (tx) => {
         if (set && "toId" in to) {
           const isNew = await shared.add(tx, { userId: to.toId, fromId: userId, setId: set.id });
@@ -123,7 +130,9 @@ export function createSharingService({
           // It is waiting for them already, so there is nothing to say again, except for a result.
           else if (set.score === null) return;
         }
-        await messages.post(tx, userId, to, content);
+        await messages.post(tx, userId, to, { ...content, id });
+        // Whoever starts it takes it too, with the quiz they have.
+        if (set?.isGroupQuiz) await messages.startQuiz(tx, id, userId, set.id);
       });
     },
 
@@ -140,11 +149,13 @@ export function createSharingService({
 
     /** The same from a message in a group, where everyone can take a copy. */
     async addFromMessage(userId: string, messageId: string): Promise<Added> {
-      const { groupId, setId, userId: fromId } = await messages.reach(userId, messageId);
+      const { groupId, setId, isGroupQuiz, userId: fromId } = await messages.reach(userId, messageId);
       const found = groupId && setId && fromId !== userId ? await shared.findSet(setId) : null;
       if (!found) throw gone();
-      return copyOf(userId, { ...found, fromId }, async (tx) => {
-        if (!(await messages.addCopy(tx, messageId, userId))) throw new AppError("conflict", "You added this already.");
+      return copyOf(userId, { ...found, fromId }, async (tx, copyId) => {
+        // What they get in it counts for the group.
+        if (isGroupQuiz && !(await messages.startQuiz(tx, messageId, userId, copyId))) throw new AppError("conflict", "You started this quiz already.");
+        if (!isGroupQuiz && !(await messages.addCopy(tx, messageId, userId))) throw new AppError("conflict", "You added this already.");
       });
     },
 

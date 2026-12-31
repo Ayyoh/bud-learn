@@ -188,6 +188,12 @@ Website:
   students who both have them on (`showSeen`). Typing goes straight through Postgres' `NOTIFY` and is never stored.
   Muting (`muted`) only keeps a chat out of the sidebar's number. An answer to a message quotes it, unless the reader joined later.
   Pictures are shrunk to WebP without their location data, and only open for those who can see the message.
+  Students can change their own words for 15 minutes, and up to 5 messages stay pinned above a chat. Search looks through one chat
+  and finds only what the reader may see; opening a result loads the messages around it.
+- A group quiz gives every member who takes it their own copy. The first try after it began counts, and scores only show to those
+  who finished. `modules/quizzes` doesn't know about this: `modules/sharing` listens for finished quizzes (`onFinished`).
+- A study session (`modules/messages/sessions.ts`) is a message with a time. Whoever is coming gets a reminder in their planner 10
+  minutes before, in their own time zone. It goes away when they change their mind, leave the group or the session is called off.
 - `@Bud` in a group asks the tutor for everyone (`modules/tutor/group.ts`). It counts toward the daily limit of whoever asks. Bud
   reads the last few messages that all members can see, and nothing about any student. The answer is a message of its own,
   marked with `bud`, that fills in once it is ready.

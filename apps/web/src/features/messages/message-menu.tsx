@@ -1,6 +1,6 @@
-import { type DirectMessage, type ReactionFace, reactionFaces } from "@budlearn/contracts";
-import { Flag, Reply, SmilePlus, Trash2 } from "lucide-react";
-import { useRef } from "react";
+import { type DirectMessage, EDIT_MESSAGE_MINUTES, type ReactionFace, reactionFaces } from "@budlearn/contracts";
+import { Flag, Layers, Pencil, Pin, PinOff, Reply, SmilePlus, Trash2 } from "lucide-react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { BudFace, faces } from "@/features/look";
@@ -12,19 +12,30 @@ interface MessageMenuProps {
   onReact?: ((face: ReactionFace | null) => void) | undefined;
   /** Not there when they can't write. */
   onReply?: (() => void) | undefined;
+  /** Not there when they can't write. */
+  onEdit?: (() => void) | undefined;
+  /** Not there when they can't write. */
+  onPin?: (() => void) | undefined;
+  /** Not there when it has nothing to learn in it. */
+  onSaveCard?: (() => void) | undefined;
   onDelete: () => void;
   onReport: () => void;
 }
 
-/** What can be done with a message: Bud's faces, answering it, and taking it back or reporting it. */
-export function MessageMenu({ message: { mine, from, bud, reactions, canDelete }, onReact, onReply, onDelete, onReport }: MessageMenuProps) {
+/** What can be done with a message: Bud's faces, answering, changing, pinning and saving it, and taking it back or reporting it. */
+export function MessageMenu({ message, onReact, onReply, onEdit, onPin, onSaveCard, onDelete, onReport }: MessageMenuProps) {
+  const { mine, from, bud, reactions, canDelete, canEdit, pinned, sentAt } = message;
   const own = reactions.find((reaction) => reaction.mine)?.face;
-  const isReplying = useRef(false);
+  /** What was chosen, once the menu is gone: until then it holds the focus, and what opens would lose it. */
+  const afterwards = useRef<(() => void) | null>(null);
+  // Looked at whenever it opens, because the time to change it runs out while the page is open.
+  const [isRecent, setIsRecent] = useState(false);
   // Bud's answers aren't anyone's to report.
   const canReport = !mine && bud === null;
-  if (!onReact && !onReply && !canDelete && !canReport) return null;
+  const showsEdit = onEdit && canEdit && isRecent;
+  if (!onReact && !onReply && !onSaveCard && !canDelete && !canReport) return null;
   return (
-    <DropdownMenu>
+    <DropdownMenu onOpenChange={(open) => open && setIsRecent(Date.now() - Date.parse(sentAt) < EDIT_MESSAGE_MINUTES * 60_000)}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
@@ -39,12 +50,9 @@ export function MessageMenu({ message: { mine, from, bud, reactions, canDelete }
       <DropdownMenuContent
         align={mine ? "end" : "start"}
         className="min-w-0"
-        onCloseAutoFocus={(event) => {
-          if (!isReplying.current) return;
-          // On to the text, instead of back to the button.
-          isReplying.current = false;
-          event.preventDefault();
-          onReply?.();
+        onCloseAutoFocus={() => {
+          afterwards.current?.();
+          afterwards.current = null;
         }}
       >
         {onReact && (
@@ -62,23 +70,41 @@ export function MessageMenu({ message: { mine, from, bud, reactions, canDelete }
                 </DropdownMenuItem>
               ))}
             </div>
-            {(onReply ?? (canDelete || canReport)) && <DropdownMenuSeparator />}
+            {(onReply ?? onSaveCard ?? (canDelete || canReport)) && <DropdownMenuSeparator />}
           </>
         )}
         {onReply && (
-          <DropdownMenuItem onSelect={() => (isReplying.current = true)}>
+          <DropdownMenuItem onSelect={() => (afterwards.current = onReply)}>
             <Reply aria-hidden />
             Reply
           </DropdownMenuItem>
         )}
+        {showsEdit && (
+          <DropdownMenuItem onSelect={() => (afterwards.current = onEdit)}>
+            <Pencil aria-hidden />
+            Edit
+          </DropdownMenuItem>
+        )}
+        {onPin && (
+          <DropdownMenuItem onSelect={onPin}>
+            {pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />}
+            {pinned ? "Unpin" : "Pin for everyone"}
+          </DropdownMenuItem>
+        )}
+        {onSaveCard && (
+          <DropdownMenuItem onSelect={() => (afterwards.current = onSaveCard)}>
+            <Layers aria-hidden />
+            Save as flashcard
+          </DropdownMenuItem>
+        )}
         {canDelete && (
-          <DropdownMenuItem onSelect={onDelete}>
+          <DropdownMenuItem onSelect={() => (afterwards.current = onDelete)}>
             <Trash2 aria-hidden />
-            Delete for everyone
+            {message.session ? "Call it off" : "Delete for everyone"}
           </DropdownMenuItem>
         )}
         {canReport && (
-          <DropdownMenuItem onSelect={onReport}>
+          <DropdownMenuItem onSelect={() => (afterwards.current = onReport)}>
             <Flag aria-hidden />
             Report
           </DropdownMenuItem>

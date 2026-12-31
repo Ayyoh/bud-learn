@@ -3,8 +3,8 @@ import { cn } from "@/lib/utils";
 import { describe } from "./describe";
 
 /** The message that another one answers, in short. */
-export function Quote({ message, onOpen, className }: { message: MessagePreview; onOpen?: (() => void) | undefined; className?: string }) {
-  const name = message.mine ? "You" : message.from;
+export function Quote({ message, label, onOpen, className }: { message: MessagePreview; label?: string; onOpen?: (() => void) | undefined; className?: string }) {
+  const name = label ?? (message.mine ? "You" : message.from);
   const content = (
     <>
       <span className="block truncate font-medium text-foreground">{name}</span>

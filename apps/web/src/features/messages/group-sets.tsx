@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { LoadError, Loading } from "@/components/query-state";
+import { GroupQuizCard } from "./group-quiz-card";
 import { groupSetsQuery } from "./queries";
 import { SetCard } from "./set-card";
 
@@ -15,7 +16,18 @@ export function GroupSets({ groupId }: { groupId: string }) {
   }
   return (
     <ul className="grid gap-3 sm:grid-cols-2">
-      {sent.map(({ id, set, mine, from }) => set && <li key={id}><SetCard messageId={id} set={{ ...set, score: null }} mine={mine} sender={from.name} receiver={null} className="h-full" /></li>)}
+      {sent.map(
+        ({ id, set, groupQuiz, mine, from }) =>
+          set && (
+            <li key={id}>
+              {groupQuiz ? (
+                <GroupQuizCard messageId={id} title={set.title} quiz={groupQuiz} className="h-full" />
+              ) : (
+                <SetCard messageId={id} set={{ ...set, score: null }} mine={mine} sender={from.name} receiver={null} className="h-full" />
+              )}
+            </li>
+          ),
+      )}
     </ul>
   );
 }

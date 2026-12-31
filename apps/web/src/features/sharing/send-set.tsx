@@ -18,6 +18,8 @@ const LONG = 8;
 interface Receiver {
   to: ChatTarget;
   name: string;
+  /** Shows only quizzes, for the group to take together. */
+  isGroupQuiz?: boolean;
 }
 
 /** Lets the pages inside send a friend or a group a quiz or deck, in a window over the page the student is on. */
@@ -29,14 +31,14 @@ export function SendSetProvider({ children }: { children: ReactNode }) {
   return (
     <SendSetContext value={setReceiver}>
       {children}
-      <Modal title={`Share with ${shown?.name ?? "a friend"}`} open={receiver !== null} onClose={() => setReceiver(null)}>
-        {shown && <Sets key={JSON.stringify(shown.to)} to={shown.to} onLeave={() => setReceiver(null)} />}
+      <Modal title={shown?.isGroupQuiz ? `Group quiz for ${shown.name}` : `Share with ${shown?.name ?? "a friend"}`} open={receiver !== null} onClose={() => setReceiver(null)}>
+        {shown && <Sets key={JSON.stringify(shown)} to={shown.to} isGroupQuiz={shown.isGroupQuiz ?? false} onLeave={() => setReceiver(null)} />}
       </Modal>
     </SendSetContext>
   );
 }
 
-function Sets({ to, onLeave }: { to: ChatTarget; onLeave: () => void }) {
+function Sets({ to, isGroupQuiz, onLeave }: { to: ChatTarget; isGroupQuiz: boolean; onLeave: () => void }) {
   const [typed, setTyped] = useState("");
   // The same lists as on their own pages.
   const quizzes = useQuery({ queryKey: ["quizzes"], queryFn: ({ signal }) => api.listQuizzes(signal) });
@@ -50,11 +52,11 @@ function Sets({ to, onLeave }: { to: ChatTarget; onLeave: () => void }) {
   const sets = [
     ...quizzes.data.map((quiz) => ({ ...quiz, kind: "quiz" as const, size: plural(quiz.questionCount, "question") })),
     ...decks.data.map((deck) => ({ ...deck, kind: "deck" as const, size: plural(deck.cardCount, "card") })),
-  ].filter(({ status }) => status === "ready");
+  ].filter(({ kind, status }) => status === "ready" && (kind === "quiz" || !isGroupQuiz));
   if (sets.length === 0) {
     return (
       <div className="py-8 text-center">
-        <p className="mb-4 text-sm text-muted-foreground">You have no quizzes or flashcards to share yet.</p>
+        <p className="mb-4 text-sm text-muted-foreground">{isGroupQuiz ? "You have no quizzes yet." : "You have no quizzes or flashcards to share yet."}</p>
         <Button asChild variant="outline" size="sm">
           <Link to="/quizzes" onClick={onLeave}>
             Make a quiz
@@ -67,7 +69,9 @@ function Sets({ to, onLeave }: { to: ChatTarget; onLeave: () => void }) {
   return (
     <>
       <p className="mb-4 text-sm text-muted-foreground">
-        They get a copy of their own. Your results stay yours, and so do the documents it was made from.
+        {isGroupQuiz
+          ? "Everyone takes it in their own time, you too. Whoever finishes sees the scores of all who did. Only the first try from now on counts."
+          : "They get a copy of their own. Your results stay yours, and so do the documents it was made from."}
       </p>
       {sets.length > LONG && (
         <Input type="search" aria-label="Search your library" placeholder="Search your library" value={typed} onChange={(event) => setTyped(event.target.value)} className="mb-3" />
@@ -83,7 +87,11 @@ function Sets({ to, onLeave }: { to: ChatTarget; onLeave: () => void }) {
                   <p className="text-sm font-medium wrap-anywhere">{title}</p>
                   <p className="text-xs text-muted-foreground">{size}</p>
                 </div>
-                <SendButton item={{ type: kind, id }} to={to} name={title} />
+                {isGroupQuiz ? (
+                  <SendButton item={{ type: "group_quiz", id }} to={to} name={title} verbs={["Start", "Started"]} onSent={onLeave} />
+                ) : (
+                  <SendButton item={{ type: kind, id }} to={to} name={title} />
+                )}
               </li>
             );
           })}

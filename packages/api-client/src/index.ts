@@ -26,6 +26,7 @@ import { tutor } from "./features/tutor.ts";
 import { type ApiClientOptions, createHttp } from "./http.ts";
 
 export { type ApiClientOptions, ApiError } from "./http.ts";
+export type { ChatSpan } from "./features/messages.ts";
 
 /** Every call to the API. Each file in `features` matches a module on the server. */
 export function createApiClient(options?: ApiClientOptions) {

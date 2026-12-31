@@ -13,6 +13,8 @@ export const shareItemSchema = z.discriminatedUnion("type", [
   z.object({ type: setKindSchema, id: idSchema }),
   /** A finished quiz with what the student got, as a challenge to do better. */
   z.object({ type: z.literal("result"), attemptId: idSchema }),
+  /** A quiz for a group to take together. Everyone sees the scores once they have finished it. */
+  z.object({ type: z.literal("group_quiz"), id: idSchema }),
   /** An answer of the tutor. */
   z.object({ type: z.literal("answer"), messageId: idSchema }),
   z.object({ type: z.literal("achievement"), key: achievementKeySchema }),

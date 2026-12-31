@@ -42,5 +42,6 @@ export function createSharingFeature({ db }: Platform, features: BuildsOn) {
     findAnswer: features.tutor.findAnswer,
     copy: { quiz: features.quizzes.copyQuestions, deck: features.flashcards.copyCards },
   });
+  features.quizzes.onFinished(features.messages.service.recordScore);
   return { routes: createSharingRoutes(service) };
 }

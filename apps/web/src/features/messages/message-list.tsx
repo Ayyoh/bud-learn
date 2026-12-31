@@ -1,15 +1,19 @@
 import type { DirectMessage, ReactionFace } from "@budlearn/contracts";
+import { Pin } from "lucide-react";
 import type { ReactNode } from "react";
 import { Markdown } from "@/components/markdown/markdown";
 import { Button } from "@/components/ui/button";
 import { Avatar, BudFace, faces } from "@/features/look";
 import { formatDate, formatTime } from "@/lib/days";
 import { cn } from "@/lib/utils";
+import { cardFrom } from "./card-from";
 import type { Outgoing } from "./chat";
 import { ExtraCard } from "./extra-card";
+import { GroupQuizCard } from "./group-quiz-card";
 import { MessageMenu } from "./message-menu";
 import { LocalPicture, SentPicture } from "./picture";
 import { Quote } from "./quote";
+import { SessionCard } from "./session-card";
 import { SetCard } from "./set-card";
 
 /** Messages closer together than this share one time. */
@@ -25,20 +29,26 @@ interface MessageListProps {
   onReact?: ((message: DirectMessage, face: ReactionFace | null) => void) | undefined;
   /** Not there when the student can't write here. */
   onReply?: ((message: DirectMessage) => void) | undefined;
+  /** Not there when the student can't write here. */
+  onEdit?: ((message: DirectMessage) => void) | undefined;
+  /** Pins a message, or stops that. Not there when the student can't write here. */
+  onPin?: ((message: DirectMessage) => void) | undefined;
+  onSaveCard: (card: { front: string; back: string }) => void;
   onDelete: (message: DirectMessage) => void;
   onReport: (message: DirectMessage) => void;
   onSendAgain: (message: Outgoing) => void;
   onDiscard: (id: string) => void;
 }
 
-export function MessageList({ messages, friend, outgoing, onReact, onReply, onDelete, onReport, onSendAgain, onDiscard }: MessageListProps) {
+export function MessageList({ messages, friend, outgoing, onReact, onReply, onEdit, onPin, onSaveCard, onDelete, onReport, onSendAgain, onDiscard }: MessageListProps) {
   // Everything before the last one that was seen was seen too.
   const lastSeen = messages.findLast(({ seenBy }) => seenBy > 0)?.id;
   const known = new Set(messages.map(({ id }) => id));
   return (
     <ol role="log" aria-label="Messages" className="flex flex-col gap-1">
       {messages.map((message, index) => {
-        const { id, mine, from, bud, replyTo, seenBy, sentAt } = message;
+        const { id, mine, from, bud, replyTo, seenBy, sentAt, edited, pinned } = message;
+        const card = cardFrom(message);
         const name = bud ? "Bud" : from.name;
         const day = formatDate(sentAt);
         /** Whether the two show as one, sent in one go. */
@@ -85,16 +95,29 @@ export function MessageList({ messages, friend, outgoing, onReact, onReply, onDe
                   message={message}
                   onReact={onReact && ((face) => onReact(message, face))}
                   onReply={onReply && message.bud !== "thinking" ? () => onReply(message) : undefined}
+                  onEdit={onEdit && (() => onEdit(message))}
+                  onPin={onPin && message.bud !== "thinking" ? () => onPin(message) : undefined}
+                  onSaveCard={card ? () => onSaveCard(card) : undefined}
                   onDelete={() => onDelete(message)}
                   onReport={() => onReport(message)}
                 />
               )}
             </div>
-            {(isLast || seen) && (
-              <p className="mt-1 px-1 text-xs text-muted-foreground tabular-nums">
+            {(isLast || seen || edited || pinned) && (
+              <p className="mt-1 flex items-center gap-1 px-1 text-xs text-muted-foreground tabular-nums">
+                {pinned && (
+                  <>
+                    <Pin aria-hidden className="size-3" />
+                    <span className="sr-only">Pinned</span>
+                  </>
+                )}
                 {isLast && <time dateTime={sentAt}>{formatTime(sentAt)}</time>}
-                {isLast && seen && " · "}
-                {seen}
+                {[edited && "Edited", seen].filter(Boolean).map((note, noteIndex) => (
+                  <span key={String(note)}>
+                    {(isLast || noteIndex > 0) && "· "}
+                    {note}
+                  </span>
+                ))}
               </p>
             )}
           </li>
@@ -127,15 +150,17 @@ export function MessageList({ messages, friend, outgoing, onReact, onReply, onDe
   );
 }
 
-/** Brings an earlier message into view, and marks it by moving the focus there. */
-function goTo(id: string) {
+/** Brings a message into view, and marks it by moving the focus there. */
+export function goTo(id: string) {
   const message = document.querySelector<HTMLElement>(`[data-message="${id}"]`);
   message?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   message?.focus({ preventScroll: true });
 }
 
-function Content({ message: { id, mine, from, bud, text, set, extra, picture, deleted }, friend }: { message: DirectMessage; friend: string | null }) {
+function Content({ message: { id, mine, from, bud, text, set, extra, groupQuiz, session, picture, deleted }, friend }: { message: DirectMessage; friend: string | null }) {
   if (deleted) return <p className="rounded-2xl border border-dashed px-3.5 py-2 text-sm text-muted-foreground italic">Message deleted</p>;
+  if (session) return <SessionCard messageId={id} session={session} className={CARD} />;
+  if (set && groupQuiz) return <GroupQuizCard messageId={id} title={set.title} quiz={groupQuiz} className={CARD} />;
   if (set) return <SetCard messageId={id} set={set} mine={mine} sender={from.name} receiver={friend} className={CARD} />;
   if (extra) return <ExtraCard extra={extra} className={extra.type === "answer" ? "w-96 max-w-full" : CARD} />;
   if (picture) {

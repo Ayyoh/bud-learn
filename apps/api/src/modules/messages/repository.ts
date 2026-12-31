@@ -1,9 +1,9 @@
-import type { ReactionFace } from "@budlearn/contracts";
-import { and, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, ne, not, notInArray, or, sql } from "drizzle-orm";
+import { type NoteInput, PINS_MAX, type ReactionFace } from "@budlearn/contracts";
+import { and, asc, count, desc, eq, exists, gt, ilike, inArray, isNotNull, isNull, lt, ne, not, notInArray, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { CHANNEL } from "../../infra/db/changes.ts";
 import type { Database, Transaction } from "../../infra/db/client.ts";
-import { directMessage, messageCopy, messagePictureKey, messageReaction, mutedPerson, sharedSet, studyGroupMember } from "../../infra/db/schema.ts";
+import { calendarNote, directMessage, messageCopy, messagePictureKey, messageReaction, mutedPerson, sessionMember, sharedSet, studyGroupMember } from "../../infra/db/schema.ts";
 
 export { messagePictureKey };
 export type StoredMessage = typeof directMessage.$inferSelect;
@@ -23,6 +23,9 @@ export function createMessageRepository(db: Database) {
   const unreadBy = (userId: string) => and(eq(directMessage.toId, userId), isNull(directMessage.readAt));
   /** Leaves out what those students sent. */
   const notBy = (userIds: string[]) => (userIds.length > 0 ? notInArray(directMessage.userId, userIds) : undefined);
+
+  const isSession = and(isNotNull(directMessage.sessionStart), gt(sql`${directMessage.sessionStart} + make_interval(mins => ${directMessage.sessionMinutes})`, sql`now()`));
+  const isPinned = and(isNotNull(directMessage.pinnedAt), isNull(directMessage.deletedAt));
 
   return {
     /** The last message with each person, the latest first. */
@@ -84,6 +87,94 @@ export function createMessageRepository(db: Database) {
         .where(and(inPlace(userId, place), notBy(hidden), before === null ? undefined : lt(directMessage.position, before)))
         .orderBy(desc(directMessage.position))
         .limit(limit),
+
+    /** The messages that come after a position, oldest first. */
+    historyAfter: (userId: string, place: Place, { after, limit, hidden }: { after: number; limit: number; hidden: string[] }) =>
+      db
+        .select()
+        .from(directMessage)
+        .where(and(inPlace(userId, place), notBy(hidden), gt(directMessage.position, after)))
+        .orderBy(asc(directMessage.position))
+        .limit(limit),
+
+    /** Messages that say or are called `words`, newest first. */
+    search(userId: string, place: Place, words: string, { limit, hidden }: { limit: number; hidden: string[] }) {
+      const pattern = `%${words.replace(/[\\%_]/g, "\\$&")}%`;
+      const parts = [directMessage.text, directMessage.setTitle, sql`${directMessage.extra}->>'question'`, sql`${directMessage.extra}->>'text'`];
+      return db
+        .select()
+        .from(directMessage)
+        .where(
+          and(
+            inPlace(userId, place),
+            notBy(hidden),
+            isNull(directMessage.deletedAt),
+            or(isNull(directMessage.bud), eq(directMessage.bud, "done")),
+            or(...parts.map((part) => ilike(part, pattern))),
+          ),
+        )
+        .orderBy(desc(directMessage.position))
+        .limit(limit);
+    },
+
+    /** The study sessions that aren't over, the soonest first. */
+    sessions: (userId: string, place: Place, { limit, hidden }: { limit: number; hidden: string[] }) =>
+      db
+        .select()
+        .from(directMessage)
+        .where(and(inPlace(userId, place), notBy(hidden), isSession))
+        .orderBy(asc(directMessage.sessionStart))
+        .limit(limit),
+
+    /** The latest pinned first. */
+    pinned: (userId: string, place: Place, hidden: string[]) =>
+      db
+        .select()
+        .from(directMessage)
+        .where(and(inPlace(userId, place), notBy(hidden), isPinned))
+        .orderBy(desc(directMessage.pinnedAt))
+        .limit(PINS_MAX),
+
+    async pin(id: string, userId: string, place: Place): Promise<void> {
+      await db.transaction(async (tx) => {
+        await tx.update(directMessage).set({ pinnedAt: new Date() }).where(and(eq(directMessage.id, id), isNull(directMessage.deletedAt)));
+        const tooMany = tx
+          .select({ id: directMessage.id })
+          .from(directMessage)
+          .where(and(inPlace(userId, place), isPinned))
+          .orderBy(desc(directMessage.pinnedAt))
+          .offset(PINS_MAX);
+        await tx.update(directMessage).set({ pinnedAt: null }).where(inArray(directMessage.id, tooMany));
+      });
+    },
+    async unpin(id: string): Promise<void> {
+      await db.update(directMessage).set({ pinnedAt: null }).where(eq(directMessage.id, id));
+    },
+
+    /** False when it was taken back in the meantime. */
+    async edit(id: string, text: string): Promise<boolean> {
+      const rows = await db
+        .update(directMessage)
+        .set({ text, editedAt: new Date() })
+        .where(and(eq(directMessage.id, id), isNull(directMessage.deletedAt)))
+        .returning({ id: directMessage.id });
+      return rows.length > 0;
+    },
+
+    /** Who comes to these study sessions. */
+    async sessionMembers(messageIds: string[]) {
+      return messageIds.length > 0 ? db.select().from(sessionMember).where(inArray(sessionMember.messageId, messageIds)) : [];
+    },
+
+    /** Puts someone down for a study session, with a reminder in their planner. Doing it again changes nothing. */
+    async joinSession(tx: Transaction, messageId: string, userId: string, reminder: NoteInput): Promise<void> {
+      const rows = await tx.insert(sessionMember).values({ messageId, userId }).onConflictDoNothing().returning({ userId: sessionMember.userId });
+      if (rows.length > 0) await tx.insert(calendarNote).values({ ...reminder, userId, sessionId: messageId });
+    },
+    async leaveSession(tx: Transaction, messageId: string, userId: string): Promise<void> {
+      await tx.delete(sessionMember).where(and(eq(sessionMember.messageId, messageId), eq(sessionMember.userId, userId)));
+      await tx.delete(calendarNote).where(and(eq(calendarNote.sessionId, messageId), eq(calendarNote.userId, userId)));
+    },
 
     /** The quizzes and decks that were sent to a group and still exist, newest first, each once. */
     async sets(groupId: string, hidden: string[], limit: number): Promise<StoredMessage[]> {
@@ -167,10 +258,13 @@ export function createMessageRepository(db: Database) {
         if (!before) return null;
         await tx
           .update(directMessage)
-          .set({ deletedAt: new Date(), text: "", setId: null, setKind: null, setTitle: "", setScore: null, extra: null, picture: null, replyToId: null })
+          .set({ deletedAt: new Date(), text: "", setId: null, setKind: null, setTitle: "", setScore: null, extra: null, picture: null, replyToId: null, isGroupQuiz: false, sessionStart: null, sessionMinutes: null, editedAt: null, pinnedAt: null })
           .where(eq(directMessage.id, id));
         await tx.delete(messageReaction).where(eq(messageReaction.messageId, id));
         await tx.delete(messageCopy).where(eq(messageCopy.messageId, id));
+        // A session that is called off needs no reminders.
+        await tx.delete(sessionMember).where(eq(sessionMember.messageId, id));
+        await tx.delete(calendarNote).where(eq(calendarNote.sessionId, id));
         if (before.setId && before.toId) {
           const other = alias(directMessage, "other");
           const offered = tx.select({ id: other.id }).from(other).where(and(eq(other.setId, before.setId), eq(other.toId, before.toId)));
@@ -209,6 +303,31 @@ export function createMessageRepository(db: Database) {
     async addCopy(tx: Transaction, messageId: string, userId: string): Promise<boolean> {
       const rows = await tx.insert(messageCopy).values({ messageId, userId }).onConflictDoNothing().returning({ userId: messageCopy.userId });
       return rows.length > 0;
+    },
+
+    /**
+     * Notes which quiz someone takes together with the group. False when they have one, or finished it. Someone who deleted
+     * theirs before finishing can start again.
+     */
+    async startQuiz(tx: Transaction, messageId: string, userId: string, setId: string): Promise<boolean> {
+      const rows = await tx
+        .insert(messageCopy)
+        .values({ messageId, userId, setId })
+        .onConflictDoUpdate({
+          target: [messageCopy.messageId, messageCopy.userId],
+          set: { setId },
+          setWhere: and(isNull(messageCopy.setId), isNull(messageCopy.score)),
+        })
+        .returning({ userId: messageCopy.userId });
+      return rows.length > 0;
+    },
+
+    /** Only the first result counts. */
+    async recordScore(tx: Transaction, { userId, quizId, score }: { userId: string; quizId: string; score: number }): Promise<void> {
+      await tx
+        .update(messageCopy)
+        .set({ score })
+        .where(and(eq(messageCopy.setId, quizId), eq(messageCopy.userId, userId), isNull(messageCopy.score)));
     },
 
     /** Says something to the open pages of these students, without keeping it. */
