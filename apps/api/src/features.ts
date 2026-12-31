@@ -5,6 +5,9 @@ import { createDocumentsFeature } from "./modules/documents/index.ts";
 import { createDrawingsFeature } from "./modules/drawings/index.ts";
 import { createFlashcardsFeature } from "./modules/flashcards/index.ts";
 import { createFriendsFeature } from "./modules/friends/index.ts";
+import { createGoalsFeature } from "./modules/goals/index.ts";
+import { createGroupsFeature } from "./modules/groups/index.ts";
+import { createMessagesFeature } from "./modules/messages/index.ts";
 import { createNotesFeature } from "./modules/notes/index.ts";
 import { createNotificationsFeature } from "./modules/notifications/index.ts";
 import { createOrderingFeature } from "./modules/ordering/index.ts";
@@ -14,6 +17,7 @@ import { createPlannerFeature } from "./modules/planner/index.ts";
 import { createProfileFeature } from "./modules/profile/index.ts";
 import { createProgressFeature } from "./modules/progress/index.ts";
 import { createQuizzesFeature } from "./modules/quizzes/index.ts";
+import { createReportsFeature } from "./modules/reports/index.ts";
 import { createRewardsFeature } from "./modules/rewards/index.ts";
 import { createSharingFeature } from "./modules/sharing/index.ts";
 import { createShopFeature } from "./modules/shop/index.ts";
@@ -41,18 +45,33 @@ export function createFeatures(platform: Platform): Feature[] {
   const shop = createShopFeature(platform, { rewards });
   const pictures = createPicturesFeature(platform, { shop });
   const friends = createFriendsFeature(platform, { people, notifications });
+  const groups = createGroupsFeature(platform, { people, friends, notifications });
   const battles = createBattlesFeature(platform, { rewards, shop, pictures, friends, people, notifications });
 
   const study = createStudyFeature(platform, { profile, subjects, documents, notifications });
   const quizzes = createQuizzesFeature(platform, { study, rewards });
   const flashcards = createFlashcardsFeature(platform, { study, rewards });
-  const sharing = createSharingFeature(platform, { people, notifications, friends, subjects, study, quizzes, flashcards });
   const studyWriting: Feature = { processors: [study.createProcessor({ quiz: quizzes.writer, deck: flashcards.writer })] };
 
   const progress = createProgressFeature(platform, { quizzes, subjects });
-  const showcase = createShowcaseFeature(platform, { rewards, shop, battles, pictures, progress, statistics, people, friends });
+  const showcase = createShowcaseFeature(platform, { rewards, shop, battles, pictures, progress, statistics, people, friends, groups });
+  const goals = createGoalsFeature(platform, { groups, rewards, showcase });
   const planner = createPlannerFeature(platform, { progress, subjects, notes, rewards });
   const tutor = createTutorFeature(platform, { profile, subjects, documents, progress, planner });
+  const messages = createMessagesFeature(platform, { people, friends, groups, tutor });
+  const reports = createReportsFeature(platform, { messages, people });
+  const sharing = createSharingFeature(platform, {
+    people,
+    notifications,
+    friends,
+    messages,
+    subjects,
+    study,
+    quizzes,
+    flashcards,
+    rewards,
+    tutor,
+  });
 
   return [
     createChangesFeature(platform),
@@ -69,14 +88,19 @@ export function createFeatures(platform: Platform): Feature[] {
     shop,
     pictures,
     friends,
+    groups,
+    goals,
+    messages,
+    messages.pictures,
+    reports,
     battles,
     quizzes,
     flashcards,
-    sharing,
     studyWriting,
     progress,
     showcase,
     planner,
     tutor,
+    sharing,
   ];
 }

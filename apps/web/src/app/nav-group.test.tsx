@@ -30,33 +30,14 @@ function open(path: string) {
   );
   return router;
 }
-const library = () => screen.findByRole("button", { name: "Library" });
-const isMarked = (element: HTMLElement) => element.className.split(" ").includes("bg-accent");
-
-it("opens the library's pages, and stays as the student left it", async () => {
-  const user = userEvent.setup();
-  const router = open("/subjects");
-  const button = await library();
-  const pages = document.getElementById(button.getAttribute("aria-controls") ?? "");
-  expect(button.getAttribute("aria-expanded")).toBe("false");
-  expect(pages?.inert || pages?.hasAttribute("inert")).toBe(true);
-  expect(isMarked(button)).toBe(false);
-
-  await user.click(button);
-  expect(button.getAttribute("aria-expanded")).toBe("true");
-  expect(pages?.hasAttribute("inert")).toBe(false);
-  await user.click(screen.getByRole("link", { name: "Quizzes" }));
+it("keeps the pages in sections that are always open", async () => {
+  open("/subjects");
+  const library = within(await screen.findByRole("group", { name: "Library" }));
+  expect(library.queryByRole("button")).toBeNull();
+  expect(library.getAllByRole("link").map(({ textContent }) => textContent)).toEqual(["Documents", "Quizzes", "Flashcards"]);
+  await userEvent.click(library.getByRole("link", { name: "Quizzes" }));
   await screen.findByRole("heading", { name: "Quizzes" });
-  expect(router.state.location.pathname).toBe("/quizzes");
-  // The open page is marked, so the group doesn't have to be until it is closed.
-  expect(isMarked(button)).toBe(false);
-  await user.click(button);
-  expect(isMarked(button)).toBe(true);
-  await user.click(button);
-
-  cleanup();
-  open("/documents");
-  expect((await library()).getAttribute("aria-expanded")).toBe("true");
+  expect(library.getByRole("link", { name: "Quizzes" }).getAttribute("aria-current")).toBe("page");
 });
 
 it("keeps chats out of the sidebar, and lists every one with its date on their own page", async () => {

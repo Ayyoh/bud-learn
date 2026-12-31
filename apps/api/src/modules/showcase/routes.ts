@@ -1,6 +1,6 @@
 import { audienceSchema, pinsSchema, privacySchema } from "@budlearn/contracts";
 import { AppError } from "../../core/errors.ts";
-import { parseBody, parseTimeZone } from "../../http/parse.ts";
+import { parseBody, parseId, parseTimeZone } from "../../http/parse.ts";
 import { createRouter } from "../../http/router.ts";
 import type { ShowcaseService } from "./service.ts";
 
@@ -15,6 +15,9 @@ export const createShowcaseRoutes = (showcases: ShowcaseService) =>
       c.json(await showcases.visit(c.get("user").id, c.req.param("username").toLowerCase(), parseTimeZone(c))),
     )
     .get("/weekly-ranking", async (c) => c.json(await showcases.weeklyRanking(c.get("user").id, parseTimeZone(c))))
+    .get("/groups/:id/ranking", async (c) =>
+      c.json(await showcases.groupRanking(c.get("user").id, parseId(c), parseTimeZone(c))),
+    )
     .get("/profile-privacy", async (c) => c.json(await showcases.privacy(c.get("user").id)))
     .put("/profile-privacy", async (c) => {
       const privacy = await parseBody(c, privacySchema);

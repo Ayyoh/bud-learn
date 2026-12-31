@@ -77,6 +77,8 @@ export const friendsSchema = z.object({
   listed: z.boolean(),
   showOnline: z.boolean(),
   takesRequests: z.boolean(),
+  /** Whether others see when the student read their messages and is typing. */
+  showSeen: z.boolean(),
   /** Those who are online first. */
   friends: z.array(friendSchema),
   /** Requests waiting for the student, and those waiting for others. */

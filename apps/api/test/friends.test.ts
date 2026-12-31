@@ -202,7 +202,7 @@ it("shares a copy of a quiz or deck with a friend", async () => {
   // Where a question came from may be private, so it must not travel along.
   await db.update(quizQuestion).set({ origin: { documentId: crypto.randomUUID(), documentName: "Diary.pdf", page: 1, excerpt: "Secret" } as never }).where(eq(quizQuestion.setId, quizId));
 
-  const share = (as: Student, username: string, kind = "quiz", setId = quizId) => as("POST", "/api/shared-sets", { kind, setId, username });
+  const share = (as: Student, username: string, kind = "quiz", setId = quizId) => as("POST", "/api/shares", { to: { username }, item: { type: kind, id: setId } });
   expect(await status(share(a.as, "f_cy"))).toBe(409);
   expect(await status(share(b.as, "f_ana"))).toBe(404);
   expect(await status(share(a.as, "f_ben", "deck"))).toBe(404);

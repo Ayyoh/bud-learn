@@ -1,10 +1,7 @@
-import { CHANGES_READY } from "@budlearn/contracts";
+import { CHANGES_BEAT, CHANGES_BEAT_MS, CHANGES_READY, TYPING } from "@budlearn/contracts";
 import { streamSSE } from "hono/streaming";
 import { createRouter } from "../../http/router.ts";
 import type { ChangeFeed } from "../../infra/db/changes.ts";
-
-/** Keeps the connection from looking unused to whatever is in between. */
-const BEAT_MS = 25_000;
 
 export const createChangeRoutes = (changes: ChangeFeed) =>
   createRouter().get("/changes", (c) =>
@@ -16,9 +13,11 @@ export const createChangeRoutes = (changes: ChangeFeed) =>
       stream.onAbort(end);
       const unsubscribe = await changes.subscribe(c.get("user").id, {
         onChange: (topic) => void stream.writeSSE({ data: topic }),
+        onTyping: (typing) => void stream.writeSSE({ event: TYPING, data: typing }),
         onEnd: end,
       });
-      const beat = setInterval(() => void stream.writeSSE({ event: "beat", data: "" }), BEAT_MS);
+      // It also keeps the connection from looking unused to whatever is in between.
+      const beat = setInterval(() => void stream.writeSSE({ event: CHANGES_BEAT, data: "" }), CHANGES_BEAT_MS);
       try {
         await stream.writeSSE({ event: CHANGES_READY, data: "" });
         await over;

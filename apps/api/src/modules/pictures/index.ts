@@ -5,7 +5,8 @@ import { createPictureRepository } from "./repository.ts";
 import { createPictureRoutes } from "./routes.ts";
 import { createPictureService } from "./service.ts";
 
-export type { PictureService } from "./service.ts";
+export { shrinkPicture } from "./prepare.ts";
+export { PICTURE_TYPE, type PictureService } from "./service.ts";
 
 /** Room for the form fields wrapped around the file. */
 const MAX_UPLOAD_BYTES = PICTURE_MAX_BYTES + 64 * 1024;

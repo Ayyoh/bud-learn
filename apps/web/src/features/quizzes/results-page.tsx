@@ -7,6 +7,7 @@ import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { Unavailable } from "@/components/unavailable";
 import { PageBud } from "@/features/rewards";
+import { ShareButton } from "@/features/sharing";
 import { focusOn, OriginNote } from "@/features/study";
 import { isNotFound } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -79,6 +80,7 @@ export function ResultsPage({ id }: { id: string }) {
             Take it again
           </Link>
         </Button>
+        <ShareButton item={{ type: "result", attemptId: id }}>Challenge a friend</ShareButton>
       </div>
       <ol className="mt-10 space-y-4">
         {answers.map((answer, index) => (

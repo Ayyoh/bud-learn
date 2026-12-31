@@ -141,6 +141,13 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
       });
     },
 
+    /** Hands over coins that something else decided on, inside its transaction. */
+    async give(tx: Transaction, userId: string, coins: number): Promise<void> {
+      await lockStudent(tx, userId, "rewards");
+      await rewards.addCoins(tx, userId, coins);
+      await unlockReached(tx, userId);
+    },
+
     /** The achievements a student has. */
     unlocked: async (userId: string) => new Set((await rewards.unlocked(userId)).map(({ key }) => key)),
 

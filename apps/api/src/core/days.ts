@@ -6,3 +6,9 @@ export function dayIn(timeZone: string): (moment: Date) => string {
     return `${parts.get("year")}-${parts.get("month")}-${parts.get("day")}`;
   };
 }
+
+/** The same for the time of day, such as 15:30. */
+export function timeIn(timeZone: string): (moment: Date) => string {
+  const format = new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return (moment) => format.format(moment);
+}

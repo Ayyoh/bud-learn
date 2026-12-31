@@ -92,6 +92,7 @@ export function createFriendService({ db, friends, people, notifications }: Frie
         listed: own.listed,
         showOnline: own.showOnline,
         takesRequests: own.takesRequests,
+        showSeen: own.showSeen,
         friends: everyone
           .filter(({ accepted }) => accepted)
           .map(({ person, personId }) => ({ ...person, online: online.has(personId) }))

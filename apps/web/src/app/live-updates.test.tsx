@@ -117,3 +117,19 @@ it("brings the suggestions up to date without changing the others", async () => 
   expect(suggest).toHaveBeenCalledWith(["ben", "dan"]);
   expect(queryClient.getQueryData<Suggestion[]>(suggestionsKey)?.map(({ username }) => username)).toEqual(["ben", "cy"]);
 });
+
+it("connects again when the server goes silent without the connection closing", async () => {
+  const { refreshed } = open();
+  latest().say("ready");
+  for (let beat = 0; beat < 6; beat++) {
+    await wait(15_000);
+    latest().say("beat");
+  }
+  expect(FakeSource.all).toHaveLength(1);
+  await wait(40_000);
+  expect(FakeSource.all).toHaveLength(2);
+  expect(FakeSource.all[0]?.readyState).toBe(2);
+  latest().say("ready");
+  await wait(300);
+  expect(refreshed()).toContain("messages");
+});

@@ -3,7 +3,7 @@ import { battleRecordSchema } from "./battles.ts";
 import { personSchema, relationSchema } from "./friends.ts";
 import { daySchema } from "./progress.ts";
 import { picturesSchema } from "./pictures.ts";
-import { type AchievementKey, achievements } from "./rewards.ts";
+import { achievementKeySchema } from "./rewards.ts";
 import { lookSchema } from "./shop.ts";
 
 // A student's profile as others see it, and who may see what. Name and look always show, so people can be recognized.
@@ -33,7 +33,6 @@ export const DEFAULT_PRIVACY: Privacy = {
 };
 
 export const MAX_PINS = 3;
-const achievementKeySchema = z.enum(achievements.map(({ key }) => key) as AchievementKey[]);
 export const pinsSchema = z.object({
   /** In the order they show. */
   pins: z

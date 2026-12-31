@@ -35,6 +35,7 @@ export function NotificationRow({ notification, onOpen }: RowProps<Notification>
     case "friend_accepted":
     case "set_shared":
     case "challenge_missed":
+    case "group_added":
       return <PersonRow notification={notification} onOpen={onOpen} />;
     case "level_up":
     case "rank_up":
@@ -78,6 +79,15 @@ function PersonRow({ notification, onOpen }: RowProps<PersonNews>) {
       <Link to="/people/$username" params={{ username: person.username }} className={link} onClick={onOpen}>
         <Content notification={notification} picture={picture}>
           {name} accepted your friend request
+        </Content>
+      </Link>
+    );
+  }
+  if (kind === "group_added") {
+    return (
+      <Link to="/messages" className={link} onClick={onOpen}>
+        <Content notification={notification} picture={picture}>
+          {name} added you to the group “{detail}”
         </Content>
       </Link>
     );

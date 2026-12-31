@@ -2,6 +2,7 @@ import type { ChangeTopic } from "@budlearn/contracts";
 import { type InvalidateQueryFilters, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent } from "react";
 import { renewSuggestions } from "@/features/friends";
+import { showTyping } from "@/features/messages";
 import { useCollectRewards } from "@/features/rewards";
 import { followChanges } from "@/lib/changes";
 
@@ -19,8 +20,12 @@ const shownIn: Record<ChangeTopic, InvalidateQueryFilters[]> = {
   account: all("current-user", "profile-card"),
   profile: all("profile"),
   look: all("wardrobe", "pictures", "profile-card", "profile-privacy"),
-  friends: all("friends", "person", "shared-sets", "weekly-ranking", "profile-card"),
+  friends: all("friends", "person", "shared-sets", "weekly-ranking", "profile-card", "messages", "groups"),
   notifications: all("notifications"),
+  messages: all("messages"),
+  groups: all("groups", "messages", "group-goals"),
+  goals: all("group-goals"),
+  reports: all("reports"),
   sharing: all("shared-sets"),
   challenges: all("battle-challenges"),
   battles: all("battles", "profile-card", "person"),
@@ -64,7 +69,7 @@ export function LiveUpdates() {
       if (!topics.includes("rewards")) return;
       clearTimeout(collecting);
       collecting = setTimeout(collect, REWARDS_MS);
-    });
+    }, showTyping);
     return () => {
       stop();
       clearTimeout(showing);

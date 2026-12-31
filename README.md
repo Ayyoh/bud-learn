@@ -87,7 +87,7 @@ Server:
 - Features use each other only through `index.ts`. Queries may join another feature's tables, but only its owner should
   write to them; sorting lists is the one exception. `pnpm lint` checks the imports.
 - Limits that parallel requests could slip past use `lockStudent` from `infra/db/locks.ts`.
-- What other students do shows up because open pages ask again every few seconds, which works on any host. If a feature
+- What other students do shows up by itself; see "Live updates". If a feature
   needs a lasting connection, it belongs in `infra/`, passed to features through `Platform` like file storage is.
 
 Website:
@@ -176,8 +176,32 @@ Website:
   The website reads what the open page already shows by itself (`on-page.tsx`), so the bell stays quiet about it.
 - A challenge nobody answered becomes a notification once the challenger stops waiting. If they closed the browser, that is
   noticed the next time the other student is around.
-- `modules/sharing` sends quizzes and decks. A friend who adds one gets their own copy, filed under the same subject and
+- `modules/sharing` sends quizzes, decks, results, tutor answers and achievements to a friend or a group. Someone who adds a quiz or deck gets their own copy, filed under the same subject and
   topic. The passages it was written from stay behind, because they come from private documents.
+- `modules/groups` keeps study groups of up to 20 students. Members can add their own friends. The longest member looks after
+  the group: they can rename it and remove others. New members see only what is written after they joined, and a group is gone
+  when the last one leaves.
+- `modules/messages` keeps messages between two friends and in groups, apart from those with the tutor. Sharing adds a card to the chat in the
+  same transaction. After a friendship ends the chat can only be read, and a block hides it from both. The id of a message comes
+  from whoever sends it, so trying again never sends it twice. `/messages` shows every chat, and `MessageContext` opens one over
+  any page. Deleting a message empties it for everyone and leaves a note in its place. "Seen" and "Typing…" only show between
+  students who both have them on (`showSeen`). Typing goes straight through Postgres' `NOTIFY` and is never stored.
+  Muting (`muted`) only keeps a chat out of the sidebar's number. An answer to a message quotes it, unless the reader joined later.
+  Pictures are shrunk to WebP without their location data, and only open for those who can see the message.
+  Students can change their own words for 15 minutes, and up to 5 messages stay pinned above a chat. Search looks through one chat
+  and finds only what the reader may see; opening a result loads the messages around it.
+- A group quiz gives every member who takes it their own copy. The first try after it began counts, and scores only show to those
+  who finished. `modules/quizzes` doesn't know about this: `modules/sharing` listens for finished quizzes (`onFinished`).
+- A study session (`modules/messages/sessions.ts`) is a message with a time. Whoever is coming gets a reminder in their planner 10
+  minutes before, in their own time zone. It goes away when they change their mind, leave the group or the session is called off.
+- `@Bud` in a group asks the tutor for everyone (`modules/tutor/group.ts`). It counts toward the daily limit of whoever asks. Bud
+  reads the last few messages that all members can see, and nothing about any student. The answer is a message of its own,
+  marked with `bud`, that fills in once it is ready.
+- `modules/goals` adds up the XP a group earns from Monday. Whoever looks after the group sets the goal. Members who added 50 XP
+  can collect coins for it, once a week however many groups they are in, and until the end of the next week. Those who hide
+  their XP or activity from friends aren't counted.
+- `modules/reports` takes reports about students and messages, with a copy of the reported message. Moderators read them at
+  `/reports`; everyone else gets a 404. Make someone a moderator with `pnpm moderator <email>`.
 - `/people/<username>` is a student's profile, put together by `modules/showcase` from their privacy choices. Looking at it
   changes nothing for its owner, such as using up a streak freeze. It also shows how they did in battles against friends, except
   friends who keep their battles to themselves or don't want to be suggested.

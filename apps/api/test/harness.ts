@@ -57,7 +57,16 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
   const changes = createChangeFeed(testDatabaseUrl());
   const auth = createAuth({ db: database.db, secret, webOrigin: origin, onSignUp: createPeopleFeature(database).service.own });
   const script: { reply: () => Promise<StreamResult> } = { reply: async () => streamOf(textReply("Hello!")) };
-  const tutorModel = new MockLanguageModelV4({ doStream: () => script.reply() });
+  const groupScript: { reply: () => string | Promise<string> } = { reply: () => "Hello all!" };
+  const tutorModel = new MockLanguageModelV4({
+    doStream: () => script.reply(),
+    doGenerate: async () => ({
+      content: [{ type: "text", text: await groupScript.reply() }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage,
+      warnings: [],
+    }),
+  });
   const summaryScript = { reply: () => "Notes: covered fractions." };
   const summaryModel = new MockLanguageModelV4({
     doGenerate: async () => ({
@@ -132,6 +141,8 @@ export function createTestApp({ dailyLimit = 100 } = {}) {
     dependencies,
     /** Assign `reply` to choose what the tutor model answers next. */
     script,
+    /** Choose what the tutor answers in a group. */
+    groupScript,
     tutorModel,
     summaryModel,
     /** Choose what the smaller model answers. */

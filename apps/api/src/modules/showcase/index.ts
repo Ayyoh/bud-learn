@@ -1,6 +1,7 @@
 import type { Platform } from "../../core/feature.ts";
 import type { BattlesFeature } from "../battles/index.ts";
 import type { FriendsFeature } from "../friends/index.ts";
+import type { GroupsFeature } from "../groups/index.ts";
 import type { PeopleFeature } from "../people/index.ts";
 import type { PicturesFeature } from "../pictures/index.ts";
 import type { ProgressFeature } from "../progress/index.ts";
@@ -20,11 +21,14 @@ interface BuildsOn {
   statistics: StatisticsFeature;
   people: PeopleFeature;
   friends: FriendsFeature;
+  groups: GroupsFeature;
 }
+
+export type { ShowcaseService } from "./service.ts";
 
 /** The profile a student shows to others. What the tutor knows about them is in `profile`. */
 export function createShowcaseFeature({ db }: Platform, features: BuildsOn) {
-  const { rewards, shop, battles, pictures, progress, statistics, people, friends } = features;
+  const { rewards, shop, battles, pictures, progress, statistics, people, friends, groups } = features;
   const service = createShowcaseService({
     showcases: createShowcaseRepository(db),
     rewards: rewards.service,
@@ -35,6 +39,9 @@ export function createShowcaseFeature({ db }: Platform, features: BuildsOn) {
     statistics: statistics.repository,
     people: people.service,
     friends: friends.service,
+    groups: groups.service,
   });
   return { service, routes: createShowcaseRoutes(service) };
 }
+
+export type ShowcaseFeature = ReturnType<typeof createShowcaseFeature>;

@@ -19,7 +19,7 @@ export function createNotificationService(notifications: NotificationRepository,
         const { id, detail, targetId } = row;
         const shared = { id, detail, read: row.readAt !== null, createdAt: row.createdAt.toISOString() };
         if (isAbout(row, "level_up", "rank_up", "achievement")) return [{ ...shared, kind: row.kind }];
-        if (isAbout(row, "friend_request", "friend_accepted", "set_shared", "challenge_missed")) {
+        if (isAbout(row, "friend_request", "friend_accepted", "set_shared", "challenge_missed", "group_added")) {
           // Someone who can't be shown leaves nothing to tell.
           const person = row.actorId && found.get(row.actorId);
           return person ? [{ ...shared, kind: row.kind, person }] : [];

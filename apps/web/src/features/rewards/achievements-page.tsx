@@ -1,15 +1,16 @@
-import { achievements, COINS } from "@budlearn/contracts";
+import { type AchievementKey, achievements, COINS } from "@budlearn/contracts";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
+import type { ReactNode } from "react";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
 import { AchievementList } from "./achievement-list";
 import { PageBud } from "./page-bud";
 import { rewardsQuery } from "./queries";
 
-/** Every achievement there is. */
-export function AchievementsPage() {
+/** Every achievement there is. `share` gives a button to share one, from another feature. */
+export function AchievementsPage({ share }: { share: (key: AchievementKey) => ReactNode }) {
   const { data: rewards, isError, refetch } = useQuery(rewardsQuery);
   return (
     <>
@@ -28,7 +29,7 @@ export function AchievementsPage() {
         Each one brings {COINS.achievement} coins.
       </p>
       {rewards ? (
-        <AchievementList states={rewards.achievements} />
+        <AchievementList states={rewards.achievements} share={share} />
       ) : isError ? (
         <LoadError message="Couldn't load your achievements." onRetry={() => void refetch()} />
       ) : (

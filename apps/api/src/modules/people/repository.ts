@@ -13,6 +13,7 @@ export interface OwnUsername {
   listed: boolean;
   showOnline: boolean;
   takesRequests: boolean;
+  showSeen: boolean;
 }
 
 const bannerPicture = alias(picture, "banner_picture");
@@ -41,7 +42,7 @@ export function createPeopleRepository(db: Database) {
   return {
     async own(userId: string): Promise<OwnUsername | null> {
       const [row] = await db
-        .select({ username: username.username, listed: username.listed, showOnline: username.showOnline, takesRequests: username.takesRequests })
+        .select({ username: username.username, listed: username.listed, showOnline: username.showOnline, takesRequests: username.takesRequests, showSeen: username.showSeen })
         .from(username)
         .where(eq(username.userId, userId));
       return row ?? null;
@@ -71,6 +72,19 @@ export function createPeopleRepository(db: Database) {
 
     async setTakesRequests(userId: string, takesRequests: boolean): Promise<void> {
       await db.update(username).set({ takesRequests }).where(eq(username.userId, userId));
+    },
+
+    async setShowSeen(userId: string, showSeen: boolean): Promise<void> {
+      await db.update(username).set({ showSeen }).where(eq(username.userId, userId));
+    },
+
+    /** Those of these students who show when they read messages and are typing. */
+    async showSeen(userIds: string[]): Promise<Set<string>> {
+      const rows = await db
+        .select({ userId: username.userId })
+        .from(username)
+        .where(and(inArray(username.userId, userIds), eq(username.showSeen, true)));
+      return new Set(rows.map(({ userId }) => userId));
     },
 
     /** Those of these students who show up in suggestions and searches. */

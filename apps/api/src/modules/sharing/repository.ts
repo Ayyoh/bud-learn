@@ -37,6 +37,17 @@ export function createSharingRepository(db: Database) {
       return row ?? null;
     },
 
+    /** A quiz or deck that was sent in a message, with what a copy needs. */
+    async findSet(setId: string) {
+      const [row] = await db
+        .select({ set: studySet, topicName: topic.name, subjectName: subject.name })
+        .from(studySet)
+        .leftJoin(topic, eq(topic.id, studySet.topicId))
+        .leftJoin(subject, eq(subject.id, topic.subjectId))
+        .where(eq(studySet.id, setId));
+      return row ?? null;
+    },
+
     /** The title of a finished quiz or deck of the student's own. */
     async titleOf(userId: string, kind: "quiz" | "deck", setId: string): Promise<string | null> {
       const [row] = await db

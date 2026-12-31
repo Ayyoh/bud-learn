@@ -8,9 +8,11 @@ export const XP = { rightAnswer: 10, partialAnswer: 5, card: 2, task: 10 } as co
 /** Enough to count as a day of studying, which keeps the streak going. */
 export const DAILY_GOAL_XP = 20;
 export const DAILY_XP_LIMIT = 300;
+/** What a student has to add to a group's goal to share in its coins. */
+export const GROUP_GOAL_MIN_XP = 50;
 /** Students tick off steps themselves, so only so many count. */
 export const REWARDED_TASKS_A_DAY = 3;
-export const COINS = { quest: 10, allQuests: 10, levelUp: 50, achievement: 25 } as const;
+export const COINS = { quest: 10, allQuests: 10, levelUp: 50, achievement: 25, groupGoal: 50 } as const;
 /** Shorter quizzes are too easy to ace to count as a high or perfect score. */
 export const SCORE_MIN_QUESTIONS = 5;
 export const GOOD_SCORE = 80;
@@ -56,6 +58,7 @@ export const achievements = [
 ] as const;
 export type Achievement = (typeof achievements)[number];
 export type AchievementKey = Achievement["key"];
+export const achievementKeySchema = z.enum(achievements.map(({ key }) => key) as AchievementKey[]);
 
 const total = z.number().int();
 

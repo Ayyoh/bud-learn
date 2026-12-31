@@ -1,5 +1,6 @@
 import type { Source } from "@budlearn/contracts";
 import { Button } from "@/components/ui/button";
+import { ShareButton } from "@/features/sharing";
 import { Answer } from "./answer";
 import { chatErrorMessage } from "./chat-error";
 import { textOf, type TutorChat } from "./use-tutor-chat";
@@ -10,7 +11,7 @@ export function ChatMessages({ chat }: { chat: TutorChat }) {
   const { messages, busy, waiting, error, unanswered, retry } = chat;
   return (
     <div role="log" aria-label="Conversation" aria-busy={busy} className="space-y-8 pb-8">
-      {messages.map((message) => {
+      {messages.map((message, index) => {
         const text = textOf(message);
         if (!text) return null;
         return message.role === "user" ? (
@@ -22,6 +23,10 @@ export function ChatMessages({ chat }: { chat: TutorChat }) {
           <div key={message.id}>
             <p className="sr-only">Tutor:</p>
             <Answer text={text} sources={message.metadata?.sources ?? NO_SOURCES} />
+            {/* Only once it is finished, since what is shared is the saved answer. */}
+            {!(busy && index === messages.length - 1) && (
+              <ShareButton item={{ type: "answer", messageId: message.id }} className="mt-2 -ml-2 text-muted-foreground" />
+            )}
           </div>
         );
       })}
