@@ -56,6 +56,7 @@ export const achievements = [
 ] as const;
 export type Achievement = (typeof achievements)[number];
 export type AchievementKey = Achievement["key"];
+export const achievementKeySchema = z.enum(achievements.map(({ key }) => key) as AchievementKey[]);
 
 const total = z.number().int();
 

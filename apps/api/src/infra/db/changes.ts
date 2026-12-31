@@ -1,11 +1,13 @@
-import { type ChangeTopic, changeTopicSchema } from "@budlearn/contracts";
+import { type ChangeTopic, changeTopicSchema, TYPING } from "@budlearn/contracts";
 import pg from "pg";
 
-/** Where the database triggers announce changes, as "<topic> <user id>". */
-const CHANNEL = "changes";
+/** Where the database triggers announce changes, as "<topic> <user id>". Typing carries who and where after that. */
+export const CHANNEL = "changes";
 
 interface Listener {
   onChange: (topic: ChangeTopic) => void;
+  /** Someone is typing to them. `typing` is JSON. */
+  onTyping?: (typing: string) => void;
   /** Changes can be missed from now on. */
   onEnd: () => void;
 }
@@ -30,7 +32,8 @@ export function createChangeFeed(connectionString: string) {
     client.on("error", (error) => console.error("Listening for changes failed:", error.message));
     client.on("end", endAll);
     client.on("notification", ({ payload = "" }) => {
-      const [name, userId = ""] = payload.split(" ");
+      const [name, userId = "", ...rest] = payload.split(" ");
+      if (name === TYPING) for (const { onTyping } of listeners.get(userId) ?? []) onTyping?.(rest.join(" "));
       const topic = changeTopicSchema.safeParse(name);
       if (topic.success) for (const { onChange } of listeners.get(userId) ?? []) onChange(topic.data);
     });

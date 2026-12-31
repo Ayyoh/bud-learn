@@ -10,6 +10,7 @@
     "db:down": "docker compose down",
     "db:generate": "pnpm --filter @budlearn/api db:generate",
     "db:migrate": "pnpm --filter @budlearn/api db:migrate",
+    "moderator": "pnpm --filter @budlearn/api moderator",
     "db:studio": "pnpm --filter @budlearn/api db:studio",
     "dev": "pnpm --parallel --filter \"./apps/*\" run \"/^dev/\"",
     "build": "pnpm --filter @budlearn/web build",

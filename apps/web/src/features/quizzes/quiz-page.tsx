@@ -50,7 +50,7 @@ export function QuizPage({ id }: { id: string }) {
           <PageBud small holding="pencil" />
         </h1>
         <div className="flex">
-          {quiz.status === "ready" && <ShareButton kind="quiz" setId={id} />}
+          {quiz.status === "ready" && <ShareButton item={{ type: "quiz", id }} />}
           <ConfirmDelete
             title="Delete this quiz?"
             description="Its questions and your results will be removed for good, and no longer count toward your topics to work on."

@@ -1,4 +1,4 @@
-import { listedSchema, setUsernameSchema, showOnlineSchema, takesRequestsSchema } from "@budlearn/contracts";
+import { listedSchema, setUsernameSchema, showOnlineSchema, showSeenSchema, takesRequestsSchema } from "@budlearn/contracts";
 import { parseBody } from "../../http/parse.ts";
 import { createRouter } from "../../http/router.ts";
 import type { PeopleService } from "./service.ts";
@@ -19,6 +19,11 @@ export const createPeopleRoutes = (people: PeopleService) =>
       const { showOnline } = await parseBody(c, showOnlineSchema);
       await people.setShowOnline(c.get("user").id, showOnline);
       return c.json({ showOnline });
+    })
+    .put("/username/seen", async (c) => {
+      const { showSeen } = await parseBody(c, showSeenSchema);
+      await people.setShowSeen(c.get("user").id, showSeen);
+      return c.json({ showSeen });
     })
     .put("/username/requests", async (c) => {
       const { takesRequests } = await parseBody(c, takesRequestsSchema);

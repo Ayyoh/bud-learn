@@ -1,4 +1,4 @@
-import { friendsSchema, listedSchema, personListSchema, setUsernameSchema, showOnlineSchema, suggestionListSchema, takesRequestsSchema } from "@budlearn/contracts";
+import { friendsSchema, listedSchema, personListSchema, setUsernameSchema, showOnlineSchema, showSeenSchema, suggestionListSchema, takesRequestsSchema } from "@budlearn/contracts";
 import { type Http, noContent } from "../http.ts";
 
 const at = (list: "friends" | "blocks", username: string) => `/api/${list}/${encodeURIComponent(username)}`;
@@ -11,6 +11,8 @@ export const friends = ({ request }: Http) => ({
   setListed: (listed: boolean) => request("/api/username/listed", listedSchema, { method: "PUT", body: { listed } }),
   /** Whether friends see when the student is online. */
   setShowOnline: (showOnline: boolean) => request("/api/username/online", showOnlineSchema, { method: "PUT", body: { showOnline } }),
+  /** Whether others see when the student read their messages and is typing. */
+  setShowSeen: (showSeen: boolean) => request("/api/username/seen", showSeenSchema, { method: "PUT", body: { showSeen } }),
   /** Whether others can send the student friend requests. */
   setTakesRequests: (takesRequests: boolean) =>
     request("/api/username/requests", takesRequestsSchema, { method: "PUT", body: { takesRequests } }),

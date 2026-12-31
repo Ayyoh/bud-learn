@@ -3,6 +3,7 @@ import { dayIn } from "../../core/days.ts";
 import { AppError, notFound } from "../../core/errors.ts";
 import type { BattleService } from "../battles/index.ts";
 import type { FriendService } from "../friends/index.ts";
+import type { GroupService } from "../groups/index.ts";
 import type { PeopleService } from "../people/index.ts";
 import type { PictureService } from "../pictures/index.ts";
 import type { ProgressService } from "../progress/index.ts";
@@ -21,6 +22,7 @@ interface ShowcaseDependencies {
   statistics: StatisticsFeature["repository"];
   people: PeopleService;
   friends: FriendService;
+  groups: GroupService;
 }
 
 /** Whether someone who looks as `viewer` may see what is shared with `audience`. */
@@ -31,7 +33,7 @@ const maySee = (viewer: Audience, audience: Audience) =>
 const RIVALS_SHOWN = 20;
 
 export function createShowcaseService(dependencies: ShowcaseDependencies) {
-  const { showcases, rewards, shop, battles, pictures, progress, statistics, people, friends } = dependencies;
+  const { showcases, rewards, shop, battles, pictures, progress, statistics, people, friends, groups } = dependencies;
   /**
    * The friends a student has battled, as `visitorId` may see them: null for a visitor who isn't anyone in particular. A
    * friend is left out when they keep their battles to themselves or have a block with the visitor. One who doesn't want to be
@@ -109,6 +111,34 @@ export function createShowcaseService(dependencies: ShowcaseDependencies) {
     };
   }
 
+  /**
+   * The student and these others by the XP of this week. Since it tells who studied as well as how much, those who hide
+   * either from the student aren't in it.
+   */
+  async function ranking(userId: string, otherIds: string[], timeZone: string, now: Date): Promise<WeeklyRanking> {
+    const monday = mondayOf(dayIn(timeZone)(now));
+    const [privacies, friendIds] = await Promise.all([showcases.privacies(otherIds), friends.friendIds(userId)]);
+    const shown = otherIds.filter((id) => {
+      const privacy = privacies.get(id);
+      const viewer = friendIds.has(id) ? "friends" : "everyone";
+      return privacy && maySee(viewer, privacy.level) && maySee(viewer, privacy.streak);
+    });
+    const ids = [userId, ...shown];
+    const [rows, earned] = await Promise.all([
+      people.withPeople(ids.map((personId) => ({ personId }))),
+      rewards.earnedBetween(ids, monday, addDays(monday, 6)),
+    ]);
+    const xpOf = (id: string) => earned.get(id) ?? 0;
+    return rows
+      .map(({ personId, person }) => ({
+        ...person,
+        xp: xpOf(personId),
+        place: 1 + rows.filter((other) => xpOf(other.personId) > xpOf(personId)).length,
+        isMe: personId === userId,
+      }))
+      .sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
+  }
+
   return {
     /** The student's own profile, as a kind of visitor would see it. */
     preview: async (userId: string, viewer: Audience, timeZone: string) =>
@@ -126,32 +156,15 @@ export function createShowcaseService(dependencies: ShowcaseDependencies) {
       };
     },
 
-    /**
-     * The student and their friends by the XP of this week. Since it tells who studied as well as how much, friends who
-     * hide either from friends aren't in it.
-     */
-    async weeklyRanking(userId: string, timeZone: string, now = new Date()): Promise<WeeklyRanking> {
-      const monday = mondayOf(dayIn(timeZone)(now));
-      const friendIds = [...(await friends.friendIds(userId))];
-      const privacies = await showcases.privacies(friendIds);
-      const shown = friendIds.filter((id) => {
-        const privacy = privacies.get(id);
-        return privacy && maySee("friends", privacy.level) && maySee("friends", privacy.streak);
-      });
-      const ids = [userId, ...shown];
-      const [rows, earned] = await Promise.all([
-        people.withPeople(ids.map((personId) => ({ personId }))),
-        rewards.earnedBetween(ids, monday, addDays(monday, 6)),
-      ]);
-      const xpOf = (id: string) => earned.get(id) ?? 0;
-      return rows
-        .map(({ personId, person }) => ({
-          ...person,
-          xp: xpOf(personId),
-          place: 1 + rows.filter((other) => xpOf(other.personId) > xpOf(personId)).length,
-          isMe: personId === userId,
-        }))
-        .sort((a, b) => a.place - b.place || a.name.localeCompare(b.name));
+    weeklyRanking: async (userId: string, timeZone: string, now = new Date()) =>
+      ranking(userId, [...(await friends.friendIds(userId))], timeZone, now),
+
+    /** The same for everyone in a study group. */
+    async groupRanking(userId: string, groupId: string, timeZone: string, now = new Date()): Promise<WeeklyRanking> {
+      await groups.membership(userId, groupId);
+      const [members, apart] = await Promise.all([groups.members(groupId), friends.apart(userId)]);
+      const others = members.map(({ personId }) => personId).filter((id) => id !== userId && !apart.has(id));
+      return ranking(userId, others, timeZone, now);
     },
 
     privacy: async (userId: string) => (await showcases.settings(userId)).privacy,

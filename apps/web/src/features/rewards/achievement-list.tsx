@@ -1,15 +1,23 @@
-import { type Achievement, achievements, type Rewards } from "@budlearn/contracts";
+import { type Achievement, type AchievementKey, achievements, type Rewards } from "@budlearn/contracts";
+import type { ReactNode } from "react";
 import { AchievementBadge } from "./achievement-badge";
 import { Meter } from "./meter";
 
+interface AchievementListProps {
+  states: Rewards["achievements"];
+  limit?: number;
+  /** A button to share an unlocked one, from another feature. */
+  share?: (key: AchievementKey) => ReactNode;
+}
+
 /** Achievements with how far the student is: all of them, or the first few. */
-export function AchievementList({ states, limit }: { states: Rewards["achievements"]; limit?: number }) {
+export function AchievementList({ states, limit, share }: AchievementListProps) {
   const stateOf = new Map(states.map((state) => [state.key, state]));
   return (
     <ul aria-label="Achievements" className="grid gap-3 sm:grid-cols-2">
       {achievements.slice(0, limit).map((achievement) => {
         const { progress = 0, unlockedAt = null } = stateOf.get(achievement.key) ?? {};
-        return <AchievementTile key={achievement.key} achievement={achievement} progress={progress} unlockedAt={unlockedAt} />;
+        return <AchievementTile key={achievement.key} achievement={achievement} progress={progress} unlockedAt={unlockedAt} share={unlockedAt && share?.(achievement.key)} />;
       })}
     </ul>
   );
@@ -19,9 +27,10 @@ interface AchievementTileProps {
   achievement: Achievement;
   progress: number;
   unlockedAt: string | null;
+  share: ReactNode;
 }
 
-function AchievementTile({ achievement: { title, description, metric, target }, progress, unlockedAt }: AchievementTileProps) {
+function AchievementTile({ achievement: { title, description, metric, target }, progress, unlockedAt, share }: AchievementTileProps) {
   return (
     <li className="flex gap-3 rounded-xl border bg-card p-4">
       <AchievementBadge metric={metric} unlocked={unlockedAt !== null} />
@@ -41,6 +50,7 @@ function AchievementTile({ achievement: { title, description, metric, target }, 
           </div>
         )}
       </div>
+      {share && <div className="-mt-2 -mr-2">{share}</div>}
     </li>
   );
 }

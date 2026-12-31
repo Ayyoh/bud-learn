@@ -12,6 +12,8 @@ export const username = pgTable("username", {
   takesRequests: boolean("takes_requests").notNull().default(true),
   /** Whether friends see when they are online. */
   showOnline: boolean("show_online").notNull().default(true),
+  /** Whether others see when they read messages and are typing. */
+  showSeen: boolean("show_seen").notNull().default(true),
   /** The last sign that they had BudLearn in view. Not kept for those who don't show it. */
   onlineAt: timestamp("online_at", { withTimezone: true }),
 });

@@ -35,6 +35,9 @@ export function createPeopleService(people: PeopleRepository) {
     /** Those of these students who have BudLearn in view, unless they don't show it. */
     online: (userIds: string[], now = new Date()) => people.onlineSince(userIds, new Date(now.getTime() - ONLINE_FOR_MS)),
     setTakesRequests: people.setTakesRequests,
+    setShowSeen: people.setShowSeen,
+    /** Those of these students who show when they read messages and are typing. */
+    showSeen: people.showSeen,
     listed: people.listed,
     /** Those closest to what was searched for. Never the ones in `leaveOut`. */
     search: (text: string, leaveOut: string[]) => people.search(text, leaveOut, PEOPLE_SHOWN),

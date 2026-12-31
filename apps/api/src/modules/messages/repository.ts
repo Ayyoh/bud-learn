@@ -1,0 +1,195 @@
+import type { ReactionFace } from "@budlearn/contracts";
+import { and, count, desc, eq, exists, gt, inArray, isNotNull, isNull, lt, ne, not, notInArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { CHANNEL } from "../../infra/db/changes.ts";
+import type { Database, Transaction } from "../../infra/db/client.ts";
+import { directMessage, messageCopy, messageReaction, sharedSet, studyGroupMember } from "../../infra/db/schema.ts";
+
+export type StoredMessage = typeof directMessage.$inferSelect;
+/** Between two students, or in a group after the moment the student joined it. */
+export type Place = { personId: string } | { groupId: string; from: number };
+/** Whom a new message is for. */
+export type Destination = { toId: string } | { groupId: string };
+
+export function createMessageRepository(db: Database) {
+  const inPlace = (userId: string, place: Place) =>
+    "groupId" in place
+      ? and(eq(directMessage.groupId, place.groupId), gt(directMessage.position, place.from))
+      : or(
+          and(eq(directMessage.userId, userId), eq(directMessage.toId, place.personId)),
+          and(eq(directMessage.userId, place.personId), eq(directMessage.toId, userId)),
+        );
+  const unreadBy = (userId: string) => and(eq(directMessage.toId, userId), isNull(directMessage.readAt));
+  /** Leaves out what those students sent. */
+  const notBy = (userIds: string[]) => (userIds.length > 0 ? notInArray(directMessage.userId, userIds) : undefined);
+
+  return {
+    /** The last message with each person, the latest first. */
+    async latest(userId: string) {
+      const mine = db
+        .select({
+          personId: sql<string>`case when ${directMessage.userId} = ${userId} then ${directMessage.toId} else ${directMessage.userId} end`.as("person_id"),
+          id: directMessage.id,
+          position: directMessage.position,
+        })
+        .from(directMessage)
+        .where(and(isNull(directMessage.groupId), or(eq(directMessage.userId, userId), eq(directMessage.toId, userId))))
+        .as("mine");
+      const last = db.selectDistinctOn([mine.personId]).from(mine).orderBy(mine.personId, desc(mine.position)).as("last");
+      return db
+        .select({ personId: last.personId, message: directMessage })
+        .from(last)
+        .innerJoin(directMessage, eq(directMessage.id, last.id))
+        .orderBy(desc(directMessage.position));
+    },
+
+    /** The last message in each of the student's groups that they can see, without those of `hidden`. */
+    async latestInGroups(userId: string, hidden: string[]): Promise<Map<string, StoredMessage>> {
+      const rows = await db
+        .selectDistinctOn([directMessage.groupId], { groupId: studyGroupMember.groupId, message: directMessage })
+        .from(studyGroupMember)
+        .innerJoin(directMessage, and(eq(directMessage.groupId, studyGroupMember.groupId), gt(directMessage.position, studyGroupMember.fromPosition)))
+        .where(and(eq(studyGroupMember.userId, userId), notBy(hidden)))
+        .orderBy(directMessage.groupId, desc(directMessage.position));
+      return new Map(rows.map(({ groupId, message }) => [groupId, message]));
+    },
+
+    /** How many messages from each person the student hasn't read. */
+    async unread(userId: string): Promise<Map<string, number>> {
+      const rows = await db
+        .select({ fromId: directMessage.userId, count: count() })
+        .from(directMessage)
+        .where(and(unreadBy(userId), isNull(directMessage.deletedAt)))
+        .groupBy(directMessage.userId);
+      return new Map(rows.map((row) => [row.fromId, row.count]));
+    },
+
+    /** The same for each group. */
+    async unreadInGroups(userId: string, hidden: string[]): Promise<Map<string, number>> {
+      const rows = await db
+        .select({ groupId: studyGroupMember.groupId, count: count() })
+        .from(studyGroupMember)
+        .innerJoin(directMessage, and(eq(directMessage.groupId, studyGroupMember.groupId), gt(directMessage.position, studyGroupMember.readPosition)))
+        .where(and(eq(studyGroupMember.userId, userId), ne(directMessage.userId, userId), isNull(directMessage.deletedAt), notBy(hidden)))
+        .groupBy(studyGroupMember.groupId);
+      return new Map(rows.map((row) => [row.groupId, row.count]));
+    },
+
+    /** Messages in one place, newest first. */
+    history: (userId: string, place: Place, { before, limit, hidden }: { before: number | null; limit: number; hidden: string[] }) =>
+      db
+        .select()
+        .from(directMessage)
+        .where(and(inPlace(userId, place), notBy(hidden), before === null ? undefined : lt(directMessage.position, before)))
+        .orderBy(desc(directMessage.position))
+        .limit(limit),
+
+    /** The quizzes and decks that were sent to a group and still exist, newest first, each once. */
+    async sets(groupId: string, hidden: string[], limit: number): Promise<StoredMessage[]> {
+      const once = db
+        .selectDistinctOn([directMessage.setId], { id: directMessage.id })
+        .from(directMessage)
+        .where(and(eq(directMessage.groupId, groupId), isNotNull(directMessage.setId), notBy(hidden)))
+        .orderBy(directMessage.setId, desc(directMessage.position));
+      return db.select().from(directMessage).where(inArray(directMessage.id, once)).orderBy(desc(directMessage.position)).limit(limit);
+    },
+
+    async find(id: string): Promise<StoredMessage | null> {
+      const [row] = await db.select().from(directMessage).where(eq(directMessage.id, id));
+      return row ?? null;
+    },
+
+    async reactions(messageIds: string[]) {
+      return messageIds.length > 0 ? db.select().from(messageReaction).where(inArray(messageReaction.messageId, messageIds)) : [];
+    },
+
+    async copies(messageIds: string[]) {
+      return messageIds.length > 0 ? db.select().from(messageCopy).where(inArray(messageCopy.messageId, messageIds)) : [];
+    },
+
+    /** The quizzes and decks among `setIds` that wait for an answer of whoever got them, by set. */
+    async waiting(userId: string, setIds: string[]): Promise<Map<string, string>> {
+      if (setIds.length === 0) return new Map();
+      const rows = await db
+        .select({ id: sharedSet.id, setId: sharedSet.setId })
+        .from(sharedSet)
+        .where(and(eq(sharedSet.userId, userId), inArray(sharedSet.setId, setIds)));
+      return new Map(rows.map(({ id, setId }) => [setId, id]));
+    },
+
+    sentSince: async (tx: Transaction, userId: string, since: Date) =>
+      (
+        await tx
+          .select({ count: count() })
+          .from(directMessage)
+          .where(and(eq(directMessage.userId, userId), gt(directMessage.createdAt, since)))
+      )[0]?.count ?? 0,
+
+    /** Sending the same one again changes nothing. */
+    async add(tx: Transaction, row: Omit<typeof directMessage.$inferInsert, "position">): Promise<void> {
+      await tx.insert(directMessage).values(row).onConflictDoNothing();
+    },
+
+    /** Empties a message, and takes back the quiz or deck in it unless another message still offers that. */
+    async clear(userId: string, id: string): Promise<boolean> {
+      return db.transaction(async (tx) => {
+        const [before] = await tx
+          .select()
+          .from(directMessage)
+          .where(and(eq(directMessage.id, id), eq(directMessage.userId, userId)))
+          .for("update");
+        if (!before) return false;
+        await tx
+          .update(directMessage)
+          .set({ deletedAt: new Date(), text: "", setId: null, setKind: null, setTitle: "", setScore: null, extra: null })
+          .where(eq(directMessage.id, id));
+        await tx.delete(messageReaction).where(eq(messageReaction.messageId, id));
+        await tx.delete(messageCopy).where(eq(messageCopy.messageId, id));
+        if (before.setId && before.toId) {
+          const other = alias(directMessage, "other");
+          const offered = tx.select({ id: other.id }).from(other).where(and(eq(other.setId, before.setId), eq(other.toId, before.toId)));
+          await tx.delete(sharedSet).where(and(eq(sharedSet.setId, before.setId), eq(sharedSet.userId, before.toId), not(exists(offered))));
+        }
+        return true;
+      });
+    },
+
+    async react(messageId: string, userId: string, face: ReactionFace | null): Promise<void> {
+      if (face === null) {
+        await db.delete(messageReaction).where(and(eq(messageReaction.messageId, messageId), eq(messageReaction.userId, userId)));
+        return;
+      }
+      await db
+        .insert(messageReaction)
+        .values({ messageId, userId, face })
+        .onConflictDoUpdate({ target: [messageReaction.messageId, messageReaction.userId], set: { face } });
+    },
+
+    async markRead(userId: string, fromId: string): Promise<void> {
+      await db
+        .update(directMessage)
+        .set({ readAt: new Date() })
+        .where(and(unreadBy(userId), eq(directMessage.userId, fromId)));
+    },
+
+    async markAdded(tx: Transaction, toId: string, setId: string): Promise<void> {
+      await tx
+        .update(directMessage)
+        .set({ setAdded: true })
+        .where(and(eq(directMessage.toId, toId), eq(directMessage.setId, setId)));
+    },
+
+    /** False when they have a copy already. */
+    async addCopy(tx: Transaction, messageId: string, userId: string): Promise<boolean> {
+      const rows = await tx.insert(messageCopy).values({ messageId, userId }).onConflictDoNothing().returning({ userId: messageCopy.userId });
+      return rows.length > 0;
+    },
+
+    /** Says something to the open pages of these students, without keeping it. */
+    async signal(userIds: string[], name: string, data: string): Promise<void> {
+      await Promise.all(userIds.map((id) => db.execute(sql`select pg_notify(${CHANNEL}, ${`${name} ${id} ${data}`})`)));
+    },
+  };
+}
+
+export type MessageRepository = ReturnType<typeof createMessageRepository>;

@@ -10,6 +10,15 @@ import { weeklyRankingQuery } from "./queries";
 /** How many show before the student asks for all. */
 const SHOWN = 5;
 
+/** Students by their XP, with everyone's place. */
+export const RankingList = ({ people, onOpen }: { people: Ranking; onOpen: (username: string) => void }) => (
+  <ol className="divide-y overflow-hidden rounded-xl border bg-card">
+    {people.map((person) => (
+      <Row key={person.username} person={person} onOpen={() => onOpen(person.username)} />
+    ))}
+  </ol>
+);
+
 /** The student among their friends by this week's XP. Not there without friends to compare with. */
 export function WeeklyRanking({ onOpen }: { onOpen: (username: string) => void }) {
   const [showsAll, setShowsAll] = useState(false);
@@ -24,11 +33,7 @@ export function WeeklyRanking({ onOpen }: { onOpen: (username: string) => void }
       <p className="mt-1 mb-3 text-sm text-muted-foreground">
         Who earned the most XP. It starts again every Monday. Friends who hide their XP or activity aren't in it.
       </p>
-      <ol className="divide-y overflow-hidden rounded-xl border bg-card">
-        {shown.map((person) => (
-          <Row key={person.username} person={person} onOpen={() => onOpen(person.username)} />
-        ))}
-      </ol>
+      <RankingList people={shown} onOpen={onOpen} />
       {data.length > shown.length && (
         <Button variant="ghost" size="sm" className="mt-2" onClick={() => setShowsAll(true)}>
           Show all {data.length}

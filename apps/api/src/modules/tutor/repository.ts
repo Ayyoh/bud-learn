@@ -104,6 +104,23 @@ export function createTutorRepository(db: Database) {
         .orderBy(asc(message.position));
     },
 
+    /** An answer the tutor gave the student, with the question before it. */
+    async findAnswer(userId: string, messageId: string): Promise<{ question: string; text: string } | null> {
+      const [answer] = await db
+        .select({ text: message.content, conversationId: message.conversationId, position: message.position })
+        .from(message)
+        .innerJoin(conversation, eq(conversation.id, message.conversationId))
+        .where(and(eq(message.id, messageId), eq(message.role, "assistant"), eq(conversation.userId, userId)));
+      if (!answer) return null;
+      const [asked] = await db
+        .select({ text: message.content })
+        .from(message)
+        .where(and(eq(message.conversationId, answer.conversationId), eq(message.role, "user"), lt(message.position, answer.position)))
+        .orderBy(desc(message.position))
+        .limit(1);
+      return { question: asked?.text ?? "", text: answer.text };
+    },
+
     /**
      * Saves the student's message, starting the conversation if needed. Resending a saved message removes
      * everything after it instead. Returns false if the ids belong to something the student can't use.

@@ -5,6 +5,8 @@ import { documents } from "./features/documents.ts";
 import { drawings } from "./features/drawings.ts";
 import { flashcards } from "./features/flashcards.ts";
 import { friends } from "./features/friends.ts";
+import { groups } from "./features/groups.ts";
+import { messages } from "./features/messages.ts";
 import { notes } from "./features/notes.ts";
 import { notifications } from "./features/notifications.ts";
 import { ordering } from "./features/ordering.ts";
@@ -12,6 +14,7 @@ import { planner } from "./features/planner.ts";
 import { profile } from "./features/profile.ts";
 import { progress } from "./features/progress.ts";
 import { quizzes } from "./features/quizzes.ts";
+import { reports } from "./features/reports.ts";
 import { rewards } from "./features/rewards.ts";
 import { pictures } from "./features/pictures.ts";
 import { sharing } from "./features/sharing.ts";
@@ -36,6 +39,9 @@ export function createApiClient(options?: ApiClientOptions) {
     ...shop(http),
     ...friends(http),
     ...notifications(http),
+    ...groups(http),
+    ...messages(http),
+    ...reports(http),
     ...sharing(http),
     ...battles(http),
     ...showcase(http),

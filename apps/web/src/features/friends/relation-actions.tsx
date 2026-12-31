@@ -1,5 +1,5 @@
 import type { Relation } from "@budlearn/contracts";
-import { Ban, Ellipsis, Swords, UserMinus, UserPlus } from "lucide-react";
+import { Ban, Ellipsis, Flag, MessageSquare, Share2, Swords, UserMinus, UserPlus } from "lucide-react";
 import { useContext, useState } from "react";
 import {
   AlertDialog,
@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import { ChallengeContext } from "./challenge-context";
+import { MessageContext, ReportContext, SendSetContext } from "./friend-contexts";
 import { useFriendChange } from "./queries";
 
 interface RelationActionsProps {
@@ -30,6 +31,9 @@ interface RelationActionsProps {
 /** What the student can do with someone, given what they are to each other. */
 export function RelationActions({ person: { username, name }, relation, canAsk = true, expanded = false }: RelationActionsProps) {
   const challenge = useContext(ChallengeContext);
+  const message = useContext(MessageContext);
+  const sendSet = useContext(SendSetContext);
+  const report = useContext(ReportContext);
   const add = useFriendChange(api.addFriend);
   const remove = useFriendChange(api.removeFriend);
   const block = useFriendChange(api.blockPerson);
@@ -48,6 +52,10 @@ export function RelationActions({ person: { username, name }, relation, canAsk =
     <>
       {expanded && relation !== "blocked" && (
         <>
+          <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={() => report({ username, name })}>
+            <Flag aria-hidden />
+            Report
+          </Button>
           <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setAsking("block")}>
             <Ban aria-hidden />
             Block
@@ -56,6 +64,12 @@ export function RelationActions({ person: { username, name }, relation, canAsk =
             <Button size="sm" variant="outline" disabled={isBusy} onClick={() => setAsking("remove")}>
               <UserMinus aria-hidden />
               Remove friend
+            </Button>
+          )}
+          {relation === "friends" && (
+            <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={() => sendSet({ to: { username }, name })}>
+              <Share2 aria-hidden />
+              Share
             </Button>
           )}
         </>
@@ -85,9 +99,28 @@ export function RelationActions({ person: { username, name }, relation, canAsk =
         </Button>
       )}
       {relation === "friends" && (
+        <Button
+          size={expanded ? "sm" : "icon-sm"}
+          variant="outline"
+          aria-haspopup="dialog"
+          aria-label={`Message ${name}`}
+          title="Message"
+          onClick={() => message(username)}
+        >
+          <MessageSquare aria-hidden />
+          {expanded && "Message"}
+        </Button>
+      )}
+      {relation === "friends" && (
         <Button size="sm" variant="outline" aria-haspopup="dialog" aria-label={`Battle ${name}`} onClick={() => challenge(username)}>
           <Swords aria-hidden />
           Battle
+        </Button>
+      )}
+      {expanded && relation === "blocked" && (
+        <Button size="sm" variant="outline" aria-haspopup="dialog" onClick={() => report({ username, name })}>
+          <Flag aria-hidden />
+          Report
         </Button>
       )}
       {relation === "blocked" ? (
@@ -103,6 +136,12 @@ export function RelationActions({ person: { username, name }, relation, canAsk =
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44">
             {relation === "friends" && (
+              <DropdownMenuItem onSelect={() => sendSet({ to: { username }, name })}>
+                <Share2 aria-hidden />
+                Share a quiz or deck
+              </DropdownMenuItem>
+            )}
+            {relation === "friends" && (
               <DropdownMenuItem onSelect={() => setAsking("remove")}>
                 <UserMinus aria-hidden />
                 Remove friend
@@ -111,6 +150,10 @@ export function RelationActions({ person: { username, name }, relation, canAsk =
             <DropdownMenuItem onSelect={() => setAsking("block")}>
               <Ban aria-hidden />
               Block
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => report({ username, name })}>
+              <Flag aria-hidden />
+              Report
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

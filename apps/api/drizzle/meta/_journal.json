@@ -169,6 +169,20 @@
       "when": 1798705695271,
       "tag": "0023_live_changes",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798706412552,
+      "tag": "0024_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1798707638816,
+      "tag": "0025_message_extras",
+      "breakpoints": true
     }
   ]
 }

@@ -53,7 +53,7 @@ export function DeckPage({ id }: { id: string }) {
           <PageBud small holding="cards" />
         </h1>
         <div className="flex">
-          {deck.status === "ready" && deck.cards.length > 0 && <ShareButton kind="deck" setId={id} />}
+          {deck.status === "ready" && deck.cards.length > 0 && <ShareButton item={{ type: "deck", id }} />}
           <ConfirmDelete
             title="Delete this deck?"
             description="Its cards and your review history for them will be removed for good."

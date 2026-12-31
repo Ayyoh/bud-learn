@@ -29,7 +29,7 @@ const card: ProfileCard = {
 let friends: Friends;
 
 beforeEach(() => {
-  friends = { username: "ana", listed: true, showOnline: true, takesRequests: true, friends: [{ ...ben, online: false }], received: [cy], sent: [dan], blocked: [eve] };
+  friends = { username: "ana", listed: true, showOnline: true, takesRequests: true, showSeen: true, friends: [{ ...ben, online: false }], received: [cy], sent: [dan], blocked: [eve] };
   vi.stubGlobal("scrollTo", vi.fn());
   vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   vi.spyOn(api, "getCurrentUser").mockResolvedValue({ id: "1", name: "Ana Réyes", email: "a@b.c", createdAt: card.joinedAt });
@@ -207,7 +207,7 @@ it("adds what a friend shared, and sends a quiz to a friend", async () => {
   const quiz = { id, title: "Cells", own: false, sharedBy: "Ben", topic: null, document: null, status: "ready", error: null, coverage: null, createdAt: card.joinedAt, difficulty: "easy", questionCount: 1, attemptCount: 0, bestScore: null, questions: [], attempts: [] } as const;
   vi.spyOn(api, "getQuiz").mockResolvedValue({ ...quiz, questions: [], attempts: [] });
   const add = vi.spyOn(api, "addSharedSet").mockResolvedValue({ kind: "quiz", id });
-  const share = vi.spyOn(api, "shareSet").mockResolvedValue(null);
+  const share = vi.spyOn(api, "share").mockResolvedValue(null);
   const { router } = open("/friends");
   expect((await screen.findByText(/^1 question · From Ben/)).textContent).toContain("Today");
   await user.click(screen.getByRole("button", { name: "Add Cells to your library" }));
@@ -217,12 +217,12 @@ it("adds what a friend shared, and sends a quiz to a friend", async () => {
   await user.click(screen.getByRole("button", { name: "Share quiz" }));
   await user.click(await screen.findByRole("button", { name: "Send to Ben" }));
   expect(await screen.findByRole("button", { name: "Sent to Ben" })).toBeTruthy();
-  expect(share).toHaveBeenCalledWith({ kind: "quiz", setId: id, username: "ben" });
+  expect(share).toHaveBeenCalledWith({ to: { username: "ben" }, item: { type: "quiz", id } });
 });
 
 it("suggests people and close matches, who can only be added from their profile", async () => {
   const user = userEvent.setup();
-  friends = { username: "ana", listed: true, showOnline: true, takesRequests: true, friends: [], received: [], sent: [], blocked: [] };
+  friends = { username: "ana", listed: true, showOnline: true, takesRequests: true, showSeen: true, friends: [], received: [], sent: [], blocked: [] };
   const [freddie, freddy] = [person("Freddie"), person("Freddy")];
   const find = vi.mocked(api.findPeople).mockImplementation(async (search) => (search === "freddie" ? [freddie, freddy] : []));
   vi.mocked(api.suggestFriends).mockResolvedValue([{ ...ben, banner: "sunset", mutual: 2 }]);

@@ -29,5 +29,7 @@ export function createTutorFeature({ db, models, tutorDailyLimit }: Platform, bu
     models,
     dailyLimit: tutorDailyLimit,
   });
-  return { routes: createTutorRoutes(service, conversations) };
+  return { findAnswer: conversations.findAnswer, routes: createTutorRoutes(service, conversations) };
 }
+
+export type TutorFeature = ReturnType<typeof createTutorFeature>;

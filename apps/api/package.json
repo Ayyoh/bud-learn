@@ -10,6 +10,7 @@
     "start:worker": "tsx src/worker.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run",
+    "moderator": "tsx --env-file=../../.env src/modules/reports/add-moderator.ts",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio --host 127.0.0.1 --port 4983",
     "db:migrate": "tsx --env-file=../../.env src/infra/db/migrate.ts"

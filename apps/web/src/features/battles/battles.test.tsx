@@ -241,7 +241,7 @@ it("challenges a friend without leaving the page, and hears when they can't", as
 it("offers every friend and a code when nobody was chosen yet", async () => {
   const user = userEvent.setup();
   const ben = { username: "ben", name: "Ben", border: null, avatar: null, banner: null, bannerPicture: null };
-  vi.spyOn(api, "getFriends").mockResolvedValue({ username: "ana", listed: true, showOnline: true, takesRequests: true, friends: [{ ...ben, online: false }], received: [], sent: [], blocked: [] });
+  vi.spyOn(api, "getFriends").mockResolvedValue({ username: "ana", listed: true, showOnline: true, takesRequests: true, showSeen: true, friends: [{ ...ben, online: false }], received: [], sent: [], blocked: [] });
   const search = vi.spyOn(api, "searchBattle").mockResolvedValue({ battleId: null, code: "ABC234", declined: false });
   vi.spyOn(api, "leaveBattleSearch").mockResolvedValue({ battleId: null });
   open("/battles");

@@ -20,8 +20,11 @@ export function isOnPage(notification: Notification, pathname: string): boolean 
     case "guide_failed":
       return pathname === `/documents/${notification.targetId}`;
     case "friend_request":
-    case "set_shared":
       return pathname === "/friends";
+    case "set_shared":
+      return pathname === "/friends" || pathname === `/messages/${notification.person.username}`;
+    case "group_added":
+      return pathname === "/messages" || pathname.startsWith("/messages/group/");
     case "rank_up":
       // The result of the battle says so.
       return pathname.startsWith("/battles/");

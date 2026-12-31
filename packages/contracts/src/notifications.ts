@@ -3,7 +3,7 @@ import { personSchema } from "./friends.ts";
 import { idSchema } from "./ids.ts";
 
 /** What another student did. */
-export const personNewsKinds = ["friend_request", "friend_accepted", "set_shared", "challenge_missed"] as const;
+export const personNewsKinds = ["friend_request", "friend_accepted", "set_shared", "challenge_missed", "group_added"] as const;
 /** Something the AI was making that is done, or that couldn't be made. */
 export const workNewsKinds = [
   "quiz_ready",
@@ -27,7 +27,7 @@ export const personNewsSchema = z.object({
   ...base,
   kind: z.enum(personNewsKinds),
   person: personSchema,
-  /** The title of what was shared, or the key of the battle subject. Empty for the other kinds. */
+  /** The title of what was shared, the name of the group, or the key of the battle subject. Empty for the other kinds. */
   detail: z.string(),
 });
 export const workNewsSchema = z.object({
