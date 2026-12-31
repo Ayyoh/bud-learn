@@ -5,7 +5,7 @@ import { Logo } from "@/components/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { followOtherTabs } from "@/features/auth";
-import { Challenges } from "@/features/battles";
+import { ChallengeProvider, Challenges } from "@/features/battles";
 import { Blackboard, useBoard } from "@/features/blackboard";
 import { Calculator, useCalculator } from "@/features/calculator";
 import { NotificationBell } from "@/features/notifications";
@@ -48,7 +48,9 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
           </SheetContent>
         </Sheet>
       </header>
-      <main className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-12">{children}</main>
+      <main className="mx-auto w-full max-w-3xl px-5 py-8 md:px-10 md:py-12">
+        <ChallengeProvider>{children}</ChallengeProvider>
+      </main>
       <Reminders />
       <Celebrations />
       <Challenges />

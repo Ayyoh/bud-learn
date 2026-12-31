@@ -108,8 +108,7 @@ it("lists friends and requests, and answers, adds and removes them", async () =>
   await user.click(within(await screen.findByRole("alertdialog", { name: "Remove Ben as a friend?" })).getByRole("button", { name: "Remove" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: "More for Ben" })).toBeNull());
   expect(remove.mock.lastCall?.[0]).toBe("ben");
-  await user.click(screen.getByRole("link", { name: "Battle Cy" }));
-  await waitFor(() => expect(router.state.location.href).toBe("/battles?friend=cy"));
+  expect(router.state.location.pathname).toBe("/friends");
 });
 
 it("shows someone's profile with what fits the two of them", async () => {

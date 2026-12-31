@@ -22,7 +22,7 @@ export function PersonWindow({ username, onClose }: { username: string | null; o
       title="Profile"
       open={username !== null}
       onClose={onClose}
-      wide={person !== undefined && hasDetails(person.card)}
+      size={person && hasDetails(person.card) ? "xl" : "md"}
       footer={person && shown && person.relation !== "self" && (
         <RelationActions key={shown} expanded person={{ username: shown, name: person.card.name }} relation={person.relation} />
       )}

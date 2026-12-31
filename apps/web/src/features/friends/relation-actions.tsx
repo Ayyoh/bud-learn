@@ -1,7 +1,6 @@
 import type { Relation } from "@budlearn/contracts";
-import { Link } from "@tanstack/react-router";
 import { Ban, Ellipsis, Swords, UserMinus, UserPlus } from "lucide-react";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { ChallengeContext } from "./challenge-context";
 import { useFriendChange } from "./queries";
 
 interface RelationActionsProps {
@@ -27,6 +27,7 @@ interface RelationActionsProps {
 
 /** What the student can do with someone, given what they are to each other. */
 export function RelationActions({ person: { username, name }, relation, expanded = false }: RelationActionsProps) {
+  const challenge = useContext(ChallengeContext);
   const add = useFriendChange(api.addFriend);
   const remove = useFriendChange(api.removeFriend);
   const block = useFriendChange(api.blockPerson);
@@ -79,11 +80,9 @@ export function RelationActions({ person: { username, name }, relation, expanded
         </Button>
       )}
       {relation === "friends" && (
-        <Button asChild size="sm" variant="outline">
-          <Link to="/battles" search={{ friend: username }} aria-label={`Battle ${name}`}>
-            <Swords aria-hidden />
-            Battle
-          </Link>
+        <Button size="sm" variant="outline" aria-haspopup="dialog" aria-label={`Battle ${name}`} onClick={() => challenge(username)}>
+          <Swords aria-hidden />
+          Battle
         </Button>
       )}
       {relation === "blocked" ? (
