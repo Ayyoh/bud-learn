@@ -1,4 +1,5 @@
 export { AchievementBadge } from "./achievement-badge";
+export { AchievementsPage } from "./achievements-page";
 export { BudGreeting } from "./bud-greeting";
 export { Celebrations } from "./celebrations";
 export { BudHug, PageBud } from "./page-bud";

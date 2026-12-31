@@ -125,6 +125,27 @@ it("shows rewards in the sidebar and on their page", async () => {
   expect(within(tile as HTMLElement).getByText(/^Unlocked/)).toBeTruthy();
 });
 
+it("shows ten achievements with an arrow to the page with all of them", async () => {
+  vi.spyOn(api, "getCurrentUser").mockResolvedValue({ id: "1", name: "Ana", email: "a@b.c", createdAt: "2026-01-01T00:00:00.000Z" });
+  vi.spyOn(api, "listReminders").mockResolvedValue([]);
+  vi.spyOn(api, "listDrawings").mockResolvedValue([]);
+  vi.spyOn(api, "getRewards").mockResolvedValue(after);
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createRouter({ routeTree, context: { queryClient }, history: createMemoryHistory({ initialEntries: ["/rewards"] }) });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  const shown = async () => within(await screen.findByRole("list", { name: "Achievements" })).getAllByRole("listitem").length;
+  expect(await shown()).toBe(10);
+  await userEvent.click(screen.getByRole("link", { name: `See all ${achievements.length}` }));
+  await screen.findByRole("heading", { level: 1, name: "Achievements" });
+  expect(router.state.location.pathname).toBe("/achievements");
+  expect(await shown()).toBe(achievements.length);
+  expect(screen.getByText(new RegExp(`^1 of ${achievements.length} unlocked`))).toBeTruthy();
+});
+
 it("gives Bud a mood that fits how studying is going", () => {
   const week = (...last: ("done" | "frozen" | "missed")[]) =>
     last.map((day, index) => ({ date: `2026-03-0${index + 1}`, done: day === "done", frozen: day === "frozen" }));
