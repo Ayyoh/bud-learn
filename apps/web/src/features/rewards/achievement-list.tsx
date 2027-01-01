@@ -1,5 +1,6 @@
 import { type Achievement, type AchievementKey, achievements, type Rewards } from "@budlearn/contracts";
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { AchievementBadge } from "./achievement-badge";
 import { Meter } from "./meter";
 
@@ -8,13 +9,14 @@ interface AchievementListProps {
   limit?: number;
   /** A button to share an unlocked one, from another feature. */
   share?: (key: AchievementKey) => ReactNode;
+  className?: string;
 }
 
 /** Achievements with how far the student is: all of them, or the first few. */
-export function AchievementList({ states, limit, share }: AchievementListProps) {
+export function AchievementList({ states, limit, share, className }: AchievementListProps) {
   const stateOf = new Map(states.map((state) => [state.key, state]));
   return (
-    <ul aria-label="Achievements" className="grid gap-3 sm:grid-cols-2">
+    <ul aria-label="Achievements" className={cn("grid gap-3 sm:grid-cols-2", className)}>
       {achievements.slice(0, limit).map((achievement) => {
         const { progress = 0, unlockedAt = null } = stateOf.get(achievement.key) ?? {};
         return <AchievementTile key={achievement.key} achievement={achievement} progress={progress} unlockedAt={unlockedAt} share={unlockedAt && share?.(achievement.key)} />;

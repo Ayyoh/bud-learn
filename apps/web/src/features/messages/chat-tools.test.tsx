@@ -8,6 +8,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ThemeProvider } from "@/features/theme";
 import { api } from "@/lib/api";
 import { routeTree } from "@/routeTree.gen";
+import { pick } from "@/lib/testing";
 
 const person = (name: string): Person => ({ username: name.toLowerCase(), name, border: null, avatar: null, banner: null, bannerPicture: null });
 const [ana, ben] = [person("Ana"), person("Ben")];
@@ -185,7 +186,7 @@ it("saves an answer as a flashcard, in a deck or a new one", async () => {
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 
   await choose(user, "Options for Bud's message", "Save as flashcard");
-  await user.selectOptions(await screen.findByRole("combobox", { name: "Deck" }), "New deck…");
+  await pick(user, await screen.findByRole("combobox", { name: "Deck" }), "New deck…");
   await user.click(screen.getByRole("button", { name: "Save card" }));
   expect(await screen.findByText("Enter a title.")).toBeTruthy();
   await user.type(screen.getByRole("textbox", { name: "Name of the deck" }), "Cells");
@@ -233,7 +234,7 @@ it("plans a study session, and lets members say they come", async () => {
   await user.click(form.getByRole("button", { name: "Send to the group" }));
   expect(form.getByText("Say what you will study.")).toBeTruthy();
   await user.type(form.getByRole("textbox", { name: "What will you study?" }), "Chapter 7");
-  await user.selectOptions(form.getByRole("combobox", { name: "How long" }), "90 minutes");
+  await pick(user, form.getByRole("combobox", { name: "How long" }), "90 minutes");
   await user.click(form.getByRole("button", { name: "Send to the group" }));
   await waitFor(() => expect(plan).toHaveBeenCalledTimes(1));
   expect(plan.mock.calls[0]?.[1]).toMatchObject({ title: "Chapter 7", minutes: 90 });

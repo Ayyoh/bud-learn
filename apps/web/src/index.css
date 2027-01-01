@@ -60,6 +60,11 @@
   --freeze: oklch(0.77 0.12 230);
 }
 
+@theme {
+  /* Room for two columns beside the sidebar. */
+  --breakpoint-wide: 90rem;
+}
+
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
@@ -142,6 +147,10 @@
     }
     pre code {
       @apply bg-transparent p-0;
+    }
+    table {
+      /* Keeps words whole. Breaking them anywhere lets a narrow screen squeeze a column down to single letters. */
+      overflow-wrap: break-word;
     }
     th,
     td {

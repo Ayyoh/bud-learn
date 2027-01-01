@@ -34,10 +34,10 @@ export function StreakCard({ rewards: { streak, todayXp } }: { rewards: Rewards 
       </div>
       <ol aria-label="Last 7 days" className="mt-4 flex justify-between gap-1">
         {week.map(({ date, done, frozen }, index) => (
-          <li key={date} className="flex flex-col items-center gap-1.5">
+          <li key={date} className="flex w-7 min-w-0 flex-col items-center gap-1.5">
             <span
               className={cn(
-                "flex size-7 items-center justify-center rounded-full border",
+                "flex aspect-square w-full items-center justify-center rounded-full border",
                 done && "border-transparent bg-streak text-background",
                 frozen && "border-transparent bg-freeze text-background",
                 !done && !frozen && index === week.length - 1 && "border-dashed border-foreground/50",

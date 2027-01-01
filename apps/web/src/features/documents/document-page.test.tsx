@@ -53,6 +53,6 @@ it.each([
   await user.click(await screen.findByRole("link", { name: /capitals\.txt/ }));
   await user.click(await screen.findByRole("link", { name: link }));
   await screen.findByRole("dialog", { name: title });
-  const source = await screen.findByLabelText<HTMLSelectElement>("What to study");
-  expect(source.selectedOptions[0]?.text).toBe("capitals.txt");
+  const source = await screen.findByLabelText("What to study");
+  expect(source.textContent).toBe("capitals.txt");
 });

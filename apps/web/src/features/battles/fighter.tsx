@@ -4,13 +4,21 @@ import type { ReactNode } from "react";
 import { Avatar, Banner, RankEmblem } from "@/features/look";
 import { cn } from "@/lib/utils";
 
+interface FaceOffProps {
+  me: ReactNode;
+  opponent: ReactNode;
+  action?: ReactNode;
+  /** Nobody to face yet, so phones show the student alone with the button below. */
+  isAlone?: boolean;
+}
+
 /** Two cards facing each other, the student always on the left, with room for a button between them. */
-export function FaceOff({ me, opponent, action }: { me: ReactNode; opponent: ReactNode; action?: ReactNode }) {
+export function FaceOff({ me, opponent, action, isAlone = false }: FaceOffProps) {
   return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2.5 sm:gap-6">
+    <div className={cn("grid items-center gap-2.5 sm:grid-cols-[1fr_auto_1fr] sm:gap-6", isAlone ? "max-sm:gap-3" : "grid-cols-[1fr_auto_1fr]")}>
       {me}
-      <div className="flex flex-col items-center gap-3">
-        <span aria-hidden className="text-lg font-semibold text-muted-foreground sm:text-2xl">
+      <div className={cn("flex flex-col items-center gap-3", isAlone && "max-sm:w-full")}>
+        <span aria-hidden className={cn("text-lg font-semibold text-muted-foreground sm:text-2xl", isAlone && "max-sm:hidden")}>
           VS
         </span>
         {action}
@@ -80,13 +88,24 @@ interface EmptyFighterProps {
   note?: string;
   isSearching?: boolean;
   compact?: boolean;
+  /** Phones get only the words, and those only during a search. */
+  wordsOnPhones?: boolean;
+  className?: string;
 }
 
 /** Where the opponent will be. */
-export function EmptyFighter({ label, note, isSearching = false, compact = false }: EmptyFighterProps) {
+export function EmptyFighter({ label, note, isSearching = false, compact = false, wordsOnPhones = false, className }: EmptyFighterProps) {
   return (
-    <div className={cn(card, "border-dashed", compact ? "self-stretch" : tall)}>
-      <div className="flex flex-1 items-center justify-center bg-muted/50">
+    <div
+      className={cn(
+        card,
+        "border-dashed",
+        compact ? "self-stretch" : tall,
+        wordsOnPhones && (isSearching ? "max-sm:h-auto max-sm:border-0 max-sm:bg-transparent" : "max-sm:hidden"),
+        className,
+      )}
+    >
+      <div className={cn("flex flex-1 items-center justify-center bg-muted/50", wordsOnPhones && "max-sm:hidden")}>
         <span
           aria-hidden
           className={cn(
@@ -97,7 +116,7 @@ export function EmptyFighter({ label, note, isSearching = false, compact = false
           ?
         </span>
       </div>
-      <div className="border-t px-2 py-3 text-center">
+      <div className={cn("border-t px-2 py-3 text-center", wordsOnPhones && "max-sm:border-0 max-sm:py-0")}>
         <p role={isSearching ? "status" : undefined} className="truncate font-medium text-muted-foreground">
           {label}
         </p>

@@ -22,7 +22,7 @@ export function TodayRewards() {
             See your rewards
           </Link>
         </div>
-        <QuestList quests={rewards.quests} />
+        <QuestList quests={rewards.quests} boosted={rewards.boosts.quests} />
       </section>
     </>
   );

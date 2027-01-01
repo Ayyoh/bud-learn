@@ -46,7 +46,7 @@ export function PlannerPage() {
   }
 
   return (
-    <>
+    <div data-wide>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -55,7 +55,7 @@ export function PlannerPage() {
           </h1>
           <p id="calendar-help" className="mt-2 text-muted-foreground">
             {picking
-              ? "Drag mode: drag across the days you want, then plan them below."
+              ? "Drag mode: drag across the days you want, then fill in the form."
               : "Hold a day for 2 seconds, then drag across the days you want to plan."}
           </p>
         </div>
@@ -71,62 +71,65 @@ export function PlannerPage() {
         )}
       </div>
 
-      <div className="mt-8 mb-3 flex items-center gap-1">
-        <h2 aria-live="polite" className="mr-auto font-medium">
-          {formatDay(`${month}-01`, { month: "long", year: "numeric" })}
-        </h2>
-        <Button variant="ghost" size="sm" onClick={() => goTo(today)}>
-          Today
-        </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>
-          <ChevronLeft aria-hidden />
-        </Button>
-        <Button variant="ghost" size="icon-sm" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>
-          <ChevronRight aria-hidden />
-        </Button>
-      </div>
-      <Calendar
-        month={month}
-        today={today}
-        data={data}
-        selected={selected}
-        onSelect={(day) => {
-          goTo(day);
-          showDetails();
-        }}
-        range={range}
-        onRangeChange={setRange}
-        onPicked={showDetails}
-      />
-
-      <div ref={details} className="scroll-mb-72" />
-      <div className="mt-8">
-        {range ? (
-          <ScheduleForm
+      <div className="mt-8 items-start gap-8 wide:grid wide:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+        <div>
+          <div className="mb-3 flex items-center gap-1">
+            <h2 aria-live="polite" className="mr-auto font-medium">
+              {formatDay(`${month}-01`, { month: "long", year: "numeric" })}
+            </h2>
+            <Button variant="ghost" size="sm" onClick={() => goTo(today)}>
+              Today
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Previous month" onClick={() => setMonth(addMonths(month, -1))}>
+              <ChevronLeft aria-hidden />
+            </Button>
+            <Button variant="ghost" size="icon-sm" aria-label="Next month" onClick={() => setMonth(addMonths(month, 1))}>
+              <ChevronRight aria-hidden />
+            </Button>
+          </div>
+          <Calendar
+            month={month}
+            today={today}
+            data={data}
+            selected={selected}
+            onSelect={(day) => {
+              goTo(day);
+              showDetails();
+            }}
             range={range}
             onRangeChange={setRange}
-            onCreated={({ start }) => {
-              setRange(null);
-              goTo(start);
-            }}
-            onCancel={() => setRange(null)}
+            onPicked={showDetails}
           />
-        ) : data ? (
-          <div className="space-y-12">
-            <DayPanel key={selected} day={selected} data={data} onPlan={() => planDay(selected)} />
-            {data.schedules.length > 0 && (
-              <section>
-                <h2 className="mb-3 font-medium">Schedules</h2>
-                <ScheduleList schedules={data.schedules} />
-              </section>
-            )}
-          </div>
-        ) : isError ? (
-          <LoadError message="Couldn't load your calendar." onRetry={() => void refetch()} />
-        ) : (
-          <Loading label="Loading your calendar…" />
-        )}
+        </div>
+        <div className="max-wide:mt-8">
+          <div ref={details} className="scroll-mb-72" />
+          {range ? (
+            <ScheduleForm
+              range={range}
+              onRangeChange={setRange}
+              onCreated={({ start }) => {
+                setRange(null);
+                goTo(start);
+              }}
+              onCancel={() => setRange(null)}
+            />
+          ) : data ? (
+            <div className="space-y-12">
+              <DayPanel key={selected} day={selected} data={data} onPlan={() => planDay(selected)} />
+              {data.schedules.length > 0 && (
+                <section>
+                  <h2 className="mb-3 font-medium">Schedules</h2>
+                  <ScheduleList schedules={data.schedules} />
+                </section>
+              )}
+            </div>
+          ) : isError ? (
+            <LoadError message="Couldn't load your calendar." onRetry={() => void refetch()} />
+          ) : (
+            <Loading label="Loading your calendar…" />
+          )}
+        </div>
       </div>
-    </>
+    </div>
   );
 }

@@ -8,3 +8,4 @@ export { rewardsQuery, useCollectRewards } from "./queries";
 export { RewardSummary } from "./reward-summary";
 export { RewardsPage } from "./rewards-page";
 export { TodayRewards } from "./today";
+export { useXpBoost } from "./use-xp-boost";

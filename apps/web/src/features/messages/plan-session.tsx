@@ -2,7 +2,7 @@ import { addDays, planSessionSchema, SESSION_MINUTES, SESSION_REMINDER_MINUTES }
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useId, useState } from "react";
 import { FormField } from "@/components/form-field";
-import { NativeSelect } from "@/components/native-select";
+import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -47,13 +47,13 @@ export function PlanSession({ groupId, onPlanned }: { groupId: string; onPlanned
         <FormField label="Time" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
         <div className="space-y-2">
           <Label htmlFor={lengthId}>How long</Label>
-          <NativeSelect id={lengthId} className="w-full" value={minutes} onChange={(event) => setMinutes(Number(event.target.value))}>
-            {SESSION_MINUTES.map((value) => (
-              <option key={value} value={value}>
-                {value} minutes
-              </option>
-            ))}
-          </NativeSelect>
+          <Select
+            id={lengthId}
+            className="w-full"
+            value={minutes}
+            onChange={setMinutes}
+            options={SESSION_MINUTES.map((value) => ({ value, label: `${value} minutes` }))}
+          />
         </div>
       </div>
       <p className="text-sm text-muted-foreground">

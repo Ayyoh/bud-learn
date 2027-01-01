@@ -23,7 +23,7 @@ export function FriendSuggestionsPage({ profile }: FriendSuggestionsPageProps) {
   const known = friends ? [...friends.friends, ...friends.received, ...friends.sent, ...friends.blocked].map(({ username }) => username) : [];
   const people = data?.filter(({ username }) => !known.includes(username));
   return (
-    <div data-wide>
+    <div data-wide className="mx-auto max-w-[87rem]">
       <Button asChild variant="ghost" size="sm" className="mb-4 -ml-3 text-muted-foreground">
         <Link to="/friends">
           <ArrowLeft aria-hidden />

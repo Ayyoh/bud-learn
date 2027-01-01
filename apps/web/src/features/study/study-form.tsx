@@ -2,8 +2,8 @@ import { type NewStudySet, newStudySetSchema, type Subject } from "@budlearn/con
 import { useQuery } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { FormField } from "@/components/form-field";
-import { NativeSelect } from "@/components/native-select";
 import { LoadError, Loading } from "@/components/query-state";
+import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { documentsQuery } from "@/features/documents";
@@ -73,32 +73,22 @@ function Fields({ initial, submitLabel, pending, problem, onSubmit, children, do
     <form noValidate onSubmit={handleSubmit} className="space-y-5">
       <div className="space-y-2">
         <Label htmlFor={`${id}-source`}>What to study</Label>
-        <NativeSelect
+        <Select
           id={`${id}-source`}
           value={choice}
-          onChange={(event) => setChoice(event.target.value)}
+          onChange={setChoice}
+          options={[
+            ...(documents.length > 0
+              ? [{ label: "Your documents", options: documents.map(({ id, name }) => ({ value: `document:${id}`, label: name })) }]
+              : []),
+            ...withTopics.map(({ name, topics }) => ({
+              label: name,
+              options: topics.map((topic) => ({ value: `topic:${topic.id}`, label: topic.name })),
+            })),
+            { value: CUSTOM, label: "Something else…" },
+          ]}
           className="w-full"
-        >
-          {documents.length > 0 && (
-            <optgroup label="Your documents">
-              {documents.map(({ id, name }) => (
-                <option key={id} value={`document:${id}`}>
-                  {name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {withTopics.map(({ id, name, topics }) => (
-            <optgroup key={id} label={name}>
-              {topics.map((topic) => (
-                <option key={topic.id} value={`topic:${topic.id}`}>
-                  {topic.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-          <option value={CUSTOM}>Something else…</option>
-        </NativeSelect>
+        />
       </div>
       {choice === CUSTOM && (
         <FormField

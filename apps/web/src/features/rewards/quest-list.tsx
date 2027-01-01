@@ -1,11 +1,11 @@
-import { COINS, type Quest } from "@budlearn/contracts";
+import { BOOST, COINS, type Quest } from "@budlearn/contracts";
 import { Link } from "@tanstack/react-router";
 import { CircleCheck, Coins } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { questLabel, questPages } from "./labels";
 import { Meter } from "./meter";
 
-export function QuestList({ quests }: { quests: Quest[] }) {
+export function QuestList({ quests, boosted }: { quests: Quest[]; boosted: boolean }) {
   return (
     <ul className="divide-y overflow-hidden rounded-xl border bg-card">
       {quests.map(({ metric, target, progress }) => {
@@ -25,7 +25,7 @@ export function QuestList({ quests }: { quests: Quest[] }) {
                   </span>
                 ) : (
                   <span className="flex shrink-0 items-center gap-1 text-muted-foreground tabular-nums">
-                    <Coins aria-hidden className="size-4 text-coin" />+{COINS.quest}
+                    <Coins aria-hidden className="size-4 text-coin" />+{COINS.quest * (boosted ? BOOST : 1)}
                     <span className="sr-only">coins</span>
                   </span>
                 )}

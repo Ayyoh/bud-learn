@@ -1,4 +1,4 @@
-import { addDays, daysBetween } from "@budlearn/contracts";
+import { addDays, daysBetween, MAX_REPAIR_DAYS, MIN_REPAIR_STREAK } from "@budlearn/contracts";
 
 /** The longest streak in the days the goal was reached. A frozen day joins the days around it without counting itself. */
 export function bestStreakOf(goalDays: string[], frozenDays: string[]): number {
@@ -47,4 +47,13 @@ export function coverMissedDays(goalDays: string[], freezes: Freeze[], today: st
     return freeze && freeze.boughtOn <= day ? [{ id: freeze.id, usedOn: day }] : [];
   });
   return used.length === missed.length ? used : [];
+}
+
+/** The streak that ended in the last few days, with the days missed since. Null when there is none worth repairing. */
+export function lostStreakOf(goalDays: string[], frozenDays: string[], today: string): { days: number; missed: string[] } | null {
+  const last = [...goalDays, ...frozenDays].filter((day) => day < today).sort().at(-1);
+  if (!last) return null;
+  const missed = daysBetween(addDays(last, 1), addDays(today, -1));
+  const { current: days } = streakOf(goalDays, frozenDays, last);
+  return missed.length > 0 && missed.length <= MAX_REPAIR_DAYS && days >= MIN_REPAIR_STREAK ? { days, missed } : null;
 }

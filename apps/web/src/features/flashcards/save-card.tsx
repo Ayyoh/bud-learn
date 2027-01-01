@@ -4,8 +4,8 @@ import { Link } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { FormField } from "@/components/form-field";
-import { NativeSelect } from "@/components/native-select";
 import { LoadError, Loading } from "@/components/query-state";
+import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
@@ -86,14 +86,13 @@ function SaveCardForm({ decks, initial, isCut, onDone }: SaveCardFormProps) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor={deckId}>Deck</Label>
-          <NativeSelect id={deckId} className="w-full" value={chosen} onChange={(event) => setChosen(event.target.value)}>
-            {decks.map((deck) => (
-              <option key={deck.id} value={deck.id}>
-                {deck.title}
-              </option>
-            ))}
-            <option value={NEW}>New deck…</option>
-          </NativeSelect>
+          <Select
+            id={deckId}
+            className="w-full"
+            value={chosen}
+            onChange={setChosen}
+            options={[...decks.map(({ id, title }) => ({ value: id, label: title })), { value: NEW, label: "New deck…" }]}
+          />
         </div>
         {chosen === NEW && <FormField label="Name of the deck" maxLength={120} value={title} error={issue.at("title")} onChange={(event) => setTitle(event.target.value)} />}
       </div>

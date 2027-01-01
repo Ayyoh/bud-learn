@@ -70,10 +70,21 @@ export const purchaseSchema = z.object({ item: itemKeySchema });
 export const wardrobeSchema = z.object({ owned: z.array(itemKeySchema), look: lookSchema });
 export type Wardrobe = z.infer<typeof wardrobeSchema>;
 
-/** Covers a day without studying, so the streak goes on. */
-export const FREEZE_PRICE = 100;
-/** Enough for a weekend, but not for a holiday from learning. */
+/** Used up rather than kept. */
+export const powerUps = ["freeze", "repair", "xp_boost", "quest_boost"] as const;
+export type PowerUp = (typeof powerUps)[number];
+export const POWER_UP_PRICES: Record<PowerUp, number> = { freeze: 100, repair: 250, xp_boost: 100, quest_boost: 20 };
+
+/** A freeze covers a day without studying. Enough for a weekend, but not for a holiday from learning. */
 export const MAX_FREEZES = 2;
+/** A streak can be repaired until this many days were missed. */
+export const MAX_REPAIR_DAYS = 3;
+/** Shorter streaks are easier to build again than to pay for. */
+export const MIN_REPAIR_STREAK = 2;
+/** How many times as much boosted XP and quest coins are worth. */
+export const BOOST = 2;
+export const XP_BOOST_MINUTES = 60;
+
 /** The id comes from the client, so sending the same purchase twice buys one. */
-export const buyFreezeSchema = z.object({ id: idSchema, timeZone: timeZoneSchema });
-export type BuyFreeze = z.infer<typeof buyFreezeSchema>;
+export const buyPowerUpSchema = z.object({ id: idSchema, powerUp: z.enum(powerUps), timeZone: timeZoneSchema });
+export type BuyPowerUp = z.infer<typeof buyPowerUpSchema>;

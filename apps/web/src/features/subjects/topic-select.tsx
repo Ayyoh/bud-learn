@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId } from "react";
-import { NativeSelect } from "@/components/native-select";
+import { Select } from "@/components/select";
 import { Label } from "@/components/ui/label";
 import { subjectsQuery } from "./queries";
 
@@ -11,20 +11,18 @@ export function TopicSelect({ value, onChange }: { value: string | null; onChang
   return (
     <div className="space-y-2">
       <Label htmlFor={id}>Topic (optional)</Label>
-      <NativeSelect id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value || null)} className="w-full">
-        <option value="">No topic</option>
-        {subjects
-          .filter(({ topics }) => topics.length > 0)
-          .map(({ id, name, topics }) => (
-            <optgroup key={id} label={name}>
-              {topics.map((topic) => (
-                <option key={topic.id} value={topic.id}>
-                  {topic.name}
-                </option>
-              ))}
-            </optgroup>
-          ))}
-      </NativeSelect>
+      <Select
+        id={id}
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: null, label: "No topic" },
+          ...subjects
+            .filter(({ topics }) => topics.length > 0)
+            .map(({ name, topics }) => ({ label: name, options: topics.map((topic) => ({ value: topic.id, label: topic.name })) })),
+        ]}
+        className="w-full"
+      />
     </div>
   );
 }

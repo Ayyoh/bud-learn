@@ -75,6 +75,14 @@ export const rewardsSchema = z.object({
     week: z.array(z.object({ date: daySchema, done: z.boolean(), frozen: z.boolean() })),
     /** Freezes ready to cover a missed day. */
     freezes: total,
+    /** Days in the streak that was just lost and can still be repaired, or 0. */
+    lost: total,
+  }),
+  boosts: z.object({
+    /** XP counts double until then. */
+    xpUntil: z.iso.datetime().nullable(),
+    /** Today's quests bring double coins. */
+    quests: z.boolean(),
   }),
   /** Today's, which change every day. */
   quests: z.array(z.object({ metric: z.enum(questMetrics), target: total, progress: total })),
