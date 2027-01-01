@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/features/theme";
 import { api } from "@/lib/api";
 import { showTyping } from "./typing";
 import { routeTree } from "@/routeTree.gen";
+import { pick } from "@/lib/testing";
 
 const person = (name: string): Person => ({ username: name.toLowerCase(), name, border: null, avatar: null, banner: null, bannerPicture: null });
 const [ben, cy] = [person("Ben"), person("Cy")];
@@ -281,7 +282,7 @@ it("makes a group, and shows its chat, ranking, decks and members", async () => 
   expect(chat.getByText("50 coins to collect")).toBeTruthy();
   await user.click(await details.findByRole("button", { name: "Collect 50 coins" }));
   expect(collect).toHaveBeenCalledWith(id, goal.week, expect.any(String));
-  await user.selectOptions(details.getByRole("combobox", { name: "Goal of the group" }), "1,000 XP");
+  await pick(user, details.getByRole("combobox", { name: "Goal of the group" }), "1,000 XP");
   expect(setGoal).toHaveBeenCalledWith(id, { target: 1000, timeZone: expect.any(String) });
   await user.click(await details.findByRole("button", { name: "Add Cells to your library" }));
   expect(add).toHaveBeenCalledWith(sentId);

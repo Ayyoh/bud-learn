@@ -143,6 +143,10 @@
     pre code {
       @apply bg-transparent p-0;
     }
+    table {
+      /* Keeps words whole. Breaking them anywhere lets a narrow screen squeeze a column down to single letters. */
+      overflow-wrap: break-word;
+    }
     th,
     td {
       @apply border px-3 py-1.5 text-left;

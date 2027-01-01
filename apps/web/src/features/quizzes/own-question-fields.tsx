@@ -3,7 +3,7 @@ import { Plus, X } from "lucide-react";
 import { useId } from "react";
 import { Choices } from "@/components/choices";
 import { FormField } from "@/components/form-field";
-import { NativeSelect } from "@/components/native-select";
+import { Select } from "@/components/select";
 import { TextAreaField } from "@/components/text-area-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,21 +26,13 @@ export function QuestionFields({ question, onChange, errorAt, autoFocus }: Quest
     <>
       <div className="space-y-2">
         <Label htmlFor={id}>Kind of question</Label>
-        <NativeSelect
+        <Select
           id={id}
           value={question.type}
-          onChange={(event) => {
-            const type = questionTypes.find((value) => value === event.target.value);
-            if (type) set({ type });
-          }}
+          onChange={(type) => set({ type })}
+          options={questionTypes.map((value) => ({ value, label: typeLabels[value] }))}
           className="w-full"
-        >
-          {questionTypes.map((type) => (
-            <option key={type} value={type}>
-              {typeLabels[type]}
-            </option>
-          ))}
-        </NativeSelect>
+        />
       </div>
       <TextAreaField
         label={question.type === "true_false" ? "Statement" : "Question"}

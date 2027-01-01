@@ -1,8 +1,8 @@
-import { type Audience, audienceSchema, audiences, type Privacy } from "@budlearn/contracts";
+import { type Audience, audiences, type Privacy } from "@budlearn/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { NativeSelect } from "@/components/native-select";
 import { LoadError, Loading } from "@/components/query-state";
+import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { showWindow } from "@/lib/windows";
@@ -81,17 +81,13 @@ function Choices({ privacy }: { privacy: Privacy }) {
               <span className="block text-sm font-medium">{label}</span>
               <span className="block text-xs text-muted-foreground">{hint}</span>
             </label>
-            <NativeSelect
+            <Select
               id={`privacy-${key}`}
+              className="shrink-0"
               value={privacy[key]}
-              onChange={(event) => save.mutate({ ...privacy, [key]: audienceSchema.parse(event.target.value) })}
-            >
-              {audiences.map((audience) => (
-                <option key={audience} value={audience}>
-                  {audienceNames[audience]}
-                </option>
-              ))}
-            </NativeSelect>
+              onChange={(audience) => save.mutate({ ...privacy, [key]: audience })}
+              options={audiences.map((value) => ({ value, label: audienceNames[value] }))}
+            />
           </li>
         ))}
       </ul>

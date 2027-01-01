@@ -1,7 +1,7 @@
 import { type PlanActivity, type PlanTask, planActivities, type TaskInput } from "@budlearn/contracts";
 import { useId } from "react";
 import { FormField } from "@/components/form-field";
-import { NativeSelect } from "@/components/native-select";
+import { Select } from "@/components/select";
 import { Label } from "@/components/ui/label";
 import { TopicSelect } from "@/features/subjects";
 
@@ -82,21 +82,13 @@ export function TaskFields({ task, onChange, start, end }: TaskFieldsProps) {
       </div>
       <div className="space-y-2 sm:col-span-3">
         <Label htmlFor={id}>How</Label>
-        <NativeSelect
+        <Select
           id={id}
           value={task.activity}
-          onChange={(event) => {
-            const activity = planActivities.find((name) => name === event.target.value);
-            if (activity) change({ activity });
-          }}
+          onChange={(activity) => change({ activity })}
+          options={planActivities.map((value) => ({ value, label: activityNames[value] }))}
           className="w-full"
-        >
-          {(Object.keys(activityNames) as PlanActivity[]).map((name) => (
-            <option key={name} value={name}>
-              {activityNames[name]}
-            </option>
-          ))}
-        </NativeSelect>
+        />
       </div>
       <div className="sm:col-span-3">
         <TopicSelect value={task.topicId} onChange={(topicId) => change({ topicId })} />

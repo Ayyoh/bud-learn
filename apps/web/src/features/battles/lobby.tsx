@@ -1,5 +1,5 @@
 import type { BattleSubject } from "@budlearn/contracts";
-import { Swords, X } from "lucide-react";
+import { LoaderCircle, Swords, X } from "lucide-react";
 import type { ComponentProps } from "react";
 import { Button } from "@/components/ui/button";
 import { timeZone } from "@/lib/days";
@@ -19,15 +19,16 @@ interface LobbyProps {
   canSearch: boolean;
 }
 
-/** The student facing an empty place, with the button that finds someone for it. */
+/** The student facing an empty place, with the button that finds someone for it. On phones, only the student. */
 export function Lobby({ me, subject, isSearching, onSearching, canSearch }: LobbyProps) {
   if (isSearching) return <Searching me={me} subject={subject} onStop={() => onSearching(false)} />;
   return (
     <FaceOff
+      isAlone
       me={<Fighter player={me} isMe />}
-      opponent={<EmptyFighter label="Opponent" />}
+      opponent={<EmptyFighter label="Opponent" wordsOnPhones />}
       action={
-        <Button aria-label="Find an opponent" disabled={!canSearch} className={round} onClick={() => onSearching(true)}>
+        <Button aria-label="Find an opponent" disabled={!canSearch} className={findButton} onClick={() => onSearching(true)}>
           <Swords aria-hidden className="size-5 sm:size-6" />
           Find
         </Button>
@@ -36,20 +37,23 @@ export function Lobby({ me, subject, isSearching, onSearching, canSearch }: Lobb
   );
 }
 
-const round = "size-15 flex-col gap-0.5 rounded-full p-0 text-xs font-semibold sm:size-20 sm:text-sm";
+/** As wide as the card above it on phones, and round between the two cards elsewhere. */
+const findButton = "h-12 w-full rounded-xl text-base font-semibold sm:size-20 sm:flex-col sm:gap-0.5 sm:rounded-full sm:p-0 sm:text-sm";
 
 function Searching({ me, subject, onStop }: { me: LobbyProps["me"]; subject: BattleSubject; onStop: () => void }) {
   const { seconds, time, isOffline, stop, isStopping } = useSearch({ subject, friend: false, timeZone: timeZone() }, onStop);
   return (
     <>
       <FaceOff
+        isAlone
         me={<Fighter player={me} isMe />}
-        opponent={<EmptyFighter label="Searching…" note={time} isSearching />}
+        opponent={<EmptyFighter label="Searching…" note={time} isSearching wordsOnPhones />}
         action={
-          <span className="relative">
-            <span aria-hidden className="absolute -inset-1.5 animate-spin rounded-full border-3 border-muted border-t-foreground" />
-            <Button autoFocus variant="outline" aria-label="Cancel the search" disabled={isStopping} className={cn(round, "relative")} onClick={stop}>
-              <X aria-hidden className="size-5 sm:size-6" />
+          <span className="relative max-sm:w-full">
+            <span aria-hidden className="absolute -inset-1.5 animate-spin max-sm:hidden rounded-full border-3 border-muted border-t-foreground" />
+            <Button autoFocus variant="outline" aria-label="Cancel the search" disabled={isStopping} className={cn(findButton, "relative")} onClick={stop}>
+              <LoaderCircle aria-hidden className="size-5 animate-spin sm:hidden" />
+              <X aria-hidden className="size-6 max-sm:hidden" />
               Cancel
             </Button>
           </span>
