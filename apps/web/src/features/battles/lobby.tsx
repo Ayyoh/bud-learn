@@ -25,8 +25,8 @@ export function Lobby({ me, subject, isSearching, onSearching, canSearch }: Lobb
   return (
     <FaceOff
       isAlone
-      me={<Fighter player={me} isMe />}
-      opponent={<EmptyFighter label="Opponent" wordsOnPhones />}
+      me={<Fighter player={me} isMe className={roomy} />}
+      opponent={<EmptyFighter label="Opponent" wordsOnPhones className={roomy} />}
       action={
         <Button aria-label="Find an opponent" disabled={!canSearch} className={findButton} onClick={() => onSearching(true)}>
           <Swords aria-hidden className="size-5 sm:size-6" />
@@ -37,6 +37,9 @@ export function Lobby({ me, subject, isSearching, onSearching, canSearch }: Lobb
   );
 }
 
+/** Taller where the cards get wide, so banners keep their shape. */
+const roomy = "wide:h-72";
+
 /** As wide as the card above it on phones, and round between the two cards elsewhere. */
 const findButton = "h-12 w-full rounded-xl text-base font-semibold sm:size-20 sm:flex-col sm:gap-0.5 sm:rounded-full sm:p-0 sm:text-sm";
 
@@ -46,8 +49,8 @@ function Searching({ me, subject, onStop }: { me: LobbyProps["me"]; subject: Bat
     <>
       <FaceOff
         isAlone
-        me={<Fighter player={me} isMe />}
-        opponent={<EmptyFighter label="Searching…" note={time} isSearching wordsOnPhones />}
+        me={<Fighter player={me} isMe className={roomy} />}
+        opponent={<EmptyFighter label="Searching…" note={time} isSearching wordsOnPhones className={roomy} />}
         action={
           <span className="relative max-sm:w-full">
             <span aria-hidden className="absolute -inset-1.5 animate-spin max-sm:hidden rounded-full border-3 border-muted border-t-foreground" />

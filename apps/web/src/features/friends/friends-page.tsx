@@ -24,7 +24,7 @@ export function FriendsPage({ shared, ranking, profile }: FriendsPageProps) {
   const [opened, setOpened] = useState<string | null>(null);
   const { data: friends, isError, refetch } = useQuery(liveFriendsQuery);
   return (
-    <>
+    <div data-wide>
       <h1 className="text-2xl font-semibold tracking-tight">
         Friends
         <PageBud holding="bubble" />
@@ -38,7 +38,7 @@ export function FriendsPage({ shared, ranking, profile }: FriendsPageProps) {
         <Loading label="Loading friends…" />
       )}
       {profile(opened, () => setOpened(null))}
-    </>
+    </div>
   );
 }
 
@@ -54,12 +54,19 @@ function Lists({ friends: { username, friends, received, sent, blocked }, shared
     <>
       <OwnUsername username={username} />
       <PeopleSearch onOpen={onOpen}>
-        <People title="Friend requests" people={received} relation="received" onOpen={onOpen} />
-        {shared}
-        <FriendList friends={friends} onOpen={onOpen} />
-        {ranking}
-        <People title="Waiting for an answer" people={sent} relation="sent" onOpen={onOpen} />
-        <People title="Blocked" people={blocked} relation="blocked" onOpen={onOpen} />
+        {/* The friends take the whole width while there is nothing to put beside them. */}
+        <div className="items-start gap-x-8 wide:grid wide:has-[>:last-child:not(:empty)]:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+          <div>
+            <People title="Friend requests" people={received} relation="received" onOpen={onOpen} />
+            {shared}
+            <FriendList friends={friends} onOpen={onOpen} />
+          </div>
+          <div>
+            {ranking}
+            <People title="Waiting for an answer" people={sent} relation="sent" onOpen={onOpen} />
+            <People title="Blocked" people={blocked} relation="blocked" onOpen={onOpen} />
+          </div>
+        </div>
       </PeopleSearch>
     </>
   );

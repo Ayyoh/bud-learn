@@ -42,7 +42,7 @@ export function FriendList({ friends, onOpen }: { friends: Friend[]; onOpen: (us
         )}
       </div>
       {shown.length > 0 ? (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="divide-y rounded-xl border bg-card min-[110rem]:grid min-[110rem]:grid-cols-2 min-[110rem]:gap-3 min-[110rem]:divide-y-0 min-[110rem]:border-0 min-[110rem]:bg-transparent min-[110rem]:*:rounded-xl min-[110rem]:*:border min-[110rem]:*:bg-card">
           {shown.map((person) => (
             <PersonRow key={person.username} person={person} online={person.online} onOpen={() => onOpen(person.username)}>
               <RelationActions person={person} relation="friends" />

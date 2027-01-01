@@ -23,7 +23,7 @@ function Home() {
   const { data: calendar } = useQuery(calendarQuery(today, today));
   const due = decks.reduce((total, { dueCount }) => total + dueCount, 0);
   return (
-    <>
+    <div data-wide>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">Hi, {user?.name}</h1>
@@ -47,34 +47,41 @@ function Home() {
         </div>
         <BudGreeting />
       </div>
-      <TodayRewards />
-      {calendar && calendar.tasks.length > 0 && (
-        <section className="mt-12">
-          <div className="mb-3 flex items-baseline justify-between gap-3">
-            <h2 className="font-medium">Today's plan</h2>
-            <Link to="/planner" className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
-              See the calendar
-            </Link>
-          </div>
-          <TaskList tasks={calendar.tasks} schedules={calendar.schedules} />
-        </section>
-      )}
-      <section className="mt-12">
-        <h2 className="mb-3 font-medium">Pick up where you left off</h2>
-        {conversations ? (
-          conversations.length > 0 ? (
-            <div className="rounded-xl border p-2">
-              <ConversationLinks conversations={conversations.slice(0, RECENT_COUNT)} />
-            </div>
-          ) : (
-            <EmptyNote>Your chats with the tutor will appear here.</EmptyNote>
-          )
-        ) : isError ? (
-          <LoadError message="Couldn't load your chats." onRetry={() => void refetch()} />
-        ) : (
-          <Loading label="Loading chats…" />
-        )}
-      </section>
-    </>
+      {/* Side by side when there is room: today's rewards, then what to do next. */}
+      <div className="items-start gap-x-8 wide:grid wide:grid-cols-2">
+        <div>
+          <TodayRewards />
+        </div>
+        <div className="wide:*:first:mt-8">
+          {calendar && calendar.tasks.length > 0 && (
+            <section className="mt-12">
+              <div className="mb-3 flex items-baseline justify-between gap-3">
+                <h2 className="font-medium">Today's plan</h2>
+                <Link to="/planner" className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+                  See the calendar
+                </Link>
+              </div>
+              <TaskList tasks={calendar.tasks} schedules={calendar.schedules} />
+            </section>
+          )}
+          <section className="mt-12">
+            <h2 className="mb-3 font-medium">Pick up where you left off</h2>
+            {conversations ? (
+              conversations.length > 0 ? (
+                <div className="rounded-xl border p-2">
+                  <ConversationLinks conversations={conversations.slice(0, RECENT_COUNT)} />
+                </div>
+              ) : (
+                <EmptyNote>Your chats with the tutor will appear here.</EmptyNote>
+              )
+            ) : isError ? (
+              <LoadError message="Couldn't load your chats." onRetry={() => void refetch()} />
+            ) : (
+              <Loading label="Loading chats…" />
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
   );
 }

@@ -26,7 +26,7 @@ const ACHIEVEMENTS_SHOWN = 10;
 export function RewardsPage() {
   const { data: rewards, isError, refetch } = useQuery(rewardsQuery);
   return (
-    <>
+    <div data-wide>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">
           Rewards
@@ -47,31 +47,34 @@ export function RewardsPage() {
       ) : (
         <Loading label="Loading rewards…" />
       )}
-    </>
+    </div>
   );
 }
 
 function Overview({ rewards }: { rewards: Rewards }) {
   const unlocked = rewards.achievements.filter(({ unlockedAt }) => unlockedAt).length;
   return (
-    <>
-      <section aria-label="Streak and level" className="mt-8 grid gap-3 sm:grid-cols-2">
-        <StreakCard rewards={rewards} />
-        <LevelCard rewards={rewards} />
-      </section>
-      <div className="mt-3">
-        <StatTiles
-          label="Totals"
-          tiles={[
-            ["XP today", rewards.todayXp],
-            ["XP in all", rewards.xp.toLocaleString()],
-            ["Longest streak", plural(rewards.streak.best, "day")],
-            ["Achievements", `${unlocked} of ${achievements.length}`],
-          ]}
-        />
+    // The achievements stand beside everything else. The last row takes up what they leave over.
+    <div className="gap-x-8 wide:grid wide:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] wide:grid-rows-[auto_auto_1fr]">
+      <div>
+        <section aria-label="Streak and level" className="mt-8 grid gap-3 sm:grid-cols-2">
+          <StreakCard rewards={rewards} />
+          <LevelCard rewards={rewards} />
+        </section>
+        <div className="mt-3">
+          <StatTiles
+            label="Totals"
+            tiles={[
+              ["XP today", rewards.todayXp],
+              ["XP in all", rewards.xp.toLocaleString()],
+              ["Longest streak", plural(rewards.streak.best, "day")],
+              ["Achievements", `${unlocked} of ${achievements.length}`],
+            ]}
+          />
+        </div>
       </div>
 
-      <section className="mt-12">
+      <section className="mt-12 wide:col-start-1 wide:mt-10">
         <h2 className="font-medium">Today's quests</h2>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
           New ones every day. Finish all three for {COINS.allQuests} extra coins.
@@ -79,7 +82,7 @@ function Overview({ rewards }: { rewards: Rewards }) {
         <QuestList quests={rewards.quests} />
       </section>
 
-      <section className="mt-12">
+      <section className="mt-12 wide:col-start-2 wide:row-span-3 wide:row-start-1 wide:mt-8">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-medium">Achievements</h2>
           <Button asChild variant="ghost" size="sm" className="text-muted-foreground">
@@ -93,7 +96,7 @@ function Overview({ rewards }: { rewards: Rewards }) {
         <AchievementList states={rewards.achievements} limit={ACHIEVEMENTS_SHOWN} />
       </section>
 
-      <section className="mt-12">
+      <section className="mt-12 wide:col-start-1 wide:mt-10">
         <h2 className="mb-3 font-medium">How to earn</h2>
         <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground marker:text-foreground">
           <li>
@@ -107,6 +110,6 @@ function Overview({ rewards }: { rewards: Rewards }) {
           <li>Each question and card counts once a day, and a day can bring up to {DAILY_XP_LIMIT} XP</li>
         </ul>
       </section>
-    </>
+    </div>
   );
 }

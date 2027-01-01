@@ -13,7 +13,7 @@ import { rewardsQuery } from "./queries";
 export function AchievementsPage({ share }: { share: (key: AchievementKey) => ReactNode }) {
   const { data: rewards, isError, refetch } = useQuery(rewardsQuery);
   return (
-    <>
+    <div data-wide>
       <Button asChild variant="ghost" size="sm" className="mb-4 -ml-3 text-muted-foreground">
         <Link to="/rewards">
           <ArrowLeft aria-hidden />
@@ -29,12 +29,12 @@ export function AchievementsPage({ share }: { share: (key: AchievementKey) => Re
         Each one brings {COINS.achievement} coins.
       </p>
       {rewards ? (
-        <AchievementList states={rewards.achievements} share={share} />
+        <AchievementList states={rewards.achievements} share={share} className="xl:grid-cols-3 wide:grid-cols-4" />
       ) : isError ? (
         <LoadError message="Couldn't load your achievements." onRetry={() => void refetch()} />
       ) : (
         <Loading label="Loading achievements…" />
       )}
-    </>
+    </div>
   );
 }
