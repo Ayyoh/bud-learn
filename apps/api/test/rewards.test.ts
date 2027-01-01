@@ -1,8 +1,8 @@
-import { addDays, COINS, DAILY_XP_LIMIT, levelOf, quizDetailSchema, REWARDED_TASKS_A_DAY, rewardsSchema } from "@budlearn/contracts";
+import { addDays, COINS, DAILY_XP_LIMIT, POWER_UP_PRICES, type PowerUp, levelOf, quizDetailSchema, REWARDED_TASKS_A_DAY, rewardsSchema } from "@budlearn/contracts";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { dayIn } from "../src/core/days.ts";
-import { flashcard, studyDay, studyTask, user } from "../src/infra/db/schema.ts";
+import { boost, flashcard, studyDay, studyTask, user, wallet } from "../src/infra/db/schema.ts";
 import { createNotificationsFeature } from "../src/modules/notifications/index.ts";
 import { createPeopleFeature } from "../src/modules/people/index.ts";
 import { questsFor } from "../src/modules/rewards/quests.ts";
@@ -194,4 +194,61 @@ it("works out streaks, levels and quests", () => {
   expect(questsFor("a", "2026-03-01")).toEqual(questsFor("a", "2026-03-01"));
   const month = Array.from({ length: 30 }, (_, index) => JSON.stringify(questsFor("a", addDays("2026-03-01", index))));
   expect(new Set(month).size).toBeGreaterThan(5);
+});
+
+it("doubles XP for an hour, up to the daily limit, and quest coins for the day", async () => {
+  await signUp(ana);
+  const userId = await idOf(ana);
+  await db.insert(wallet).values({ userId, coins: 1000 });
+  // Noon, so that an hour later is the same day.
+  const noon = new Date(`${today()}T12:00:00+08:00`);
+  const later = (minutes: number) => new Date(noon.getTime() + minutes * 60_000);
+  const buy = (powerUp: PowerUp, now: Date, id: string = crypto.randomUUID()) => service.buyPowerUp(userId, { id, powerUp, timeZone }, now);
+  const state = (now: Date) => service.peek(userId, timeZone, now);
+  const count = () => db.$count(boost, eq(boost.userId, userId));
+
+  const id = crypto.randomUUID();
+  await buy("xp_boost", noon, id);
+  await buy("xp_boost", noon, id);
+  expect(await count()).toBe(1);
+  expect(await state(noon)).toMatchObject({ coins: 1000 - POWER_UP_PRICES.xp_boost, boosts: { xpUntil: later(60).toISOString(), quests: false } });
+  await expect(buy("xp_boost", later(1))).rejects.toThrow("on already");
+  await award(userId, rightAnswers(2), later(59));
+  expect((await state(noon)).todayXp).toBe(40);
+  await award(userId, rightAnswers(2), later(60));
+  const after = await state(later(60));
+  expect(after).toMatchObject({ todayXp: 60, boosts: { xpUntil: null } });
+
+  await buy("quest_boost", later(61));
+  await expect(buy("quest_boost", later(62))).rejects.toThrow("on already");
+  expect((await state(later(61))).boosts.quests).toBe(true);
+  expect((await state(later(60 * 24))).boosts.quests).toBe(false);
+
+  await buy("xp_boost", later(63));
+  await award(userId, rightAnswers(40), later(64));
+  expect((await state(later(64))).todayXp).toBe(DAILY_XP_LIMIT);
+  await expect(buy("xp_boost", later(200))).rejects.toThrow("all the XP");
+});
+
+it("pays twice for quests while they are boosted, and doesn't sell that once they are done", async () => {
+  const coinsFor = async (email: string, boosted: boolean) => {
+    await signUp(email);
+    const userId = await idOf(email);
+    await db.insert(wallet).values({ userId, coins: 100 });
+    const quests = questsFor(userId, today());
+    // All but the last step of every quest, so that only quests pay.
+    const [first] = quests;
+    if (!first) throw new Error("No quests");
+    await db.insert(studyDay).values({ userId, date: today(), xp: 60, quizzes: 1, goodQuizzes: 1, cards: 15, tasks: 1, rightAnswers: 10, [first.metric]: first.target - 1 });
+    if (boosted) await service.buyPowerUp(userId, { id: crypto.randomUUID(), powerUp: "quest_boost", timeZone });
+    const before = (await service.peek(userId, timeZone)).coins;
+    const counts = first.metric === "xp" ? null : first.metric;
+    await award(userId, [{ kind: "answer", id: crypto.randomUUID(), xp: 0, counts }]);
+    const { coins, achievements } = await service.peek(userId, timeZone);
+    await expect(service.buyPowerUp(userId, { id: crypto.randomUUID(), powerUp: "quest_boost", timeZone })).rejects.toThrow(boosted ? "on already" : "finished today's quests");
+    return coins - before - achievements.filter(({ unlockedAt }) => unlockedAt).length * COINS.achievement;
+  };
+  const normal = COINS.quest + COINS.allQuests;
+  expect(await coinsFor(ana, false)).toBe(normal);
+  expect(await coinsFor(ben, true)).toBe(normal * 2);
 });

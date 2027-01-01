@@ -90,10 +90,11 @@ interface EmptyFighterProps {
   compact?: boolean;
   /** Phones get only the words, and those only during a search. */
   wordsOnPhones?: boolean;
+  className?: string;
 }
 
 /** Where the opponent will be. */
-export function EmptyFighter({ label, note, isSearching = false, compact = false, wordsOnPhones = false }: EmptyFighterProps) {
+export function EmptyFighter({ label, note, isSearching = false, compact = false, wordsOnPhones = false, className }: EmptyFighterProps) {
   return (
     <div
       className={cn(
@@ -101,6 +102,7 @@ export function EmptyFighter({ label, note, isSearching = false, compact = false
         "border-dashed",
         compact ? "self-stretch" : tall,
         wordsOnPhones && (isSearching ? "max-sm:h-auto max-sm:border-0 max-sm:bg-transparent" : "max-sm:hidden"),
+        className,
       )}
     >
       <div className={cn("flex flex-1 items-center justify-center bg-muted/50", wordsOnPhones && "max-sm:hidden")}>

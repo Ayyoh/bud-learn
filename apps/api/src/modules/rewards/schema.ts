@@ -55,6 +55,21 @@ export const streakFreeze = pgTable(
   (table) => [index("streak_freeze_user_idx").on(table.userId)],
 );
 
+/** Makes what is earned worth more for a while. */
+export const boost = pgTable(
+  "boost",
+  {
+    id: uuid("id").primaryKey(),
+    userId: ownerId(),
+    kind: text("kind", { enum: ["xp_boost", "quest_boost"] }).notNull(),
+    /** The day it was bought, where the student was. */
+    date: date("date", { mode: "string" }).notNull(),
+    /** Null when it lasts for the rest of that day. */
+    endsAt: timestamp("ends_at", { withTimezone: true }),
+  },
+  (table) => [index("boost_user_idx").on(table.userId)],
+);
+
 export const unlockedAchievement = pgTable(
   "unlocked_achievement",
   {

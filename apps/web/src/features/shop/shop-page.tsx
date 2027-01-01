@@ -1,11 +1,9 @@
 import {
   type BannerKey,
   type BorderKey,
-  FREEZE_PRICE,
   type ItemKey,
   levelOf,
   type Look,
-  MAX_FREEZES,
   OWN_BANNER,
   type OutfitKey,
   type Rewards,
@@ -14,7 +12,7 @@ import {
   type Wardrobe,
 } from "@budlearn/contracts";
 import { useMutation, useQuery, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { Coins, Snowflake } from "lucide-react";
+import { Coins } from "lucide-react";
 import type { ReactNode } from "react";
 import { LoadError, Loading } from "@/components/query-state";
 import { Button } from "@/components/ui/button";
@@ -23,8 +21,8 @@ import { Avatar, Banner, Bud, usePictures, wardrobeQuery } from "@/features/look
 import { PictureButton } from "@/features/pictures";
 import { rewardsQuery } from "@/features/rewards";
 import { api } from "@/lib/api";
-import { timeZone } from "@/lib/days";
 import { cn } from "@/lib/utils";
+import { PowerUps } from "./power-ups";
 import { PurchaseDialog } from "./purchase-dialog";
 
 const sections: { part: ShopItem["part"]; title: string; description: string }[] = [
@@ -50,7 +48,7 @@ export function ShopPage() {
   const wardrobe = useQuery(wardrobeQuery);
   const retry = () => void Promise.all([rewards.refetch(), wardrobe.refetch()]);
   return (
-    <>
+    <div data-wide>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold tracking-tight">Shop</h1>
         {rewards.data && (
@@ -68,7 +66,7 @@ export function ShopPage() {
       ) : (
         <Loading label="Loading the shop…" />
       )}
-    </>
+    </div>
   );
 }
 
@@ -79,7 +77,6 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
   const { level } = levelOf(rewards.xp);
   const show = (wardrobe: Wardrobe) => queryClient.setQueryData(wardrobeQuery.queryKey, wardrobe);
   const wear = useMutation({ mutationFn: api.saveLook, onSuccess: show });
-  const { freezes } = rewards.streak;
   const pictures = usePictures();
 
   function wearButton(itemName: string, item: Wearable) {
@@ -98,84 +95,74 @@ function Shelves({ rewards, wardrobe: { owned, look } }: { rewards: Rewards; war
   }
 
   return (
-    <>
-      <div className="mt-8 max-w-md">
-        <Preview name={name} level={level} look={look} />
-      </div>
-      <p role="status" className="mt-2 min-h-5 text-sm text-destructive">
-        {wear.isError && "Couldn't change your look. Try again."}
-      </p>
-
-      <section className="mt-6">
-        <h2 className="mb-3 font-medium">Streak freeze</h2>
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-freeze/12 text-freeze">
-            <Snowflake aria-hidden className="size-6" />
-          </span>
-          <div className="min-w-48 flex-1">
-            <p className="text-sm font-medium">
-              You have {freezes} of {MAX_FREEZES}
-            </p>
-            <p className="text-sm text-muted-foreground">Covers a day you miss, so your streak goes on. It's used automatically.</p>
-          </div>
-          {freezes < MAX_FREEZES ? (
-            <PurchaseDialog
-              name="Streak freeze"
-              description="Covers the next day you miss. It can't bring back a streak you already lost."
-              price={FREEZE_PRICE}
-              coins={rewards.coins}
-              buy={(id) => api.buyFreeze({ id, timeZone: timeZone() })}
-            />
-          ) : (
-            <span className="text-sm text-muted-foreground">Full</span>
-          )}
+    <div className="items-start gap-x-10 wide:grid wide:grid-cols-[26rem_minmax(0,1fr)]">
+      {/* Stays in view beside the shelves, so the student sees what they put on. */}
+      <div className="wide:sticky wide:top-0">
+        <div className="mt-8 max-w-md wide:max-w-none">
+          <Preview name={name} level={level} look={look} />
         </div>
-      </section>
+        <p role="status" className="mt-2 min-h-5 text-sm text-destructive">
+          {wear.isError && "Couldn't change your look. Try again."}
+        </p>
 
-      {sections.map(({ part, title, description }) => (
-        <section key={part} className="mt-12">
-          <h2 className="font-medium">{title}</h2>
-          <p className="mt-1 mb-3 text-sm text-muted-foreground">{description}</p>
-          <ul className={cn("grid gap-3", part === "banner" ? "sm:grid-cols-2 lg:grid-cols-3" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4")}>
-            {shopItems
-              .filter((item) => item.part === part)
-              .map((item) => {
-                const worn = wears(look, item);
-                return (
-                  <Card key={item.key} name={item.name} worn={worn} picture={<Picture item={item} name={name} level={level} />}>
-                    {owned.includes(item.key) ? (
-                      wearButton(item.name, item)
-                    ) : (
-                      <PurchaseDialog
-                        name={item.name}
-                        description="It's yours to keep."
-                        price={item.price}
-                        coins={rewards.coins}
-                        buy={async () => show(await api.buyItem(item.key))}
-                        preview={<Preview name={name} level={level} look={putOn(look, item)} />}
-                      />
-                    )}
-                  </Card>
-                );
-              })}
-            {part === "banner" && (
-              <Card
-                name="Your own picture"
-                worn={look.banner === OWN_BANNER && pictures.banner !== null}
-                picture={<Banner banner={OWN_BANNER} picture={pictures.banner} className="h-24" />}
-              >
-                <div className="flex gap-2 [&>button]:flex-1">
-                  <PictureButton kind="banner" variant="outline" size="sm">
-                    {pictures.banner ? "Change" : "Upload, free"}
-                  </PictureButton>
-                  {pictures.banner && wearButton("Your own picture", { part: "banner", key: OWN_BANNER })}
-                </div>
-              </Card>
-            )}
-          </ul>
+        <section className="mt-6">
+          <h2 className="mb-3 font-medium">Power-ups</h2>
+          <PowerUps rewards={rewards} />
         </section>
-      ))}
-    </>
+      </div>
+      <div>
+        {sections.map(({ part, title, description }) => (
+          <section key={part} className="mt-12 wide:first:mt-8">
+            <h2 className="font-medium">{title}</h2>
+            <p className="mt-1 mb-3 text-sm text-muted-foreground">{description}</p>
+            <ul
+              className={cn(
+                "grid gap-3",
+                part === "banner"
+                  ? "sm:grid-cols-2 lg:grid-cols-3 min-[110rem]:grid-cols-4"
+                  : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 min-[110rem]:grid-cols-7",
+              )}
+            >
+              {shopItems
+                .filter((item) => item.part === part)
+                .map((item) => {
+                  const worn = wears(look, item);
+                  return (
+                    <Card key={item.key} name={item.name} worn={worn} picture={<Picture item={item} name={name} level={level} />}>
+                      {owned.includes(item.key) ? (
+                        wearButton(item.name, item)
+                      ) : (
+                        <PurchaseDialog
+                          name={item.name}
+                          description="It's yours to keep."
+                          price={item.price}
+                          coins={rewards.coins}
+                          buy={async () => show(await api.buyItem(item.key))}
+                          preview={<Preview name={name} level={level} look={putOn(look, item)} />}
+                        />
+                      )}
+                    </Card>
+                  );
+                })}
+              {part === "banner" && (
+                <Card
+                  name="Your own picture"
+                  worn={look.banner === OWN_BANNER && pictures.banner !== null}
+                  picture={<Banner banner={OWN_BANNER} picture={pictures.banner} className="h-24" />}
+                >
+                  <div className="flex gap-2 [&>button]:flex-1">
+                    <PictureButton kind="banner" variant="outline" size="sm">
+                      {pictures.banner ? "Change" : "Upload, free"}
+                    </PictureButton>
+                    {pictures.banner && wearButton("Your own picture", { part: "banner", key: OWN_BANNER })}
+                  </div>
+                </Card>
+              )}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }
 

@@ -26,7 +26,7 @@ export function Notes({ day, notes }: { day: string; notes: Note[] }) {
       </div>
       {editing === "new" && <NoteForm key={day} day={day} onClose={close} />}
       {notes.length > 0 && (
-        <ul className="mt-3 grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+        <ul className="mt-3 grid gap-4 sm:grid-cols-2 md:grid-cols-3 wide:grid-cols-2">
           {notes.map((note) =>
             editing === note.id ? (
               <li key={note.id} className="sm:col-span-full">

@@ -1,10 +1,10 @@
-import { addDays, banners, DEFAULT_PRIVACY, FREEZE_PRICE, MAX_FREEZES, outfits, PLAIN_LOOK, profileCardSchema, rewardsSchema, wardrobeSchema } from "@budlearn/contracts";
+import { addDays, banners, DEFAULT_PRIVACY, MAX_FREEZES, outfits, PLAIN_LOOK, POWER_UP_PRICES, type PowerUp, profileCardSchema, rewardsSchema, wardrobeSchema } from "@budlearn/contracts";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, expect, it } from "vitest";
 import { dayIn } from "../src/core/days.ts";
 import { streakFreeze, studyDay, unlockedAchievement, user, wallet } from "../src/infra/db/schema.ts";
 import { measureSubjects } from "../src/modules/progress/mastery.ts";
-import { coverMissedDays, streakOf } from "../src/modules/rewards/streak.ts";
+import { coverMissedDays, lostStreakOf, streakOf } from "../src/modules/rewards/streak.ts";
 import { createTestApp } from "./harness.ts";
 import { type Student } from "./study.ts";
 
@@ -20,6 +20,8 @@ const getRewards = async (as: Student) => rewardsSchema.parse(await json(as("GET
 const getWardrobe = async (as: Student) => wardrobeSchema.parse(await json(as("GET", "/api/wardrobe")));
 const getCard = async (as: Student, viewer: string) =>
   profileCardSchema.parse(await json(as("GET", `/api/profile-card?as=${viewer}&timeZone=${timeZone}`)));
+const buyPowerUp = (as: Student, powerUp: PowerUp, id: string = crypto.randomUUID()) =>
+  as("POST", "/api/power-ups", { id, powerUp, timeZone });
 async function join(email: string, coins: number) {
   const as = await signUp(email);
   const [row] = await db.select({ id: user.id }).from(user).where(eq(user.email, email));
@@ -55,14 +57,14 @@ it("sells an item once, puts it on, and never lets coins go below zero", async (
 
 it("keeps a streak alive with a freeze, but doesn't bring back one that is lost", async () => {
   const { as, id } = await join(ana, 500);
-  const buyFreeze = (freezeId: string = crypto.randomUUID()) => as("POST", "/api/streak-freezes", { id: freezeId, timeZone });
+  const buyFreeze = (freezeId?: string) => buyPowerUp(as, "freeze", freezeId);
   const studied = (daysAgo: number) => ({ userId: id, date: addDays(today(), -daysAgo), xp: 20 });
   await db.insert(studyDay).values([studied(3), studied(2)]);
   expect((await getRewards(as)).streak).toMatchObject({ current: 0, best: 2, freezes: 0 });
   const first = crypto.randomUUID();
   for (let time = 0; time < 2; time += 1) expect((await buyFreeze(first)).status).toBe(201);
   const bought = await getRewards(as);
-  expect(bought.coins).toBe(500 - FREEZE_PRICE);
+  expect(bought.coins).toBe(500 - POWER_UP_PRICES.freeze);
   expect(bought.streak).toMatchObject({ current: 0, freezes: 1 });
 
   // As if it had been bought before the day was missed.
@@ -74,7 +76,28 @@ it("keeps a streak alive with a freeze, but doesn't bring back one that is lost"
 
   for (let count = 0; count < MAX_FREEZES; count += 1) expect((await buyFreeze()).status).toBe(201);
   expect((await buyFreeze()).status).toBe(409);
-  expect((await getRewards(as)).coins).toBe(500 - FREEZE_PRICE * 3);
+  expect((await getRewards(as)).coins).toBe(500 - POWER_UP_PRICES.freeze * 3);
+});
+
+it("repairs a streak lost in the last days, and nothing else", async () => {
+  const { as, id } = await join(ana, 600);
+  const studied = (daysAgo: number) => ({ userId: id, date: addDays(today(), -daysAgo), xp: 20 });
+  expect((await buyPowerUp(as, "repair")).status).toBe(409);
+  await db.insert(studyDay).values([studied(4), studied(3), studied(0)]);
+  expect((await getRewards(as)).streak).toMatchObject({ current: 1, lost: 2 });
+  const purchase = crypto.randomUUID();
+  for (let time = 0; time < 2; time += 1) expect((await buyPowerUp(as, "repair", purchase)).status).toBe(201);
+  const { streak } = await getRewards(as);
+  // The repaired days join the streak without counting themselves.
+  expect(streak).toMatchObject({ current: 3, best: 3, freezes: 0, lost: 0 });
+  expect(streak.week.filter(({ frozen }) => frozen)).toHaveLength(2);
+  expect((await buyPowerUp(as, "repair")).status).toBe(409);
+  expect((await db.select().from(wallet).where(eq(wallet.userId, id)))[0]?.coins).toBe(600 - POWER_UP_PRICES.repair + 25);
+
+  expect(lostStreakOf(["2026-03-01", "2026-03-02"], [], "2026-03-03")).toBeNull();
+  expect(lostStreakOf(["2026-03-01", "2026-03-02"], [], "2026-03-06")).toEqual({ days: 2, missed: ["2026-03-03", "2026-03-04", "2026-03-05"] });
+  expect(lostStreakOf(["2026-03-01", "2026-03-02"], [], "2026-03-07")).toBeNull();
+  expect(lostStreakOf(["2026-03-02"], [], "2026-03-04")).toBeNull();
 });
 
 it("works out which freezes to use", () => {

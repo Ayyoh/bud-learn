@@ -75,7 +75,7 @@ export function Calendar({ month, today, data, selected, onSelect, range, onRang
                     if (!isDragClick(event)) onSelect(day);
                   }}
                   className={cn(
-                    "relative flex h-20 flex-col overflow-hidden border-border p-1 text-left outline-none not-nth-[7n]:border-r focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset sm:h-26 sm:p-1.5",
+                    "relative flex h-20 flex-col overflow-hidden border-border p-1 text-left outline-none not-nth-[7n]:border-r focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset sm:h-26 sm:p-1.5 wide:h-[clamp(6.5rem,12dvh,9rem)]",
                     !range && "hover:bg-accent/50",
                     [0, 6].includes(weekdayOf(day)) && "bg-muted/30",
                     !range && day === selected && "bg-accent",

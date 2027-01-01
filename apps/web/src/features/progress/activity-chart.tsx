@@ -50,7 +50,7 @@ export function ActivityChart({ days }: { days: Day[] }) {
         onKeyDown={handleKeyDown}
         onBlur={() => setPicked(null)}
         onPointerLeave={() => setPicked(null)}
-        className="mt-4 flex h-32 rounded-sm border-b outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="mt-4 flex h-32 rounded-sm wide:h-52 border-b outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {days.map((entry, index) => (
           <div

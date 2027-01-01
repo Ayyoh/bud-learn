@@ -18,7 +18,7 @@ const levelNames = { weak: "Needs work", fair: "Getting there", strong: "Strong"
 export function ProgressPage() {
   const { data: progress, isError, refetch } = useQuery(progressQuery);
   return (
-    <>
+    <div data-wide>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">
@@ -38,7 +38,7 @@ export function ProgressPage() {
       ) : (
         <Loading label="Loading progress…" />
       )}
-    </>
+    </div>
   );
 }
 
@@ -47,7 +47,8 @@ function Dashboard({ progress }: { progress: Progress }) {
   const sum = (key: "answers" | "reviews") => days.reduce((total, day) => total + day[key], 0);
   const studied = days.filter(({ answers, reviews, messages }) => answers + reviews + messages > 0).length;
   return (
-    <>
+    // The topics stand beside everything else. The last row takes up what a long list of them leaves over.
+    <div className="gap-x-8 wide:grid wide:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] wide:grid-rows-[auto_auto_1fr]">
       <section className="mt-10">
         <h2 className="mb-3 font-medium">Last {days.length} days</h2>
         <StatTiles
@@ -64,13 +65,13 @@ function Dashboard({ progress }: { progress: Progress }) {
         </div>
       </section>
 
-      <section className="mt-12">
+      <section className="mt-12 wide:col-start-2 wide:row-span-3 wide:row-start-1 wide:mt-10">
         <h2 className="font-medium">Topic mastery</h2>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
           Your latest answer to each question, plus the cards you remember, which count half as much.
         </p>
         {topics.length > 0 ? (
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="@container divide-y rounded-xl border bg-card">
             {topics.map((row) => (
               <TopicRow key={row.topic.id} row={row} />
             ))}
@@ -81,7 +82,7 @@ function Dashboard({ progress }: { progress: Progress }) {
       </section>
 
       {misunderstood.length > 0 && (
-        <section className="mt-12">
+        <section className="mt-12 wide:col-start-1 wide:mt-8">
           <h2 className="font-medium">Often misunderstood</h2>
           <p className="mt-1 mb-3 text-sm text-muted-foreground">Missed more than once, and not answered right since.</p>
           <ul className="divide-y rounded-xl border bg-card">
@@ -105,7 +106,7 @@ function Dashboard({ progress }: { progress: Progress }) {
       )}
 
       {missedCards.length > 0 && (
-        <section className="mt-12">
+        <section className="mt-12 wide:col-start-1 wide:mt-8">
           <h2 className="mb-3 font-medium">Cards you keep missing</h2>
           <ul className="divide-y rounded-xl border bg-card">
             {missedCards.map(({ id, deckId, front, missedCount, reviewCount }) => (
@@ -126,7 +127,7 @@ function Dashboard({ progress }: { progress: Progress }) {
           </ul>
         </section>
       )}
-    </>
+    </div>
   );
 }
 
@@ -136,7 +137,7 @@ function TopicRow({ row: { topic, score, answered, cardsReviewed, concepts } }: 
     cardsReviewed > 0 && plural(cardsReviewed, "card"),
   ].filter(Boolean);
   return (
-    <li className="grid items-center gap-x-6 gap-y-3 px-4 py-3 sm:grid-cols-[1fr_12rem_auto]">
+    <li className="grid items-center gap-x-6 gap-y-3 px-4 py-3 @xl:grid-cols-[1fr_12rem_auto]">
       <span className="min-w-0">
         <span className="block text-sm font-medium wrap-anywhere">{topic.name}</span>
         <span className="block text-xs text-muted-foreground wrap-anywhere">

@@ -144,6 +144,9 @@ Website:
   and gray palette.
 - A streak freeze is used by itself, the next time the student visits after a missed day. It covers all the days missed
   or none of them, and never a day before it was bought.
+- Besides the freeze, the shop sells a streak repair, double XP for an hour and double quest coins for a day. Their prices
+  are `POWER_UP_PRICES` in `packages/contracts/src/shop.ts`. `rewards.buyPowerUp` refuses one that would do nothing. Double
+  XP still stops at the daily limit, which keeps the weekly ranking fair.
 
 ## Bud, the shop and profiles
 

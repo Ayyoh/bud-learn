@@ -14,7 +14,7 @@ import { AddForm } from "./add-form";
 import { subjectColors } from "./colors";
 import { subjectsQuery } from "./queries";
 
-const card = "min-h-32 rounded-2xl border bg-card shadow-sm";
+const card = "min-h-32 wide:min-h-44 rounded-2xl border bg-card shadow-sm";
 const interactive = "outline-none transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50";
 
 export function SubjectsPage() {
@@ -22,7 +22,7 @@ export function SubjectsPage() {
   const order = useListOrder("subjects", subjectsQuery.queryKey);
   const colors = subjectColors(subjects ?? []);
   return (
-    <>
+    <div data-wide>
       <h1 className="text-2xl font-semibold tracking-tight">
         Subjects
         <PageBud holding="book" />
@@ -34,7 +34,7 @@ export function SubjectsPage() {
             label="Your subjects"
             items={subjects}
             nameOf={({ name }) => name}
-            className="grid grid-cols-1 gap-4 *:*:rounded-2xl min-[26rem]:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-1 gap-4 *:*:rounded-2xl min-[26rem]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 wide:gap-5 min-[110rem]:grid-cols-5"
             liftedClassName=""
             before={
               <li>
@@ -51,15 +51,15 @@ export function SubjectsPage() {
       ) : (
         <Loading label="Loading subjects…" />
       )}
-    </>
+    </div>
   );
 }
 
 function SubjectCard({ subject: { id, name, topics }, color }: { subject: Subject; color: string | undefined }) {
   return (
     <Link to="/subjects/$id" params={{ id }} className={cn("flex h-full flex-col overflow-hidden", card, interactive)}>
-      <span aria-hidden className={cn("h-13 shrink-0", color)} />
-      <span className="px-4 py-3.5">
+      <span aria-hidden className={cn("h-13 shrink-0 wide:h-22", color)} />
+      <span className="px-4 py-3.5 wide:px-5 wide:py-4">
         <span className="line-clamp-2 font-semibold wrap-anywhere">{name}</span>
         <span className="block text-sm text-muted-foreground">
           {topics.length} {topics.length === 1 ? "topic" : "topics"}
