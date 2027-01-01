@@ -5,20 +5,33 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/server.ts",
+    "dev:worker": "tsx watch --env-file=../../.env src/worker.ts",
     "start": "tsx src/server.ts",
+    "start:worker": "tsx src/worker.ts",
     "typecheck": "tsc -p .",
     "test": "vitest run",
+    "moderator": "tsx --env-file=../../.env src/modules/reports/add-moderator.ts",
+    "vercel:build": "node scripts/vercel-build.mjs",
     "db:generate": "drizzle-kit generate",
+    "db:studio": "drizzle-kit studio --host 127.0.0.1 --port 4983",
     "db:migrate": "tsx --env-file=../../.env src/infra/db/migrate.ts"
   },
   "dependencies": {
+    "@ai-sdk/groq": "^4.0.101",
     "@budlearn/contracts": "workspace:*",
     "@hono/node-server": "^2.1.13",
+    "@huggingface/transformers": "^4.3.2",
+    "@vercel/functions": "^4.0.10",
+    "ai": "^7.1.18",
+    "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.31",
     "drizzle-orm": "^0.45.4",
     "hono": "^5.0.5",
+    "mammoth": "^1.13.1",
     "pg": "^8.23.1",
+    "sharp": "^0.35.6",
     "tsx": "^4.23.16",
+    "unpdf": "^3.1.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

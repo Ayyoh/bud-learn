@@ -9,3 +9,6 @@ coverage/
 .tanstack/
 .claude/settings.local.json
 .DS_Store
+
+# Embedding model downloaded by the worker
+.models/

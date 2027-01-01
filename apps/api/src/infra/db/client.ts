@@ -8,6 +8,7 @@ export function createDatabase(connectionString: string) {
   pool.on("error", (error) => console.error("Idle database connection failed:", error.message));
 
   return {
+    pool,
     db: drizzle(pool, { schema }),
     async isReachable(): Promise<boolean> {
       try {
@@ -22,3 +23,4 @@ export function createDatabase(connectionString: string) {
 }
 
 export type Database = ReturnType<typeof createDatabase>["db"];
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];

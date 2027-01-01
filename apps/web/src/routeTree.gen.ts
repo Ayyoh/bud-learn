@@ -12,9 +12,36 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as GuestRouteImport } from './routes/_guest'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppAchievementsRouteImport } from './routes/_app/achievements'
+import { Route as AppChatsRouteImport } from './routes/_app/chats'
+import { Route as AppFriendSuggestionsRouteImport } from './routes/_app/friend-suggestions'
+import { Route as AppFriendsRouteImport } from './routes/_app/friends'
+import { Route as AppPlannerRouteImport } from './routes/_app/planner'
+import { Route as AppProfileRouteImport } from './routes/_app/profile'
+import { Route as AppProgressRouteImport } from './routes/_app/progress'
+import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppRewardsRouteImport } from './routes/_app/rewards'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppShopRouteImport } from './routes/_app/shop'
+import { Route as AppTutorRouteImport } from './routes/_app/tutor'
 import { Route as GuestSignInRouteImport } from './routes/_guest/sign-in'
 import { Route as GuestSignUpRouteImport } from './routes/_guest/sign-up'
+import { Route as AppBattlesIndexRouteImport } from './routes/_app/battles.index'
+import { Route as AppBattlesIdRouteImport } from './routes/_app/battles.$id'
+import { Route as AppDocumentsIndexRouteImport } from './routes/_app/documents.index'
+import { Route as AppDocumentsIdRouteImport } from './routes/_app/documents.$id'
+import { Route as AppFlashcardsIndexRouteImport } from './routes/_app/flashcards.index'
+import { Route as AppFlashcardsIdRouteImport } from './routes/_app/flashcards.$id'
+import { Route as AppFlashcardsReviewRouteImport } from './routes/_app/flashcards.review'
+import { Route as AppMessagesIndexRouteImport } from './routes/_app/messages.index'
+import { Route as AppMessagesUsernameRouteImport } from './routes/_app/messages.$username'
+import { Route as AppPeopleUsernameRouteImport } from './routes/_app/people.$username'
+import { Route as AppQuizzesIndexRouteImport } from './routes/_app/quizzes.index'
+import { Route as AppQuizzesIdRouteImport } from './routes/_app/quizzes.$id'
+import { Route as AppSubjectsIndexRouteImport } from './routes/_app/subjects.index'
+import { Route as AppSubjectsIdRouteImport } from './routes/_app/subjects.$id'
+import { Route as AppMessagesGroupIdRouteImport } from './routes/_app/messages.group.$id'
+import { Route as AppQuizzesResultsIdRouteImport } from './routes/_app/quizzes.results.$id'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -29,9 +56,64 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppAchievementsRoute = AppAchievementsRouteImport.update({
+  id: '/achievements',
+  path: '/achievements',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppChatsRoute = AppChatsRouteImport.update({
+  id: '/chats',
+  path: '/chats',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFriendSuggestionsRoute = AppFriendSuggestionsRouteImport.update({
+  id: '/friend-suggestions',
+  path: '/friend-suggestions',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFriendsRoute = AppFriendsRouteImport.update({
+  id: '/friends',
+  path: '/friends',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPlannerRoute = AppPlannerRouteImport.update({
+  id: '/planner',
+  path: '/planner',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProfileRoute = AppProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProgressRoute = AppProgressRouteImport.update({
+  id: '/progress',
+  path: '/progress',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsRoute = AppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppRewardsRoute = AppRewardsRouteImport.update({
+  id: '/rewards',
+  path: '/rewards',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppShopRoute = AppShopRouteImport.update({
+  id: '/shop',
+  path: '/shop',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTutorRoute = AppTutorRouteImport.update({
+  id: '/tutor',
+  path: '/tutor',
   getParentRoute: () => AppRoute,
 } as any)
 const GuestSignInRoute = GuestSignInRouteImport.update({
@@ -44,41 +126,291 @@ const GuestSignUpRoute = GuestSignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => GuestRoute,
 } as any)
+const AppBattlesIndexRoute = AppBattlesIndexRouteImport.update({
+  id: '/battles/',
+  path: '/battles/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppBattlesIdRoute = AppBattlesIdRouteImport.update({
+  id: '/battles/$id',
+  path: '/battles/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDocumentsIndexRoute = AppDocumentsIndexRouteImport.update({
+  id: '/documents/',
+  path: '/documents/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDocumentsIdRoute = AppDocumentsIdRouteImport.update({
+  id: '/documents/$id',
+  path: '/documents/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFlashcardsIndexRoute = AppFlashcardsIndexRouteImport.update({
+  id: '/flashcards/',
+  path: '/flashcards/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFlashcardsIdRoute = AppFlashcardsIdRouteImport.update({
+  id: '/flashcards/$id',
+  path: '/flashcards/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFlashcardsReviewRoute = AppFlashcardsReviewRouteImport.update({
+  id: '/flashcards/review',
+  path: '/flashcards/review',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMessagesIndexRoute = AppMessagesIndexRouteImport.update({
+  id: '/messages/',
+  path: '/messages/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMessagesUsernameRoute = AppMessagesUsernameRouteImport.update({
+  id: '/messages/$username',
+  path: '/messages/$username',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeopleUsernameRoute = AppPeopleUsernameRouteImport.update({
+  id: '/people/$username',
+  path: '/people/$username',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizzesIndexRoute = AppQuizzesIndexRouteImport.update({
+  id: '/quizzes/',
+  path: '/quizzes/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizzesIdRoute = AppQuizzesIdRouteImport.update({
+  id: '/quizzes/$id',
+  path: '/quizzes/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSubjectsIndexRoute = AppSubjectsIndexRouteImport.update({
+  id: '/subjects/',
+  path: '/subjects/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSubjectsIdRoute = AppSubjectsIdRouteImport.update({
+  id: '/subjects/$id',
+  path: '/subjects/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMessagesGroupIdRoute = AppMessagesGroupIdRouteImport.update({
+  id: '/messages/group/$id',
+  path: '/messages/group/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizzesResultsIdRoute = AppQuizzesResultsIdRouteImport.update({
+  id: '/quizzes/results/$id',
+  path: '/quizzes/results/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/achievements': typeof AppAchievementsRoute
+  '/chats': typeof AppChatsRoute
+  '/friend-suggestions': typeof AppFriendSuggestionsRoute
+  '/friends': typeof AppFriendsRoute
+  '/planner': typeof AppPlannerRoute
+  '/profile': typeof AppProfileRoute
+  '/progress': typeof AppProgressRoute
+  '/reports': typeof AppReportsRoute
+  '/rewards': typeof AppRewardsRoute
   '/settings': typeof AppSettingsRoute
+  '/shop': typeof AppShopRoute
+  '/tutor': typeof AppTutorRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/battles/$id': typeof AppBattlesIdRoute
+  '/documents/$id': typeof AppDocumentsIdRoute
+  '/flashcards/$id': typeof AppFlashcardsIdRoute
+  '/flashcards/review': typeof AppFlashcardsReviewRoute
+  '/messages/$username': typeof AppMessagesUsernameRoute
+  '/people/$username': typeof AppPeopleUsernameRoute
+  '/quizzes/$id': typeof AppQuizzesIdRoute
+  '/subjects/$id': typeof AppSubjectsIdRoute
+  '/battles/': typeof AppBattlesIndexRoute
+  '/documents/': typeof AppDocumentsIndexRoute
+  '/flashcards/': typeof AppFlashcardsIndexRoute
+  '/messages/': typeof AppMessagesIndexRoute
+  '/quizzes/': typeof AppQuizzesIndexRoute
+  '/subjects/': typeof AppSubjectsIndexRoute
+  '/messages/group/$id': typeof AppMessagesGroupIdRoute
+  '/quizzes/results/$id': typeof AppQuizzesResultsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
+  '/achievements': typeof AppAchievementsRoute
+  '/chats': typeof AppChatsRoute
+  '/friend-suggestions': typeof AppFriendSuggestionsRoute
+  '/friends': typeof AppFriendsRoute
+  '/planner': typeof AppPlannerRoute
+  '/profile': typeof AppProfileRoute
+  '/progress': typeof AppProgressRoute
+  '/reports': typeof AppReportsRoute
+  '/rewards': typeof AppRewardsRoute
   '/settings': typeof AppSettingsRoute
+  '/shop': typeof AppShopRoute
+  '/tutor': typeof AppTutorRoute
   '/sign-in': typeof GuestSignInRoute
   '/sign-up': typeof GuestSignUpRoute
+  '/battles/$id': typeof AppBattlesIdRoute
+  '/documents/$id': typeof AppDocumentsIdRoute
+  '/flashcards/$id': typeof AppFlashcardsIdRoute
+  '/flashcards/review': typeof AppFlashcardsReviewRoute
+  '/messages/$username': typeof AppMessagesUsernameRoute
+  '/people/$username': typeof AppPeopleUsernameRoute
+  '/quizzes/$id': typeof AppQuizzesIdRoute
+  '/subjects/$id': typeof AppSubjectsIdRoute
+  '/battles': typeof AppBattlesIndexRoute
+  '/documents': typeof AppDocumentsIndexRoute
+  '/flashcards': typeof AppFlashcardsIndexRoute
+  '/messages': typeof AppMessagesIndexRoute
+  '/quizzes': typeof AppQuizzesIndexRoute
+  '/subjects': typeof AppSubjectsIndexRoute
+  '/messages/group/$id': typeof AppMessagesGroupIdRoute
+  '/quizzes/results/$id': typeof AppQuizzesResultsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/_guest': typeof GuestRouteWithChildren
+  '/_app/achievements': typeof AppAchievementsRoute
+  '/_app/chats': typeof AppChatsRoute
+  '/_app/friend-suggestions': typeof AppFriendSuggestionsRoute
+  '/_app/friends': typeof AppFriendsRoute
+  '/_app/planner': typeof AppPlannerRoute
+  '/_app/profile': typeof AppProfileRoute
+  '/_app/progress': typeof AppProgressRoute
+  '/_app/reports': typeof AppReportsRoute
+  '/_app/rewards': typeof AppRewardsRoute
   '/_app/settings': typeof AppSettingsRoute
+  '/_app/shop': typeof AppShopRoute
+  '/_app/tutor': typeof AppTutorRoute
   '/_guest/sign-in': typeof GuestSignInRoute
   '/_guest/sign-up': typeof GuestSignUpRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/battles/$id': typeof AppBattlesIdRoute
+  '/_app/documents/$id': typeof AppDocumentsIdRoute
+  '/_app/flashcards/$id': typeof AppFlashcardsIdRoute
+  '/_app/flashcards/review': typeof AppFlashcardsReviewRoute
+  '/_app/messages/$username': typeof AppMessagesUsernameRoute
+  '/_app/people/$username': typeof AppPeopleUsernameRoute
+  '/_app/quizzes/$id': typeof AppQuizzesIdRoute
+  '/_app/subjects/$id': typeof AppSubjectsIdRoute
+  '/_app/battles/': typeof AppBattlesIndexRoute
+  '/_app/documents/': typeof AppDocumentsIndexRoute
+  '/_app/flashcards/': typeof AppFlashcardsIndexRoute
+  '/_app/messages/': typeof AppMessagesIndexRoute
+  '/_app/quizzes/': typeof AppQuizzesIndexRoute
+  '/_app/subjects/': typeof AppSubjectsIndexRoute
+  '/_app/messages/group/$id': typeof AppMessagesGroupIdRoute
+  '/_app/quizzes/results/$id': typeof AppQuizzesResultsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/settings' | '/sign-in' | '/sign-up'
+  fullPaths:
+    | '/'
+    | '/achievements'
+    | '/chats'
+    | '/friend-suggestions'
+    | '/friends'
+    | '/planner'
+    | '/profile'
+    | '/progress'
+    | '/reports'
+    | '/rewards'
+    | '/settings'
+    | '/shop'
+    | '/tutor'
+    | '/sign-in'
+    | '/sign-up'
+    | '/battles/$id'
+    | '/documents/$id'
+    | '/flashcards/$id'
+    | '/flashcards/review'
+    | '/messages/$username'
+    | '/people/$username'
+    | '/quizzes/$id'
+    | '/subjects/$id'
+    | '/battles/'
+    | '/documents/'
+    | '/flashcards/'
+    | '/messages/'
+    | '/quizzes/'
+    | '/subjects/'
+    | '/messages/group/$id'
+    | '/quizzes/results/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/settings' | '/sign-in' | '/sign-up'
+  to:
+    | '/'
+    | '/achievements'
+    | '/chats'
+    | '/friend-suggestions'
+    | '/friends'
+    | '/planner'
+    | '/profile'
+    | '/progress'
+    | '/reports'
+    | '/rewards'
+    | '/settings'
+    | '/shop'
+    | '/tutor'
+    | '/sign-in'
+    | '/sign-up'
+    | '/battles/$id'
+    | '/documents/$id'
+    | '/flashcards/$id'
+    | '/flashcards/review'
+    | '/messages/$username'
+    | '/people/$username'
+    | '/quizzes/$id'
+    | '/subjects/$id'
+    | '/battles'
+    | '/documents'
+    | '/flashcards'
+    | '/messages'
+    | '/quizzes'
+    | '/subjects'
+    | '/messages/group/$id'
+    | '/quizzes/results/$id'
   id:
     | '__root__'
     | '/_app'
     | '/_guest'
+    | '/_app/achievements'
+    | '/_app/chats'
+    | '/_app/friend-suggestions'
+    | '/_app/friends'
+    | '/_app/planner'
+    | '/_app/profile'
+    | '/_app/progress'
+    | '/_app/reports'
+    | '/_app/rewards'
     | '/_app/settings'
+    | '/_app/shop'
+    | '/_app/tutor'
     | '/_guest/sign-in'
     | '/_guest/sign-up'
     | '/_app/'
+    | '/_app/battles/$id'
+    | '/_app/documents/$id'
+    | '/_app/flashcards/$id'
+    | '/_app/flashcards/review'
+    | '/_app/messages/$username'
+    | '/_app/people/$username'
+    | '/_app/quizzes/$id'
+    | '/_app/subjects/$id'
+    | '/_app/battles/'
+    | '/_app/documents/'
+    | '/_app/flashcards/'
+    | '/_app/messages/'
+    | '/_app/quizzes/'
+    | '/_app/subjects/'
+    | '/_app/messages/group/$id'
+    | '/_app/quizzes/results/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -109,11 +441,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/achievements': {
+      id: '/_app/achievements'
+      path: '/achievements'
+      fullPath: '/achievements'
+      preLoaderRoute: typeof AppAchievementsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/chats': {
+      id: '/_app/chats'
+      path: '/chats'
+      fullPath: '/chats'
+      preLoaderRoute: typeof AppChatsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/friend-suggestions': {
+      id: '/_app/friend-suggestions'
+      path: '/friend-suggestions'
+      fullPath: '/friend-suggestions'
+      preLoaderRoute: typeof AppFriendSuggestionsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/friends': {
+      id: '/_app/friends'
+      path: '/friends'
+      fullPath: '/friends'
+      preLoaderRoute: typeof AppFriendsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/planner': {
+      id: '/_app/planner'
+      path: '/planner'
+      fullPath: '/planner'
+      preLoaderRoute: typeof AppPlannerRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/profile': {
+      id: '/_app/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof AppProfileRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/progress': {
+      id: '/_app/progress'
+      path: '/progress'
+      fullPath: '/progress'
+      preLoaderRoute: typeof AppProgressRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports': {
+      id: '/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/rewards': {
+      id: '/_app/rewards'
+      path: '/rewards'
+      fullPath: '/rewards'
+      preLoaderRoute: typeof AppRewardsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/settings': {
       id: '/_app/settings'
       path: '/settings'
       fullPath: '/settings'
       preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/shop': {
+      id: '/_app/shop'
+      path: '/shop'
+      fullPath: '/shop'
+      preLoaderRoute: typeof AppShopRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tutor': {
+      id: '/_app/tutor'
+      path: '/tutor'
+      fullPath: '/tutor'
+      preLoaderRoute: typeof AppTutorRouteImport
       parentRoute: typeof AppRoute
     }
     '/_guest/sign-in': {
@@ -130,17 +539,183 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GuestSignUpRouteImport
       parentRoute: typeof GuestRoute
     }
+    '/_app/battles/': {
+      id: '/_app/battles/'
+      path: '/battles'
+      fullPath: '/battles/'
+      preLoaderRoute: typeof AppBattlesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/battles/$id': {
+      id: '/_app/battles/$id'
+      path: '/battles/$id'
+      fullPath: '/battles/$id'
+      preLoaderRoute: typeof AppBattlesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/documents/': {
+      id: '/_app/documents/'
+      path: '/documents'
+      fullPath: '/documents/'
+      preLoaderRoute: typeof AppDocumentsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/documents/$id': {
+      id: '/_app/documents/$id'
+      path: '/documents/$id'
+      fullPath: '/documents/$id'
+      preLoaderRoute: typeof AppDocumentsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flashcards/': {
+      id: '/_app/flashcards/'
+      path: '/flashcards'
+      fullPath: '/flashcards/'
+      preLoaderRoute: typeof AppFlashcardsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flashcards/$id': {
+      id: '/_app/flashcards/$id'
+      path: '/flashcards/$id'
+      fullPath: '/flashcards/$id'
+      preLoaderRoute: typeof AppFlashcardsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/flashcards/review': {
+      id: '/_app/flashcards/review'
+      path: '/flashcards/review'
+      fullPath: '/flashcards/review'
+      preLoaderRoute: typeof AppFlashcardsReviewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/messages/': {
+      id: '/_app/messages/'
+      path: '/messages'
+      fullPath: '/messages/'
+      preLoaderRoute: typeof AppMessagesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/messages/$username': {
+      id: '/_app/messages/$username'
+      path: '/messages/$username'
+      fullPath: '/messages/$username'
+      preLoaderRoute: typeof AppMessagesUsernameRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/people/$username': {
+      id: '/_app/people/$username'
+      path: '/people/$username'
+      fullPath: '/people/$username'
+      preLoaderRoute: typeof AppPeopleUsernameRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quizzes/': {
+      id: '/_app/quizzes/'
+      path: '/quizzes'
+      fullPath: '/quizzes/'
+      preLoaderRoute: typeof AppQuizzesIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quizzes/$id': {
+      id: '/_app/quizzes/$id'
+      path: '/quizzes/$id'
+      fullPath: '/quizzes/$id'
+      preLoaderRoute: typeof AppQuizzesIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subjects/': {
+      id: '/_app/subjects/'
+      path: '/subjects'
+      fullPath: '/subjects/'
+      preLoaderRoute: typeof AppSubjectsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/subjects/$id': {
+      id: '/_app/subjects/$id'
+      path: '/subjects/$id'
+      fullPath: '/subjects/$id'
+      preLoaderRoute: typeof AppSubjectsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/messages/group/$id': {
+      id: '/_app/messages/group/$id'
+      path: '/messages/group/$id'
+      fullPath: '/messages/group/$id'
+      preLoaderRoute: typeof AppMessagesGroupIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quizzes/results/$id': {
+      id: '/_app/quizzes/results/$id'
+      path: '/quizzes/results/$id'
+      fullPath: '/quizzes/results/$id'
+      preLoaderRoute: typeof AppQuizzesResultsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
+  AppAchievementsRoute: typeof AppAchievementsRoute
+  AppChatsRoute: typeof AppChatsRoute
+  AppFriendSuggestionsRoute: typeof AppFriendSuggestionsRoute
+  AppFriendsRoute: typeof AppFriendsRoute
+  AppPlannerRoute: typeof AppPlannerRoute
+  AppProfileRoute: typeof AppProfileRoute
+  AppProgressRoute: typeof AppProgressRoute
+  AppReportsRoute: typeof AppReportsRoute
+  AppRewardsRoute: typeof AppRewardsRoute
   AppSettingsRoute: typeof AppSettingsRoute
+  AppShopRoute: typeof AppShopRoute
+  AppTutorRoute: typeof AppTutorRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppBattlesIdRoute: typeof AppBattlesIdRoute
+  AppDocumentsIdRoute: typeof AppDocumentsIdRoute
+  AppFlashcardsIdRoute: typeof AppFlashcardsIdRoute
+  AppFlashcardsReviewRoute: typeof AppFlashcardsReviewRoute
+  AppMessagesUsernameRoute: typeof AppMessagesUsernameRoute
+  AppPeopleUsernameRoute: typeof AppPeopleUsernameRoute
+  AppQuizzesIdRoute: typeof AppQuizzesIdRoute
+  AppSubjectsIdRoute: typeof AppSubjectsIdRoute
+  AppBattlesIndexRoute: typeof AppBattlesIndexRoute
+  AppDocumentsIndexRoute: typeof AppDocumentsIndexRoute
+  AppFlashcardsIndexRoute: typeof AppFlashcardsIndexRoute
+  AppMessagesIndexRoute: typeof AppMessagesIndexRoute
+  AppQuizzesIndexRoute: typeof AppQuizzesIndexRoute
+  AppSubjectsIndexRoute: typeof AppSubjectsIndexRoute
+  AppMessagesGroupIdRoute: typeof AppMessagesGroupIdRoute
+  AppQuizzesResultsIdRoute: typeof AppQuizzesResultsIdRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAchievementsRoute: AppAchievementsRoute,
+  AppChatsRoute: AppChatsRoute,
+  AppFriendSuggestionsRoute: AppFriendSuggestionsRoute,
+  AppFriendsRoute: AppFriendsRoute,
+  AppPlannerRoute: AppPlannerRoute,
+  AppProfileRoute: AppProfileRoute,
+  AppProgressRoute: AppProgressRoute,
+  AppReportsRoute: AppReportsRoute,
+  AppRewardsRoute: AppRewardsRoute,
   AppSettingsRoute: AppSettingsRoute,
+  AppShopRoute: AppShopRoute,
+  AppTutorRoute: AppTutorRoute,
   AppIndexRoute: AppIndexRoute,
+  AppBattlesIdRoute: AppBattlesIdRoute,
+  AppDocumentsIdRoute: AppDocumentsIdRoute,
+  AppFlashcardsIdRoute: AppFlashcardsIdRoute,
+  AppFlashcardsReviewRoute: AppFlashcardsReviewRoute,
+  AppMessagesUsernameRoute: AppMessagesUsernameRoute,
+  AppPeopleUsernameRoute: AppPeopleUsernameRoute,
+  AppQuizzesIdRoute: AppQuizzesIdRoute,
+  AppSubjectsIdRoute: AppSubjectsIdRoute,
+  AppBattlesIndexRoute: AppBattlesIndexRoute,
+  AppDocumentsIndexRoute: AppDocumentsIndexRoute,
+  AppFlashcardsIndexRoute: AppFlashcardsIndexRoute,
+  AppMessagesIndexRoute: AppMessagesIndexRoute,
+  AppQuizzesIndexRoute: AppQuizzesIndexRoute,
+  AppSubjectsIndexRoute: AppSubjectsIndexRoute,
+  AppMessagesGroupIdRoute: AppMessagesGroupIdRoute,
+  AppQuizzesResultsIdRoute: AppQuizzesResultsIdRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

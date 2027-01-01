@@ -1,0 +1,1 @@
+ALTER TABLE "battle" DROP COLUMN "ends_at";

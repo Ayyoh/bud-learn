@@ -1,52 +1,62 @@
-import { apiErrorSchema, currentUserSchema, type ApiErrorCode, type CurrentUser } from "@budlearn/contracts";
-import type { z } from "zod";
+import { auth } from "./features/auth.ts";
+import { battles } from "./features/battles.ts";
+import { changes } from "./features/changes.ts";
+import { documents } from "./features/documents.ts";
+import { drawings } from "./features/drawings.ts";
+import { flashcards } from "./features/flashcards.ts";
+import { friends } from "./features/friends.ts";
+import { groups } from "./features/groups.ts";
+import { messages } from "./features/messages.ts";
+import { notes } from "./features/notes.ts";
+import { notifications } from "./features/notifications.ts";
+import { ordering } from "./features/ordering.ts";
+import { planner } from "./features/planner.ts";
+import { profile } from "./features/profile.ts";
+import { progress } from "./features/progress.ts";
+import { quizzes } from "./features/quizzes.ts";
+import { reports } from "./features/reports.ts";
+import { rewards } from "./features/rewards.ts";
+import { pictures } from "./features/pictures.ts";
+import { sharing } from "./features/sharing.ts";
+import { shop } from "./features/shop.ts";
+import { showcase } from "./features/showcase.ts";
+import { statistics } from "./features/statistics.ts";
+import { subjects } from "./features/subjects.ts";
+import { tutor } from "./features/tutor.ts";
+import { type ApiClientOptions, createHttp } from "./http.ts";
 
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code: ApiErrorCode | "unknown";
+export { type ApiClientOptions, ApiError } from "./http.ts";
+export type { ChatSpan } from "./features/messages.ts";
 
-  constructor(status: number, code: ApiErrorCode | "unknown", message: string) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-    this.code = code;
-  }
-}
-
-export interface ApiClientOptions {
-  /** Origin of the API. Empty for a browser app served from the same origin. */
-  baseUrl?: string;
-  fetch?: typeof globalThis.fetch;
-}
-
-export function createApiClient({ baseUrl = "", fetch = globalThis.fetch.bind(globalThis) }: ApiClientOptions = {}) {
-  async function get<T>(path: string, schema: z.ZodType<T>, signal?: AbortSignal): Promise<T> {
-    const response = await fetch(`${baseUrl}${path}`, {
-      credentials: "include",
-      headers: { Accept: "application/json" },
-      signal: signal ?? null,
-    });
-    const body: unknown = await response.json().catch(() => null);
-
-    if (!response.ok) {
-      const parsed = apiErrorSchema.safeParse(body);
-      throw parsed.success
-        ? new ApiError(response.status, parsed.data.error.code, parsed.data.error.message)
-        : new ApiError(response.status, "unknown", "The server couldn't complete the request.");
-    }
-    return schema.parse(body);
-  }
-
+/** Every call to the API. Each file in `features` matches a module on the server. */
+export function createApiClient(options?: ApiClientOptions) {
+  const http = createHttp(options);
   return {
-    /** The signed-in student, or null when nobody is signed in. */
-    async getCurrentUser(signal?: AbortSignal): Promise<CurrentUser | null> {
-      try {
-        return await get("/api/me", currentUserSchema, signal);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) return null;
-        throw error;
-      }
-    },
+    ...auth(http),
+    ...changes(http),
+    ...profile(http),
+    ...rewards(http),
+    ...pictures(http),
+    ...shop(http),
+    ...friends(http),
+    ...notifications(http),
+    ...groups(http),
+    ...messages(http),
+    ...reports(http),
+    ...sharing(http),
+    ...battles(http),
+    ...showcase(http),
+    ...statistics(http),
+    ...progress(http),
+    ...planner(http),
+    ...notes(http),
+    ...subjects(http),
+    ...ordering(http),
+    ...documents(http),
+    ...quizzes(http),
+    ...flashcards(http),
+    ...drawings(http),
+    ...tutor(http),
   };
 }
 

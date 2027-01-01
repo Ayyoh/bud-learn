@@ -1,9 +1,11 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createFileRoute, Navigate, Outlet, redirect } from "@tanstack/react-router";
-import { AppShell } from "@/components/app-shell";
-import { currentUserQuery } from "@/features/auth/current-user";
+import { AppShell } from "@/app/app-shell";
+import { currentUserQuery } from "@/features/auth";
+import { validateWindowSearch } from "@/lib/windows";
 
 export const Route = createFileRoute("/_app")({
+  validateSearch: validateWindowSearch,
   beforeLoad: async ({ context, location }) => {
     const user = await context.queryClient.ensureQueryData(currentUserQuery);
     if (!user) throw redirect({ to: "/sign-in", search: { redirect: location.href } });

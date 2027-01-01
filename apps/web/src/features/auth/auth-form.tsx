@@ -4,7 +4,9 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { FormField } from "@/components/form-field";
 import { Button } from "@/components/ui/button";
-import { fieldErrors } from "@/lib/field-errors";
+import { Bud } from "@/features/look";
+import { fieldErrors } from "@/lib/forms";
+import { startOver } from "./accounts";
 import { authClient } from "./auth-client";
 import { currentUserQuery } from "./current-user";
 
@@ -32,9 +34,11 @@ const copy = {
 interface AuthFormProps {
   mode: keyof typeof copy;
   redirectTo?: string | undefined;
+  /** Another account may already be signed in, and stays so. */
+  adding?: boolean | undefined;
 }
 
-export function AuthForm({ mode, redirectTo }: AuthFormProps) {
+export function AuthForm({ mode, redirectTo, adding }: AuthFormProps) {
   const text = copy[mode];
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -78,6 +82,7 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
         );
         return;
       }
+      if (adding) return startOver(redirectTo ?? "/");
       await queryClient.fetchQuery({ ...currentUserQuery, staleTime: 0 });
       router.history.push(redirectTo ?? "/");
     } catch {
@@ -89,11 +94,14 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
 
   return (
     <div className="w-full max-w-sm">
-      <h1 className="text-2xl font-semibold tracking-tight">{text.title}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{text.description}</p>
+      <Bud level={1} mood="happy" className="mb-3 h-20" />
+      <h1 className="text-2xl font-semibold tracking-tight">{adding ? "Add an account" : text.title}</h1>
+      <p className="mt-2 text-sm text-muted-foreground">{adding ? "Your current account stays signed in, so you can switch between them." : text.description}</p>
 
       <form noValidate onSubmit={handleSubmit} className="mt-8 space-y-5">
-        {mode === "sign-up" && <FormField label="Name" name="name" autoComplete="name" error={errors.name} />}
+        {mode === "sign-up" && (
+          <FormField label="Name" name="name" autoComplete="name" hint="Other students can see this." error={errors.name} />
+        )}
         <FormField label="Email" name="email" type="email" autoComplete="email" error={errors.email} />
         <FormField
           label="Password"
@@ -117,12 +125,17 @@ export function AuthForm({ mode, redirectTo }: AuthFormProps) {
         {text.switchText}{" "}
         <Link
           to={text.switchTo}
-          search={{ redirect: redirectTo }}
+          search={{ redirect: redirectTo, add: adding || undefined }}
           className="font-medium text-foreground underline underline-offset-4"
         >
           {text.switchLink}
         </Link>
       </p>
+      {adding && (
+        <Button asChild variant="ghost" size="sm" className="mt-4 -ml-3 text-muted-foreground">
+          <Link to="/">Cancel</Link>
+        </Button>
+      )}
     </div>
   );
 }

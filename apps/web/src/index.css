@@ -25,6 +25,12 @@
   --border: oklch(0.922 0 0);
   --input: oklch(0.87 0 0);
   --ring: oklch(0.6 0 0);
+  /* Only for rewards, so they stand out from everything else. */
+  --xp: oklch(0.54 0.21 292);
+  --streak: oklch(0.63 0.2 42);
+  --coin: oklch(0.64 0.14 75);
+  --online: oklch(0.63 0.17 149);
+  --freeze: oklch(0.6 0.13 235);
 }
 
 .dark {
@@ -47,6 +53,11 @@
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 20%);
   --ring: oklch(0.6 0 0);
+  --xp: oklch(0.72 0.16 292);
+  --streak: oklch(0.74 0.17 50);
+  --coin: oklch(0.82 0.15 85);
+  --online: oklch(0.75 0.18 149);
+  --freeze: oklch(0.77 0.12 230);
 }
 
 @theme inline {
@@ -73,6 +84,11 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-xp: var(--xp);
+  --color-streak: var(--streak);
+  --color-coin: var(--coin);
+  --color-online: var(--online);
+  --color-freeze: var(--freeze);
 }
 
 @layer base {
@@ -90,5 +106,134 @@
   ::after {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+@layer components {
+  .markdown {
+    @apply leading-7 wrap-anywhere;
+
+    > * + * {
+      @apply mt-4;
+    }
+    h1,
+    h2,
+    h3,
+    h4 {
+      @apply mt-6 font-semibold;
+    }
+    ul {
+      @apply list-disc space-y-1 pl-6;
+    }
+    ol {
+      @apply list-decimal space-y-1 pl-6;
+    }
+    a {
+      @apply underline underline-offset-4;
+    }
+    blockquote {
+      @apply border-l-2 pl-4 text-muted-foreground;
+    }
+    code {
+      @apply rounded bg-muted px-1.5 py-0.5 font-mono text-sm;
+    }
+    pre {
+      @apply overflow-x-auto rounded-lg bg-muted p-4;
+    }
+    pre code {
+      @apply bg-transparent p-0;
+    }
+    th,
+    td {
+      @apply border px-3 py-1.5 text-left;
+    }
+    .katex-display {
+      @apply overflow-x-auto overflow-y-hidden py-1;
+    }
+  }
+}
+
+/* Fills a calendar day while it is held. The short wait keeps ordinary clicks from flashing. */
+@theme {
+  --animate-hold: hold 1.8s linear 0.2s both;
+  @keyframes hold {
+    from {
+      clip-path: inset(100% 0 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+
+/* Fills an item in a sortable list while it is held, until it lifts after 1 second. */
+@theme {
+  --animate-hold-across: hold-across 0.85s linear 0.15s both;
+  @keyframes hold-across {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+
+/* Marks an item in a sortable list as picked up. */
+@theme {
+  --animate-shake: shake 0.3s ease-in-out infinite;
+  @keyframes shake {
+    0%,
+    100% {
+      rotate: -0.6deg;
+    }
+    50% {
+      rotate: 0.6deg;
+    }
+  }
+}
+
+/* A piece of confetti flying out from behind a celebration. */
+@theme {
+  --animate-confetti: confetti 1.1s cubic-bezier(0.15, 0.7, 0.4, 1) both;
+  @keyframes confetti {
+    from {
+      transform: translate(-50%, -50%);
+      opacity: 1;
+    }
+    60% {
+      opacity: 1;
+    }
+    to {
+      transform: translate(var(--fly-x), var(--fly-y)) rotate(540deg);
+      opacity: 0;
+    }
+  }
+}
+
+/* Bud: breathing, blinking, and hopping when something is earned. */
+@theme {
+  --animate-breathe: breathe 3.6s ease-in-out infinite;
+  --animate-blink: blink 4.5s linear infinite;
+  --animate-hop: hop 0.55s ease-in-out infinite;
+  @keyframes breathe {
+    50% {
+      transform: scale(1.015, 0.975);
+    }
+  }
+  @keyframes blink {
+    0%,
+    95%,
+    100% {
+      transform: scaleY(1);
+    }
+    97.5% {
+      transform: scaleY(0.1);
+    }
+  }
+  @keyframes hop {
+    50% {
+      transform: translateY(-9px);
+    }
   }
 }

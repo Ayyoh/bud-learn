@@ -1,15 +1,17 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { Logo } from "@/components/logo";
-import { currentUserQuery } from "@/features/auth/current-user";
+import { currentUserQuery } from "@/features/auth";
 import { safeRedirectPath } from "@/lib/redirect";
 
 export const Route = createFileRoute("/_guest")({
-  validateSearch: (search: Record<string, unknown>): { redirect?: string | undefined } => ({
+  validateSearch: (search: Record<string, unknown>): { redirect?: string | undefined; add?: true | undefined } => ({
     redirect: safeRedirectPath(search.redirect),
+    /** Signs in to one more account while the current one stays signed in. */
+    add: search.add === true || undefined,
   }),
   beforeLoad: async ({ context, search }) => {
     const user = await context.queryClient.ensureQueryData(currentUserQuery);
-    if (user) throw redirect({ href: search.redirect ?? "/" });
+    if (user && !search.add) throw redirect({ href: search.redirect ?? "/" });
   },
   component: GuestLayout,
 });
