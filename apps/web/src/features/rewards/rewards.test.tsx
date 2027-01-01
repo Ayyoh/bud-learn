@@ -20,8 +20,10 @@ const rewards = (extra: Partial<Rewards> = {}, done = false): Rewards => ({
     current: done ? 3 : 2,
     best: 4,
     freezes: 0,
+    lost: 0,
     week: Array.from({ length: 7 }, (_, index) => ({ date: `2026-03-0${index + 1}`, done: index === 6 ? done : index > 3, frozen: false })),
   },
+  boosts: { xpUntil: null, quests: false },
   quests: [
     { metric: "quizzes", target: 1, progress: done ? 1 : 0 },
     { metric: "cards", target: 10, progress: 4 },
@@ -150,7 +152,7 @@ it("gives Bud a mood that fits how studying is going", () => {
   const week = (...last: ("done" | "frozen" | "missed")[]) =>
     last.map((day, index) => ({ date: `2026-03-0${index + 1}`, done: day === "done", frozen: day === "frozen" }));
   const state = (current: number, days: Rewards["streak"]["week"], extra: Partial<Rewards> = {}) =>
-    budState(rewards({ todayXp: 0, streak: { current, best: 4, week: days, freezes: 0 }, ...extra }));
+    budState(rewards({ todayXp: 0, streak: { current, best: 4, week: days, freezes: 0, lost: 0 }, ...extra }));
   expect(state(0, week("missed", "missed", "missed"), { xp: 0 }).mood).toBe("awake");
   expect(state(0, week("done", "missed", "missed", "missed")).mood).toBe("sleepy");
   // Having begun already, Bud is awake again.

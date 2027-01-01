@@ -1,5 +1,6 @@
 import {
   achievements,
+  BOOST,
   COINS,
   DAILY_XP_LIMIT,
   REWARDED_TASKS_A_DAY,
@@ -77,9 +78,9 @@ function Overview({ rewards }: { rewards: Rewards }) {
       <section className="mt-12 wide:col-start-1 wide:mt-10">
         <h2 className="font-medium">Today's quests</h2>
         <p className="mt-1 mb-3 text-sm text-muted-foreground">
-          New ones every day. Finish all three for {COINS.allQuests} extra coins.
+          New ones every day. Finish all three for {COINS.allQuests * (rewards.boosts.quests ? BOOST : 1)} extra coins.
         </p>
-        <QuestList quests={rewards.quests} />
+        <QuestList quests={rewards.quests} boosted={rewards.boosts.quests} />
       </section>
 
       <section className="mt-12 wide:col-start-2 wide:row-span-3 wide:row-start-1 wide:mt-8">

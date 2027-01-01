@@ -1,7 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { type AchievementKey, DAILY_GOAL_XP } from "@budlearn/contracts";
-import { and, asc, between, eq, gt, gte, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, between, eq, gt, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../../infra/db/client.ts";
-import { ownedItem, rewardClaim, streakFreeze, studyDay, unlockedAchievement, wallet } from "../../infra/db/schema.ts";
+import { boost, ownedItem, rewardClaim, streakFreeze, studyDay, unlockedAchievement, wallet } from "../../infra/db/schema.ts";
 
 type Counter = "quizzes" | "goodQuizzes" | "perfectQuizzes" | "rightAnswers" | "cards" | "tasks";
 export type Tally = Record<Counter | "xp", number>;
@@ -105,6 +106,35 @@ export function createRewardRepository(db: Database) {
 
     async useFreeze(tx: Transaction, id: string, usedOn: string): Promise<void> {
       await tx.update(streakFreeze).set({ usedOn }).where(eq(streakFreeze.id, id));
+    },
+
+    /** Covers days that were missed already. */
+    async repair(tx: Transaction, userId: string, id: string, days: string[]): Promise<void> {
+      const rows = days.map((day, index) => ({ id: index === 0 ? id : randomUUID(), userId, boughtOn: day, usedOn: day }));
+      await tx.insert(streakFreeze).values(rows);
+    },
+
+    /** Those that count at this moment. */
+    async boosts(userId: string, today: string, now: Date, from: Reader = db): Promise<{ xpUntil: Date | null; quests: boolean }> {
+      const rows = await from
+        .select({ kind: boost.kind, endsAt: boost.endsAt })
+        .from(boost)
+        .where(and(eq(boost.userId, userId), or(gt(boost.endsAt, now), and(isNull(boost.endsAt), eq(boost.date, today)))));
+      return {
+        xpUntil: rows.find(({ kind }) => kind === "xp_boost")?.endsAt ?? null,
+        quests: rows.some(({ kind }) => kind === "quest_boost"),
+      };
+    },
+
+    /** Whether this id was used to buy something. */
+    async isBought(tx: Transaction, userId: string, id: string): Promise<boolean> {
+      const freezes = await tx.select({ id: streakFreeze.id }).from(streakFreeze).where(and(eq(streakFreeze.id, id), eq(streakFreeze.userId, userId)));
+      const boosts = await tx.select({ id: boost.id }).from(boost).where(and(eq(boost.id, id), eq(boost.userId, userId)));
+      return freezes.length + boosts.length > 0;
+    },
+
+    async addBoost(tx: Transaction, values: typeof boost.$inferInsert): Promise<void> {
+      await tx.insert(boost).values(values);
     },
 
     async coins(userId: string, from: Reader = db): Promise<number> {

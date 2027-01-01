@@ -2,16 +2,19 @@ import {
   type Achievement,
   achievements,
   addDays,
-  type BuyFreeze,
+  BOOST,
+  type BuyPowerUp,
   COINS,
   DAILY_XP_LIMIT,
-  FREEZE_PRICE,
   levelOf,
   MAX_FREEZES,
+  POWER_UP_PRICES,
+  type PowerUp,
   REWARDED_TASKS_A_DAY,
   type Rewards,
   type ShopItem,
   shopItems,
+  XP_BOOST_MINUTES,
 } from "@budlearn/contracts";
 import { dayIn } from "../../core/days.ts";
 import { AppError } from "../../core/errors.ts";
@@ -20,7 +23,7 @@ import { lockStudent } from "../../infra/db/locks.ts";
 import type { NotificationService } from "../notifications/index.ts";
 import { questsFor } from "./quests.ts";
 import type { Earned, RewardRepository, Tally } from "./repository.ts";
-import { bestStreakOf, coverMissedDays, streakOf } from "./streak.ts";
+import { bestStreakOf, coverMissedDays, lostStreakOf, streakOf } from "./streak.ts";
 
 const WEEK = 7;
 
@@ -74,14 +77,15 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
   }
 
   /** Where a student stands, without changing anything. */
-  async function read(userId: string, today: string): Promise<Rewards> {
-    const [day, have, goalDays, held, coins, unlocked] = await Promise.all([
+  async function read(userId: string, today: string, now: Date): Promise<Rewards> {
+    const [day, have, goalDays, held, coins, unlocked, boosts] = await Promise.all([
       rewards.day(userId, today),
       reached(userId),
       rewards.goalDays(userId),
       rewards.freezes(userId),
       rewards.coins(userId),
       rewards.unlocked(userId),
+      rewards.boosts(userId, today, now),
     ]);
     // Freezes that will be used on the next visit already count.
     const covered = new Map(coverMissedDays(goalDays, held, today).map(({ id, usedOn }) => [id, usedOn]));
@@ -101,7 +105,9 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
           return { date, done: reachedDays.has(date), frozen: frozen.has(date) };
         }),
         freezes: freezes.filter(({ usedOn }) => usedOn === null).length,
+        lost: lostStreakOf(goalDays, frozenDays, today)?.days ?? 0,
       },
+      boosts: { xpUntil: boosts.xpUntil?.toISOString() ?? null, quests: boosts.quests },
       quests: questsFor(userId, today).map(({ metric, target }) => ({
         metric,
         target,
@@ -123,21 +129,50 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
     await rewards.takeCoins(tx, userId, price);
   }
 
+  type Prepare = (tx: Transaction, userId: string, id: string, today: string, now: Date) => Promise<() => Promise<void>>;
+  /** Checks that each power-up is of use now, and gives what hands it over once it is paid for. */
+  const prepare: Record<PowerUp, Prepare> = {
+    async freeze(tx, userId, id, today) {
+      const unused = (await rewards.freezes(userId, tx)).filter(({ usedOn }) => usedOn === null);
+      if (unused.length >= MAX_FREEZES) throw new AppError("conflict", `You can hold ${MAX_FREEZES} freezes at a time.`);
+      return () => rewards.addFreeze(tx, userId, id, today);
+    },
+    async repair(tx, userId, id, today) {
+      const lost = lostStreakOf(await rewards.goalDays(userId, tx), usedDays(await rewards.freezes(userId, tx)), today);
+      if (!lost) throw new AppError("conflict", "There is no streak to repair.");
+      return () => rewards.repair(tx, userId, id, lost.missed);
+    },
+    async xp_boost(tx, userId, id, today, now) {
+      if ((await rewards.boosts(userId, today, now, tx)).xpUntil) throw new AppError("conflict", "Double XP is on already.");
+      const { xp } = await rewards.day(userId, today, tx);
+      if (xp >= DAILY_XP_LIMIT) throw new AppError("conflict", "You've earned all the XP a day can bring. Try again tomorrow.");
+      const endsAt = new Date(now.getTime() + XP_BOOST_MINUTES * 60_000);
+      return () => rewards.addBoost(tx, { id, userId, kind: "xp_boost", date: today, endsAt });
+    },
+    async quest_boost(tx, userId, id, today, now) {
+      if ((await rewards.boosts(userId, today, now, tx)).quests) throw new AppError("conflict", "Double quest coins are on already.");
+      const day = await rewards.day(userId, today, tx);
+      if (questsFor(userId, today).every(({ metric, target }) => day[metric] >= target)) {
+        throw new AppError("conflict", "You've finished today's quests. Try again tomorrow.");
+      }
+      return () => rewards.addBoost(tx, { id, userId, kind: "quest_boost", date: today });
+    },
+  };
+
   return {
     spend,
     unlockReached,
 
-    async buyFreeze(userId: string, { id, timeZone }: BuyFreeze, now = new Date()): Promise<void> {
+    /** Pays for a power-up and puts it to use. Refuses those that would do nothing, so no coins are wasted. */
+    async buyPowerUp(userId: string, { id, powerUp, timeZone }: BuyPowerUp, now = new Date()): Promise<void> {
       const today = dayIn(timeZone)(now);
       await db.transaction(async (tx) => {
         await lockStudent(tx, userId, "rewards");
-        const freezes = await rewards.freezes(userId, tx);
-        if (freezes.some((freeze) => freeze.id === id)) return;
+        if (await rewards.isBought(tx, userId, id)) return;
         await useFreezes(tx, userId, today);
-        const unused = (await rewards.freezes(userId, tx)).filter(({ usedOn }) => usedOn === null);
-        if (unused.length >= MAX_FREEZES) throw new AppError("conflict", `You can hold ${MAX_FREEZES} freezes at a time.`);
-        await spend(tx, userId, FREEZE_PRICE);
-        await rewards.addFreeze(tx, userId, id, today);
+        const handOver = await prepare[powerUp](tx, userId, id, today, now);
+        await spend(tx, userId, POWER_UP_PRICES[powerUp]);
+        await handOver();
       });
     },
 
@@ -169,9 +204,10 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
       const fresh = allowed.length > 0 ? await rewards.claim(tx, userId, today, allowed) : [];
       if (fresh.length === 0) return;
 
+      const boosts = await rewards.boosts(userId, today, now, tx);
       const after = { ...before };
       for (const { xp, counts } of fresh) {
-        after.xp = Math.min(DAILY_XP_LIMIT, after.xp + xp);
+        after.xp = Math.min(DAILY_XP_LIMIT, after.xp + xp * (boosts.xpUntil ? BOOST : 1));
         if (counts) after[counts] += 1;
       }
       await rewards.saveDay(tx, userId, today, after);
@@ -182,10 +218,10 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
       const [questsBefore, questsDone] = [doneIn(before), doneIn(after)];
       const { level } = levelOf(totals.xp);
       const levelsGained = level - levelOf(totals.xp - (after.xp - before.xp)).level;
-      const coins =
-        levelsGained * COINS.levelUp +
+      const questCoins =
         (questsDone - questsBefore) * COINS.quest +
         (questsDone === quests.length && questsBefore < questsDone ? COINS.allQuests : 0);
+      const coins = levelsGained * COINS.levelUp + questCoins * (boosts.quests ? BOOST : 1);
       if (coins > 0) await rewards.addCoins(tx, userId, coins);
       if (levelsGained > 0) await notifications.reached(tx, userId, "level_up", String(level));
       await unlockReached(tx, userId);
@@ -199,11 +235,11 @@ export function createRewardService(db: Pick<Database, "transaction">, rewards: 
         // For achievements that are newer than what reached them.
         await unlockReached(tx, userId);
       });
-      return read(userId, today);
+      return read(userId, today, now);
     },
 
     /** For someone else's eyes. Another student's visit, maybe from another time zone, must not use up a freeze. */
-    peek: (userId: string, timeZone: string, now = new Date()) => read(userId, dayIn(timeZone)(now)),
+    peek: (userId: string, timeZone: string, now = new Date()) => read(userId, dayIn(timeZone)(now), now),
   };
 }
 
