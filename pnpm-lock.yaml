@@ -41,6 +41,9 @@ importers:
       '@huggingface/transformers':
         specifier: ^4.3.2
         version: 4.3.2(@types/node@22.20.8)
+      '@vercel/functions':
+        specifier: ^4.0.10
+        version: 4.0.10(ws@8.23.4)
       ai:
         specifier: ^7.1.18
         version: 7.1.18(zod@4.6.7)
@@ -2298,8 +2301,31 @@ packages:
   '@vercel/cli-config@0.6.1':
     resolution: {integrity: sha512-2hW9CjHi0Ry+94F6BKIqVJg3s5X9Pe80AOHns3lNHaM3R/GLh5xVsOi0sY2uo97Vd6F50OmKaYKYt12BdMF5Ww==}
 
+  '@vercel/cli-config@0.6.6':
+    resolution: {integrity: sha512-0EThHc5czDZUj0b4Bs4x3kKFjYwFVhn+F8Una27b34AZAkRnUiS46+d6/gfqjXQuUUoiLqXKitVEVtbHeNtubg==}
+
   '@vercel/cli-exec@2.0.2':
     resolution: {integrity: sha512-aHF6cO0yruJlX3qAQ3PvPMmOE089gIeWCMFmfqSXOpFPtBaHkh8Tdf2+k7dFDW8qzjWNpG9i7vFNrsYO2m8ywA==}
+    engines: {node: '>= 22'}
+
+  '@vercel/cli-exec@2.0.4':
+    resolution: {integrity: sha512-Fxduw9HQo3egHqXGwLKhHLFJDFpAyAqaCRVMo8X5iCqgeMvX6YUYVhXz9pelvGlnFi/izO0x8Bh8NyvBt3/qDw==}
+    engines: {node: '>= 22'}
+
+  '@vercel/functions@4.0.10':
+    resolution: {integrity: sha512-0KAVSXQTh1E0DtqMsiZg6Zq4q8GpRhtw/UJJvVbTIT2OuoFJ3tYWR0tKJh9EuZ4++uaJZOLHgr7o9iiGeJeznQ==}
+    engines: {node: '>= 22'}
+    peerDependencies:
+      '@aws-sdk/credential-provider-web-identity': '*'
+      ws: '>=8'
+    peerDependenciesMeta:
+      '@aws-sdk/credential-provider-web-identity':
+        optional: true
+      ws:
+        optional: true
+
+  '@vercel/oidc@6.0.10':
+    resolution: {integrity: sha512-WaxtP1mzQ02U7ltq3U/8HGZw7Aj4rfw/ecgLK5OD8oUv0qzqCYEs8aLWjSR75TO6vlFSQ92zGp4IB8KF3DsIBA==}
     engines: {node: '>= 22'}
 
   '@vercel/oidc@6.0.4':
@@ -6041,9 +6067,29 @@ snapshots:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
 
+  '@vercel/cli-config@0.6.6':
+    dependencies:
+      xdg-app-paths: 5.1.0
+      zod: 4.6.7
+
   '@vercel/cli-exec@2.0.2':
     dependencies:
       execa: 5.1.1
+
+  '@vercel/cli-exec@2.0.4':
+    dependencies:
+      execa: 5.1.1
+
+  '@vercel/functions@4.0.10(ws@8.23.4)':
+    dependencies:
+      '@vercel/oidc': 6.0.10
+    optionalDependencies:
+      ws: 8.23.4
+
+  '@vercel/oidc@6.0.10':
+    dependencies:
+      '@vercel/cli-config': 0.6.6
+      '@vercel/cli-exec': 2.0.4
 
   '@vercel/oidc@6.0.4':
     dependencies:

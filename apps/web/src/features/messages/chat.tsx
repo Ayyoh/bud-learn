@@ -1,4 +1,4 @@
-import { asksBud, type ChatTarget, DIRECT_MESSAGE_MAX, type DirectMessage, type MessagePreview, PICTURE_MAX_BYTES, PICTURE_TYPES, type ReactionFace } from "@budlearn/contracts";
+import { asksBud, type ChatTarget, DIRECT_MESSAGE_MAX, type DirectMessage, type MessagePreview, PICTURE_TYPES, type ReactionFace } from "@budlearn/contracts";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowLeft, Bell, BellOff, Search as SearchIcon, Swords, Users, X } from "lucide-react";
@@ -23,6 +23,7 @@ import { GroupGoalBar } from "@/features/groups";
 import { Avatar } from "@/features/look";
 import { api } from "@/lib/api";
 import { errorMessage, isNotFound } from "@/lib/errors";
+import { isLargerThan, pictureMaxMb } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 import { AddMenu } from "./add-menu";
 import { goTo, MessageList } from "./message-list";
@@ -151,8 +152,8 @@ export function Chat({ to, hasBack = false, onOpenDetails }: ChatProps) {
   function attach(file: File) {
     const problem = !PICTURE_TYPES.some((type) => type === file.type)
       ? "Choose a picture: PNG, JPG, WebP, GIF or AVIF."
-      : file.size > PICTURE_MAX_BYTES
-        ? `Pictures can be up to ${PICTURE_MAX_BYTES / 1024 / 1024} MB.`
+      : isLargerThan(file, pictureMaxMb)
+        ? `Pictures can be up to ${pictureMaxMb} MB.`
         : null;
     setPictureProblem(problem);
     if (!problem) setPicture(file);

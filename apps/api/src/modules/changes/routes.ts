@@ -3,7 +3,7 @@ import { streamSSE } from "hono/streaming";
 import { createRouter } from "../../http/router.ts";
 import type { ChangeFeed } from "../../infra/db/changes.ts";
 
-export const createChangeRoutes = (changes: ChangeFeed) =>
+export const createChangeRoutes = (changes: ChangeFeed, maxMs?: number) =>
   createRouter().get("/changes", (c) =>
     streamSSE(c, async (stream) => {
       let end = () => {};
@@ -18,11 +18,13 @@ export const createChangeRoutes = (changes: ChangeFeed) =>
       });
       // It also keeps the connection from looking unused to whatever is in between.
       const beat = setInterval(() => void stream.writeSSE({ event: CHANGES_BEAT, data: "" }), CHANGES_BEAT_MS);
+      const limit = maxMs === undefined ? undefined : setTimeout(end, maxMs);
       try {
         await stream.writeSSE({ event: CHANGES_READY, data: "" });
         await over;
       } finally {
         clearInterval(beat);
+        clearTimeout(limit);
         unsubscribe();
       }
     }),

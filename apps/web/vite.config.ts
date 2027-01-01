@@ -10,6 +10,8 @@ const root = fileURLToPath(new URL("../..", import.meta.url));
 export default defineConfig(({ mode }) => {
   const { API_PORT = "3000" } = loadEnv(mode, root, "API_");
   return {
+    // Vercel lets at most 4.5 MB through in one request on its free plan, a little of which isn't the file itself.
+    define: { "import.meta.env.VITE_UPLOAD_MAX_MB": JSON.stringify(process.env.VITE_UPLOAD_MAX_MB ?? (process.env.VERCEL ? "4" : "")) },
     plugins: [tanstackRouter({ target: "react", autoCodeSplitting: true }), react(), tailwindcss()],
     resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
     server: {

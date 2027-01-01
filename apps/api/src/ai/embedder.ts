@@ -15,13 +15,13 @@ const REVISION = "761b726dd34fb83930e26aab4e9ac3899aa1fa78";
 const CACHE_DIR = fileURLToPath(new URL("../../../../.models/", import.meta.url));
 
 /** Runs on this machine, free and offline after a one-time download of about 120 MB. */
-export function createLocalEmbedder(): Embedder {
+export function createLocalEmbedder(cacheDir = CACHE_DIR): Embedder {
   let loading: Promise<FeatureExtractionPipeline> | undefined;
 
   function load() {
     loading ??= import("@huggingface/transformers")
       .then(({ env, pipeline }) => {
-        env.cacheDir = CACHE_DIR;
+        env.cacheDir = cacheDir;
         return pipeline("feature-extraction", MODEL, { dtype: "q8", revision: REVISION });
       })
       .catch((error: unknown) => {

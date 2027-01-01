@@ -14,6 +14,8 @@ export interface Platform {
   embedder: Embedder;
   storage: FileStorage;
   tutorDailyLimit: number;
+  /** Live updates end after this and the page connects again. Without it they stay open. */
+  streamMaxMs?: number;
 }
 
 /** Work done outside a request, by the worker. */

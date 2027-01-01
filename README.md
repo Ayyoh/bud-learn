@@ -17,6 +17,24 @@ pnpm dev          # website on http://localhost:5173, API on port 3000, and the 
 After pulling changes, run `pnpm install`, `pnpm env:init` (adds new settings, keeps yours), `pnpm db:up` and
 `pnpm db:migrate` again.
 
+## Put it on Vercel
+
+`vercel.json` deploys the website and the API as one project, on one address. `apps/api/src/vercel.ts` is the API there. Vercel
+has no process that keeps running on its free plan, so the worker's jobs are done after answering a request
+(`infra/jobs/run-waiting.ts`). A job that gets cut off is taken again later.
+
+1. Import the repository on Vercel and keep the root directory as it is. Don't deploy before the settings are there.
+2. Add a Postgres database with pgvector and connect it to the project. Neon, from Vercel's Storage page, sets
+   `DATABASE_URL` and `DATABASE_URL_UNPOOLED` by itself.
+3. Make a private bucket named `budlearn` on S3-compatible storage, such as Cloudflare R2, with a key that may read and write it.
+4. Add these as environment variables: `BETTER_AUTH_SECRET` (random, at least 32 characters, not the one in `.env`),
+   `GROQ_API_KEY`, `S3_ENDPOINT`, `S3_ACCESS_KEY` and `S3_SECRET_KEY`. Set `S3_BUCKET` if the bucket has another name.
+5. Deploy. Deploying to production also updates the tables.
+
+`WEB_ORIGIN` is only needed when the site should use another address than the project's own. On the free plan, uploads are
+limited to 4 MB because of Vercel's 4.5 MB limit for a request; the website says so by itself (`lib/uploads.ts`). Live updates
+reconnect about every 5 minutes. The first document after a quiet time takes longer, because the embedding model is downloaded.
+
 ## Commands
 
 | Command | What it does |
@@ -234,7 +252,7 @@ A document has one conversation, shown on its own page instead of in recent chat
 - Scanned PDFs have no text to read and are reported as such.
 - Study guides cover roughly the first 110,000 characters, to stay within Groq's free plan. The page says when a guide is
   partial.
-- In production, run the worker next to the API with `pnpm --filter @budlearn/api start:worker`.
+- On a server of your own, run the worker next to the API with `pnpm --filter @budlearn/api start:worker`.
 
 ## Quizzes and flashcards
 
