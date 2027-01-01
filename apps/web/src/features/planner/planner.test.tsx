@@ -74,7 +74,7 @@ function open(path: string) {
 }
 
 const dayButton = (date: string) =>
-  screen.getByRole("button", { name: new RegExp(`^${formatDay(date, { weekday: "long", month: "long", day: "numeric" })}`) });
+  screen.getByRole("button", { name: new RegExp(`^${formatDay(date, { weekday: "long", month: "long", day: "numeric" })}\\b`) });
 const picked = () => [
   screen.getByLabelText<HTMLInputElement>("First day").value,
   screen.getByLabelText<HTMLInputElement>("Last day").value,

@@ -11,6 +11,7 @@
     "typecheck": "tsc -p .",
     "test": "vitest run",
     "moderator": "tsx --env-file=../../.env src/modules/reports/add-moderator.ts",
+    "vercel:build": "node scripts/vercel-build.mjs",
     "db:generate": "drizzle-kit generate",
     "db:studio": "drizzle-kit studio --host 127.0.0.1 --port 4983",
     "db:migrate": "tsx --env-file=../../.env src/infra/db/migrate.ts"
@@ -20,6 +21,7 @@
     "@budlearn/contracts": "workspace:*",
     "@hono/node-server": "^2.1.13",
     "@huggingface/transformers": "^4.3.2",
+    "@vercel/functions": "^4.0.10",
     "ai": "^7.1.18",
     "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.31",

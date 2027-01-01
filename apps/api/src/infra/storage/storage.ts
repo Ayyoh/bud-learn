@@ -37,8 +37,8 @@ export function createS3Storage(settings: S3Settings): FileStorage {
 
   let bucketReady: Promise<void> | undefined;
   async function createBucketIfMissing() {
-    const existing = await request("HEAD", bucketUrl, [200, 404]);
-    // 409: someone else created it in the meantime.
+    const existing = await request("HEAD", bucketUrl, [200, 403, 404]);
+    // 403: it is there, but this key may only be used for the files in it. 409: someone else created it in the meantime.
     if (existing.status === 404) await request("PUT", bucketUrl, [200, 409]);
   }
 

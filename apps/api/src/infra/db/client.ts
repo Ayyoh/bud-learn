@@ -8,6 +8,7 @@ export function createDatabase(connectionString: string) {
   pool.on("error", (error) => console.error("Idle database connection failed:", error.message));
 
   return {
+    pool,
     db: drizzle(pool, { schema }),
     async isReachable(): Promise<boolean> {
       try {

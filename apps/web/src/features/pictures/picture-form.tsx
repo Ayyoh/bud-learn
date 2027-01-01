@@ -1,4 +1,4 @@
-import { PICTURE_MAX_BYTES, PICTURE_SIZES, PICTURE_TYPES, type PictureKind, type Pictures } from "@budlearn/contracts";
+import { PICTURE_SIZES, PICTURE_TYPES, type PictureKind, type Pictures } from "@budlearn/contracts";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImageUp } from "lucide-react";
 import { type DragEvent, useEffect, useRef, useState } from "react";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { picturesQuery, wardrobeQuery } from "@/features/look";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { isLargerThan, pictureMaxMb } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 import { cropFor, type View, WHOLE_VIEW } from "./crop";
 import { Cropper } from "./cropper";
@@ -19,7 +20,7 @@ interface Chosen {
 /** Opens a picture in the browser, so the student can see it before it is sent. */
 async function openPicture(file: File): Promise<Chosen> {
   if (!PICTURE_TYPES.some((type) => type === file.type)) throw new Error("Use a PNG, JPG, WebP, GIF or AVIF picture.");
-  if (file.size > PICTURE_MAX_BYTES) throw new Error(`Use a picture of up to ${PICTURE_MAX_BYTES / 1024 / 1024} MB.`);
+  if (isLargerThan(file, pictureMaxMb)) throw new Error(`Use a picture of up to ${pictureMaxMb} MB.`);
   const url = URL.createObjectURL(file);
   try {
     const image = new Image();
@@ -132,7 +133,7 @@ export function PictureForm({ kind, onDone }: { kind: PictureKind; onDone: () =>
             )}
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            Or drop one here. PNG, JPG, WebP, GIF or AVIF, up to {PICTURE_MAX_BYTES / 1024 / 1024} MB.
+            Or drop one here. PNG, JPG, WebP, GIF or AVIF, up to {pictureMaxMb} MB.
           </p>
           <p className="mt-1 text-sm text-muted-foreground">Anyone signed in to BudLearn will be able to see it.</p>
         </div>

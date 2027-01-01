@@ -1,10 +1,11 @@
-import { DOCUMENT_EXTENSIONS, DOCUMENT_MAX_BYTES } from "@budlearn/contracts";
+import { DOCUMENT_EXTENSIONS } from "@budlearn/contracts";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { FileUp } from "lucide-react";
 import { type DragEvent, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
+import { documentMaxMb, isLargerThan } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 import { documentsQuery } from "./queries";
 
@@ -12,7 +13,7 @@ function problemWith(file: File): string | null {
   if (!DOCUMENT_EXTENSIONS.some((extension) => file.name.toLowerCase().endsWith(extension))) {
     return "This type of file isn't supported.";
   }
-  if (file.size > DOCUMENT_MAX_BYTES) return "This file is larger than 20 MB.";
+  if (isLargerThan(file, documentMaxMb)) return `This file is larger than ${documentMaxMb} MB.`;
   return file.size === 0 ? "This file is empty." : null;
 }
 
@@ -81,7 +82,7 @@ export function Upload() {
           {upload.isPending ? "Uploading…" : "Upload documents"}
         </Button>
         <p className="mt-3 text-sm text-muted-foreground">
-          Or drop files here. PDF, Word (.docx), text, or images (PNG, JPG), up to 20 MB each.
+          Or drop files here. PDF, Word (.docx), text, or images (PNG, JPG), up to {documentMaxMb} MB each.
         </p>
       </div>
       {upload.data && upload.data.length > 0 && (
