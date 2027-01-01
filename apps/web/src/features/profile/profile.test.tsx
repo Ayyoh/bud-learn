@@ -8,6 +8,7 @@ import { ThemeProvider } from "@/features/theme";
 import { api } from "@/lib/api";
 import { localToday } from "@/lib/days";
 import { routeTree } from "@/routeTree.gen";
+import { pick } from "@/lib/testing";
 
 const own: ProfileCard = {
   name: "Ana Reyes",
@@ -157,7 +158,7 @@ it("saves who sees what right away, and puts it back when that fails", async () 
   const save = vi.spyOn(api, "savePrivacy").mockImplementation(async (privacy) => (saved = privacy));
   open("/settings");
   const coins = await screen.findByRole("combobox", { name: /^Coins/ });
-  await user.selectOptions(coins, "Friends");
+  await pick(user, coins, "Friends");
   await waitFor(() => expect(saved).toEqual({ ...DEFAULT_PRIVACY, coins: "friends" }));
   await user.click(screen.getByRole("button", { name: "Private" }));
   await waitFor(() => expect(new Set(Object.values(saved))).toEqual(new Set(["me"])));
@@ -166,5 +167,5 @@ it("saves who sees what right away, and puts it back when that fails", async () 
   save.mockRejectedValueOnce(new Error("offline"));
   await user.click(screen.getByRole("button", { name: "Public" }));
   expect(await screen.findByText("Couldn't save. Try again.")).toBeTruthy();
-  await waitFor(() => expect((coins as HTMLSelectElement).value).toBe("me"));
+  await waitFor(() => expect(coins.textContent).toBe("Only me"));
 });

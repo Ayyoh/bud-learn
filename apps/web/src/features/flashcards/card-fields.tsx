@@ -1,6 +1,6 @@
 import { type CardInput, difficulties } from "@budlearn/contracts";
 import { useId } from "react";
-import { NativeSelect } from "@/components/native-select";
+import { Select } from "@/components/select";
 import { TextAreaField } from "@/components/text-area-field";
 import { Label } from "@/components/ui/label";
 import { difficultyLabels } from "@/features/study";
@@ -35,20 +35,12 @@ export function CardFields({ card, onChange, errorFor, autoFocus }: CardFieldsPr
       </div>
       <div className="flex items-center gap-2">
         <Label htmlFor={id}>Difficulty</Label>
-        <NativeSelect
+        <Select
           id={id}
           value={card.difficulty}
-          onChange={(event) => {
-            const difficulty = difficulties.find((value) => value === event.target.value);
-            if (difficulty) onChange({ ...card, difficulty });
-          }}
-        >
-          {difficulties.map((value) => (
-            <option key={value} value={value}>
-              {difficultyLabels[value]}
-            </option>
-          ))}
-        </NativeSelect>
+          onChange={(difficulty) => onChange({ ...card, difficulty })}
+          options={difficulties.map((value) => ({ value, label: difficultyLabels[value] }))}
+        />
       </div>
     </>
   );

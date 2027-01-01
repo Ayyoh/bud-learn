@@ -5,6 +5,7 @@ import { type ReactNode, Suspense } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { OwnQuizForm } from "./own-quiz-form";
+import { pick } from "@/lib/testing";
 
 beforeEach(() => {
   vi.spyOn(api, "getCurrentUser").mockResolvedValue(null);
@@ -32,7 +33,7 @@ it("builds a quiz from every kind of question", async () => {
   const question = (number: number) => within(screen.getByRole("group", { name: `Question ${number}` }));
   const add = async (number: number, kind: string) => {
     await user.click(screen.getByRole("button", { name: "Add question" }));
-    await user.selectOptions(question(number).getByLabelText("Kind of question"), kind);
+    await pick(user, question(number).getByLabelText("Kind of question"), kind);
   };
 
   await user.type(await screen.findByLabelText("Title"), "Mine");

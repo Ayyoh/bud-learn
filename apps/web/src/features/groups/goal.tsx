@@ -2,8 +2,8 @@ import { COINS, GROUP_GOAL_MIN_XP, type GoalWeek, groupGoals } from "@budlearn/c
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Coins, Target } from "lucide-react";
 import type { ReactNode } from "react";
-import { NativeSelect } from "@/components/native-select";
 import { LoadError, Loading } from "@/components/query-state";
+import { Select } from "@/components/select";
 import { Button } from "@/components/ui/button";
 import { Meter, useCollectRewards } from "@/features/rewards";
 import { api } from "@/lib/api";
@@ -45,19 +45,13 @@ export function GroupGoal({ id, isOwner }: { id: string; isOwner: boolean }) {
           </p>
         </div>
         {goal && isOwner && (
-          <NativeSelect
+          <Select
             aria-label="Goal of the group"
-            value={goal.thisWeek?.target ?? ""}
+            value={goal.thisWeek?.target ?? null}
             disabled={change.isPending}
-            onChange={({ target: { value } }) => change.mutate(groupGoals.find((target) => String(target) === value) ?? null)}
-          >
-            <option value="">No goal</option>
-            {groupGoals.map((target) => (
-              <option key={target} value={target}>
-                {xp(target)}
-              </option>
-            ))}
-          </NativeSelect>
+            onChange={(target) => change.mutate(groupGoals.find((value) => value === target) ?? null)}
+            options={[{ value: null, label: "No goal" }, ...groupGoals.map((value) => ({ value, label: xp(value) }))]}
+          />
         )}
       </div>
       {!goal ? (
