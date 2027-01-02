@@ -8,7 +8,10 @@ export const Route = createFileRoute("/_app")({
   validateSearch: validateWindowSearch,
   beforeLoad: async ({ context, location }) => {
     const user = await context.queryClient.ensureQueryData(currentUserQuery);
-    if (!user) throw redirect({ to: "/sign-in", search: { redirect: location.href } });
+    if (user) return;
+    // Visitors get to know BudLearn first. The address stays the plain one, which is what people share.
+    if (location.pathname === "/") throw redirect({ to: "/welcome", mask: { to: "/" }, replace: true });
+    throw redirect({ to: "/sign-in", search: { redirect: location.href } });
   },
   component: AppLayout,
 });

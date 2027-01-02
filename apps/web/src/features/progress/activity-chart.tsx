@@ -63,7 +63,7 @@ export function ActivityChart({ days }: { days: Day[] }) {
               data-day={entry.date}
               style={{ height: `${(totalOf(entry) / most) * 100}%` }}
               className={cn(
-                "w-full max-w-6 rounded-t-sm bg-foreground transition-opacity",
+                "w-full max-w-6 rounded-t-sm bg-primary transition-opacity",
                 totalOf(entry) > 0 && "min-h-1",
                 picked !== null && picked !== index && "opacity-40",
               )}

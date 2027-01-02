@@ -176,7 +176,7 @@ interface CardProps {
 
 function Card({ name, worn, picture, children }: CardProps) {
   return (
-    <li className={cn("flex flex-col overflow-hidden rounded-xl border bg-card", worn && "border-foreground")}>
+    <li className={cn("flex flex-col overflow-hidden rounded-xl border bg-card", worn && "border-primary")}>
       {picture}
       <div className="flex flex-1 flex-col justify-between gap-2.5 p-3 [&>button]:w-full">
         <h3 className="text-sm font-medium">{name}</h3>

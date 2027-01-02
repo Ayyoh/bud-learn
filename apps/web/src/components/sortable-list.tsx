@@ -243,7 +243,7 @@ export function SortableList<T extends { id: string }>(props: SortableListProps<
                 {held === item.id && (
                   <span
                     aria-hidden
-                    className="pointer-events-none absolute inset-0 animate-hold-across rounded-[inherit] bg-foreground/15"
+                    className="pointer-events-none absolute inset-0 animate-hold-across rounded-[inherit] bg-primary/20"
                   />
                 )}
               </div>

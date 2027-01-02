@@ -140,8 +140,8 @@ Website:
 - Each question and card counts once a day, and a planner step once ever. `study_day` holds one row per student per day,
   and levels and streaks are added up from it, so deleting a quiz or deck never takes rewards back.
 - A day starts and ends where the student is, so requests that earn rewards carry their time zone.
-- Only the reward colors (`--xp`, `--streak`, `--coin`, `--freeze`), Bud and what the shop sells break the black, white
-  and gray palette.
+- The palette is green, after Bud: every color is a token in `apps/web/src/index.css`. Only the reward colors (`--xp`,
+  `--streak`, `--coin`, `--freeze`), Bud and what the shop sells break it.
 - A streak freeze is used by itself, the next time the student visits after a missed day. It covers all the days missed
   or none of them, and never a day before it was bought.
 - Besides the freeze, the shop sells a streak repair, double XP for an hour and double quest coins for a day. Their prices

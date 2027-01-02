@@ -211,7 +211,7 @@ function Reactions({ message: { reactions }, onReact }: { message: DirectMessage
           onClick={() => onReact?.(mine ? null : face)}
           className={cn(
             "flex h-6.5 items-center gap-1 rounded-full border bg-card px-1.5 text-xs tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:animate-in motion-safe:zoom-in-50 enabled:hover:bg-accent",
-            mine && "border-foreground/40 bg-accent",
+            mine && "border-primary/40 bg-accent",
           )}
         >
           <BudFace face={face} className="size-4.5" />

@@ -28,7 +28,7 @@ export function Question({ question: { position, prompt, options, closesAt, resp
         </span>
         <span aria-hidden className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
           <span
-            className={cn("block h-full rounded-full transition-[width] duration-200 ease-linear", left <= 5 ? "bg-destructive" : "bg-foreground")}
+            className={cn("block h-full rounded-full transition-[width] duration-200 ease-linear", left <= 5 ? "bg-destructive" : "bg-primary")}
             style={{ width: `${Math.min(100, (left / QUESTION_SECONDS) * 100)}%` }}
           />
         </span>
@@ -49,8 +49,8 @@ export function Question({ question: { position, prompt, options, closesAt, resp
             onClick={() => onAnswer(option)}
             className={cn(
               optionStyle,
-              "transition-colors outline-none hover:border-foreground/40 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none",
-              chosen === option ? "border-foreground bg-accent" : "disabled:opacity-60",
+              "transition-colors outline-none hover:border-primary/40 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none",
+              chosen === option ? "border-primary bg-accent" : "disabled:opacity-60",
             )}
           >
             {option}
@@ -90,7 +90,7 @@ export function Reveal({ answer, number, seconds }: { answer: Battle["answers"][
               key={option}
               className={cn(
                 optionStyle,
-                isRight ? "border-foreground bg-accent" : isWrong ? "border-destructive text-destructive" : "opacity-60",
+                isRight ? "border-primary bg-accent" : isWrong ? "border-destructive text-destructive" : "opacity-60",
               )}
             >
               {option}

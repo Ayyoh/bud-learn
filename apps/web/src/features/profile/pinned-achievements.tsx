@@ -72,7 +72,7 @@ function Chooser({ unlocked, pins, onClose }: { unlocked: AchievementKey[]; pins
                 key={key}
                 className={cn(
                   "flex cursor-pointer items-center gap-3 rounded-lg border p-3 has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-                  checked && "border-foreground bg-accent",
+                  checked && "border-primary bg-accent",
                   full && "cursor-not-allowed opacity-50",
                 )}
               >

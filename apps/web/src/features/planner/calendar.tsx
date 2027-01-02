@@ -79,10 +79,10 @@ export function Calendar({ month, today, data, selected, onSelect, range, onRang
                     !range && "hover:bg-accent/50",
                     [0, 6].includes(weekdayOf(day)) && "bg-muted/30",
                     !range && day === selected && "bg-accent",
-                    picked && "bg-foreground/15",
+                    picked && "bg-primary/15",
                   )}
                 >
-                  {holding === day && <span aria-hidden className="absolute inset-0 animate-hold bg-foreground/20" />}
+                  {holding === day && <span aria-hidden className="absolute inset-0 animate-hold bg-primary/20" />}
                   <span className="relative flex w-full items-center justify-between">
                     <span
                       className={cn(

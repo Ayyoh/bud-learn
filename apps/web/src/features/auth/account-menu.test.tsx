@@ -72,7 +72,7 @@ it("signs out of one account, or of all of them", async () => {
   show(<SignOut />);
   await screen.findByRole("button", { name: "Sign out of all accounts" });
   await user.click(screen.getByRole("button", { name: "Sign out" }));
-  await waitFor(() => expect(assign).toHaveBeenCalledWith("/sign-in"));
+  await waitFor(() => expect(assign).toHaveBeenCalledWith("/"));
   expect(authClient.multiSession.revoke).toHaveBeenCalledWith({ sessionToken: "token-1" });
   expect(authClient.signOut).not.toHaveBeenCalled();
 

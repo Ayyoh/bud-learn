@@ -142,7 +142,7 @@ function Score({ points, marks }: Pick<BattlePlayer, "points" | "marks">) {
             key={index}
             className={cn(
               "flex size-3.5 items-center justify-center rounded-full bg-muted sm:size-4",
-              marks[index] === true && "bg-foreground text-background",
+              marks[index] === true && "bg-primary text-primary-foreground",
               marks[index] === false && "border border-destructive bg-transparent text-destructive",
             )}
           >
