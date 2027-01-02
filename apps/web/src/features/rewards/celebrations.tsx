@@ -97,7 +97,7 @@ function Celebration({ gains: { xp, coins, highlights }, onClose }: { gains: Gai
   );
 }
 
-const colors = ["bg-xp", "bg-streak", "bg-coin", "bg-foreground"];
+const colors = ["bg-xp", "bg-streak", "bg-coin", "bg-primary"];
 const pieces = Array.from({ length: 28 }, (_, index) => {
   // Evenly around a circle, at mixed distances.
   const angle = (index / 28) * 2 * Math.PI;

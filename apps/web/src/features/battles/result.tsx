@@ -67,7 +67,7 @@ function Answers({ answers }: { answers: Battle["answers"] }) {
           <span
             className={cn(
               "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
-              correct ? "bg-foreground text-background" : "border border-destructive text-destructive",
+              correct ? "bg-primary text-primary-foreground" : "border border-destructive text-destructive",
             )}
           >
             {correct ? <Check aria-hidden className="size-3.5" /> : <X aria-hidden className="size-3.5" />}

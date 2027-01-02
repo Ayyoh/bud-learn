@@ -38,7 +38,7 @@ function Invitation({ challenge: { code, subject, from } }: { challenge: Challen
   });
   const isBusy = accept.isPending || accept.isSuccess || decline.isPending;
   return (
-    <div className="pointer-events-auto flex w-full max-w-md animate-in flex-wrap items-center gap-3 rounded-xl border border-foreground bg-card p-4 shadow-2xl fade-in slide-in-from-bottom-4">
+    <div className="pointer-events-auto flex w-full max-w-md animate-in flex-wrap items-center gap-3 rounded-xl border border-primary bg-card p-4 shadow-2xl fade-in slide-in-from-bottom-4">
       <Avatar name={from.name} border={from.border} picture={from.avatar} className="size-10 text-sm" />
       <p className="min-w-32 flex-1 text-sm">
         <span className="font-medium wrap-anywhere">{from.name}</span> wants to battle

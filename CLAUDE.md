@@ -195,7 +195,7 @@ BudLearn should have a modern, minimalist, polished educational SaaS interface.
 
 Design preferences:
 - Clean and uncluttered layouts.
-- Minimalist black, white, and gray color palette.
+- Minimalist green color palette, after Bud, over near-white and near-black backgrounds.
 - Support for light and dark themes.
 - Consistent spacing and typography.
 - Subtle animations and transitions.

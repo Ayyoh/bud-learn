@@ -18,7 +18,7 @@ export function ThemePicker() {
           key={value}
           className={cn(
             "flex cursor-pointer flex-col items-center gap-2 rounded-lg border p-4 text-sm transition-colors hover:bg-accent has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-            theme === value && "border-foreground bg-accent font-medium",
+            theme === value && "border-primary bg-accent font-medium",
           )}
         >
           <input

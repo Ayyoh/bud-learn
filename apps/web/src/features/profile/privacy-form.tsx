@@ -67,7 +67,7 @@ function Choices({ privacy }: { privacy: Privacy }) {
             size="sm"
             variant="outline"
             aria-pressed={parts.every(({ key }) => privacy[key] === audience)}
-            className="aria-pressed:border-foreground aria-pressed:bg-accent"
+            className="aria-pressed:border-primary aria-pressed:bg-accent"
             onClick={() => save.mutate(allFor(audience))}
           >
             {label}

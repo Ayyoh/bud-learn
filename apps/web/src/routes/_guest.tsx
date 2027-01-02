@@ -1,4 +1,4 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router";
 import { Logo } from "@/components/logo";
 import { currentUserQuery } from "@/features/auth";
 import { safeRedirectPath } from "@/lib/redirect";
@@ -20,7 +20,9 @@ function GuestLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="p-6">
-        <Logo />
+        <Link to="/" aria-label="BudLearn home" className="inline-block rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <Logo />
+        </Link>
       </header>
       <main className="flex flex-1 items-center justify-center px-6 pb-24">
         <Outlet />

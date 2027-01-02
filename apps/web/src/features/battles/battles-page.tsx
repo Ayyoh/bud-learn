@@ -80,7 +80,7 @@ function Overview({ overview: { record, activeId, recent }, isSearching, ...lobb
         </div>
 
         {activeId ? (
-          <section className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-foreground bg-card p-5">
+          <section className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary bg-card p-5">
             <p className="font-medium">Your battle is still going on.</p>
             <Button asChild>
               <Link to="/battles/$id" params={{ id: activeId }}>
@@ -146,7 +146,7 @@ function Overview({ overview: { record, activeId, recent }, isSearching, ...lobb
               <li
                 key={key}
                 aria-current={index === current.index ? "true" : undefined}
-                className={cn("flex flex-col items-center rounded-xl border bg-card p-3 text-center wide:px-1", index === current.index && "border-foreground")}
+                className={cn("flex flex-col items-center rounded-xl border bg-card p-3 text-center wide:px-1", index === current.index && "border-primary")}
               >
                 <RankEmblem
                   whole={index !== current.index}

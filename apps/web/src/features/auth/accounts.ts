@@ -54,10 +54,10 @@ export async function signOut() {
   await listAccounts();
   const { session } = await unwrap(authClient.getSession());
   await unwrap(authClient.multiSession.revoke({ sessionToken: session.token }));
-  startOver("/sign-in");
+  startOver("/");
 }
 
 export async function signOutOfAll() {
   await unwrap(authClient.signOut());
-  startOver("/sign-in");
+  startOver("/");
 }
